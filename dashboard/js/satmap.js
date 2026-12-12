@@ -50,6 +50,27 @@
     return pts;
   }
 
+  // a pin: the dot sits on the site, the name and one short fact sit under it
+  function pinEl(c, opts) {
+    var box = el("button", "sm-pin");
+    box.type = "button";
+    box.appendChild(el("span", "sm-dot"));
+    var tag = el("span", "sm-tag");
+    tag.appendChild(el("span", "sm-name"));
+    tag.appendChild(el("span", "sm-sub"));
+    box.appendChild(tag);
+    box.addEventListener("click", function () { if (opts.onClinic) opts.onClinic(c.id); });
+    return box;
+  }
+  function setPin(box, c, opts) {
+    var cls = "sm-pin " + (c.level || "green") + (opts.onClinic ? " link" : "");
+    if (box.className !== cls) box.className = cls;
+    var name = box.querySelector(".sm-name"), sub = box.querySelector(".sm-sub");
+    if (name.textContent !== c.name) name.textContent = c.name;
+    if (sub.textContent !== (c.label || "")) sub.textContent = c.label || "";
+    box.setAttribute("aria-label", c.name + (c.label ? ", " + c.label : ""));
+  }
+
   /* make(container, {onClinic(id)}) -> map handle or null */
   function make(container, opts) {
     opts = opts || {};
@@ -108,23 +129,11 @@
       (data.clinics || []).forEach(function (c) {
         var m = H.markers[c.id];
         if (!m) {
-          var box = el("button", "sm-pin");
-          box.type = "button";
-          box.appendChild(el("span", "sm-dot"));
-          box.appendChild(el("span", "sm-name"));
-          box.appendChild(el("span", "sm-sub"));
-          box.addEventListener("click", function () { if (opts.onClinic) opts.onClinic(c.id); });
-          var east = c.lon > CENTER[0] + 0.03;
-          m = { el: box, east: east,
-                marker: new ml.Marker({ element: box, anchor: east ? "right" : "left", offset: [east ? 9 : -9, 0] }).setLngLat([c.lon, c.lat]).addTo(map) };
+          var box = pinEl(c, opts);
+          m = { el: box, marker: new ml.Marker({ element: box, anchor: "top", offset: [0, -8] }).setLngLat([c.lon, c.lat]).addTo(map) };
           H.markers[c.id] = m;
         }
-        var cls = "sm-pin " + (c.level || "green") + (opts.onClinic ? " link" : "") + (m.east ? " flip" : "");
-        if (m.el.className !== cls) m.el.className = cls;
-        if (m.el.children[1].textContent !== c.name) m.el.children[1].textContent = c.name;
-        var sub = c.label || "";
-        if (m.el.children[2].textContent !== sub) m.el.children[2].textContent = sub;
-        m.el.setAttribute("aria-label", c.name + (sub ? ", " + sub : ""));
+        setPin(m.el, c, opts);
       });
 
       var key = JSON.stringify(data.moves || []);
@@ -214,14 +223,9 @@
       pins.innerHTML = "";
       (data.clinics || []).forEach(function (c) {
         var p = px([c.lon, c.lat]);
-        var flip = p[0] > H.w * 0.55;
-        var b = el("button", "sm-pin " + (c.level || "green") + (opts.onClinic ? " link" : "") + (flip ? " flip" : ""));
-        b.type = "button";
-        b.appendChild(el("span", "sm-dot")); b.appendChild(el("span", "sm-name", c.name));
-        b.appendChild(el("span", "sm-sub", c.label || ""));
-        b.setAttribute("aria-label", c.name + (c.label ? ", " + c.label : ""));
-        b.style.left = (flip ? p[0] + 9 : p[0] - 9).toFixed(1) + "px"; b.style.top = p[1].toFixed(1) + "px";
-        b.addEventListener("click", function () { if (opts.onClinic) opts.onClinic(c.id); });
+        var b = pinEl(c, opts);
+        setPin(b, c, opts);
+        b.style.left = p[0].toFixed(1) + "px"; b.style.top = (p[1] - 8).toFixed(1) + "px";
         pins.appendChild(b);
       });
       var svg = '<defs><marker id="st-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">' +
