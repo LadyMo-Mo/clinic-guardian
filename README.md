@@ -21,11 +21,18 @@ supply. It:
   temperature, so a clinic can prove its cold chain held (or show exactly when
   it broke).
 
-Built for the QNX Global Hackathon (Robotics & Medical). Sensors are
-simulated; the brain, the power triage, the alarms, the ledger, the alarm
-service restart and the latency measurements are real.
+It also runs the clinic's **medicine store**: every batch with its expiry
+date, every pack checked against the supplier's signed delivery note, and -
+with several clinics on one network - transfers between clinics before
+anyone runs out, and an early warning when a clinic's use of a medicine
+spikes.
 
-> Status: layers 1 and 2. Host build and all tests pass on Linux. The QNX 8.0
+Built for the QNX Global Hackathon (Robotics & Medical). Sensors, stock,
+suppliers and the district are simulated; the brain, the power triage, the
+alarms, the ledger, the alarm service restart, the pack checks and the
+latency measurements are real code doing real work.
+
+> Status: layers 1, 2 and 3. Host build and all tests pass on Linux. The QNX 8.0
 > build uses the SDP's `qcc` and has not yet been compiled or run on QNX - see
 > [Testing status](#testing-status) and [docs/QNX_CHECKLIST.md](docs/QNX_CHECKLIST.md).
 
@@ -42,6 +49,25 @@ service restart and the latency measurements are real.
   view, living clinic map and latency panel, with a **replay mode** that works
   with no backend, so it doubles as a public demo page,
 - the **full night** scenario that drives all of it start to finish.
+
+**Layer 3 adds:**
+
+- a **Smart Medicine Store** (`cg_meds`): batches with expiry dates,
+  earliest-expiry-first dispensing, batches taken out of use at midnight on
+  their expiry date, and every stock movement (received, dispensed, expired,
+  set aside, handed over) written to the tamper-proof ledger,
+- **pack authenticity checks** (`cg_auth`): the GS1 code on each pack (product
+  number check digit, expiry, batch, serial) and its serial number against the
+  supplier's **signed delivery note** (HMAC-SHA256). A pack that is on no
+  note, doesn't match its note, or was already scanned (a copied code) is set
+  aside and raises a critical alarm - it never reaches the shelf,
+- a **district network** (`cg_district`, `cg-district`): five clinics share
+  stock and daily use; each night a planner suggests transfers before a clinic
+  runs out, moves stock that would expire unused to a clinic that will use it,
+  and warns the district when a clinic's use of a medicine jumps (an early
+  sign of an outbreak) - compared over one simulated month against the same
+  clinics working alone,
+- a **Medicines view** on the dashboard for both.
 
 Everything on the dashboard is labelled SIMULATED. Clinic names are made up.
 
@@ -99,6 +125,13 @@ Open `dashboard/index.html` straight from the folder (double-click it), or
 put the `dashboard` folder on any static web host. With no server behind it,
 it plays recorded runs of five fictional clinics. `make replays` records them
 again after a change to the simulator.
+
+#### The district month (Layer 3)
+
+```sh
+make district        # runs cg-district, writes results/district.json and dashboard/data/district.js
+./build/host/cg-district --seed 3 --outbreak-day -1    # another month, no outbreak
+```
 
 #### The latency proof
 
@@ -178,7 +211,7 @@ priority are in use.
 | `outage` | An 18-hour outage through the night. Shows the power triage shedding loads as the battery drains, and the fridges coasting on their own cold at the battery reserve. |
 | `normal` | Six quiet hours on grid power. Nothing should alarm. |
 | `fridge-failure` | The vaccine fridge stops cooling and nobody comes: early warning, then a breach, then critical. |
-| `full-night` | One night, 18:00-06:00, made for the video: the grid fails and triage cuts the sterilizer, office computer and fans; oxytocin runs low; the vaccine fridge's thermostat sticks and it freezes (Penta and HepB flagged until the shake test); the grid comes back with a 293 V surge and the guardian isolates the clinic; at 01:00 the alarm service is killed and restarted, and the blood fridge alarms that follow still get through. |
+| `full-night` | One night, 18:00-06:00, made for the video: the grid fails and triage cuts the sterilizer, office computer and fans; at 19:00 the district courier delivers four packs of Amoxicillin on a signed note and each scans genuine; at 19:10 a trader's pack is scanned, is on no delivery note and is set aside with a critical alarm; oxytocin runs low; the vaccine fridge's thermostat sticks and it freezes (Penta and HepB flagged until the shake test); at midnight a batch of ORS reaches its expiry date and leaves usable stock; the grid comes back with a 293 V surge and the guardian isolates the clinic; at 01:00 the alarm service is killed and restarted, and the blood fridge alarms that follow still get through. |
 
 ## How it works
 
@@ -284,6 +317,79 @@ and answers CORS requests so a dashboard hosted elsewhere can read it. There
 is no login: run it only on a trusted clinic network. `--state-file` still
 writes the same JSON to a file.
 
+### Smart Medicine Store
+
+`src/cg_meds.*`, `src/cg_auth.*`. The store keeps each medicine batch by
+batch (lot number, quantity, expiry date) and answers the nurse's questions:
+
+- **Can I still use it?** Freeze-sensitive vaccines (Penta, HepB) in a fridge
+  that reached freezing are flagged until the shake test; heat-sensitive items
+  in a fridge that got too warm are flagged until checked.
+- **Is it in date?** Medicine goes out earliest expiry first. At midnight a
+  batch past its expiry date leaves usable stock and raises a warning until
+  it is taken off the shelf.
+- **Is it real?** Every pack received is scanned. Its GS1 code is
+  `(01)` product number `(17)` expiry `(10)` batch `(21)` serial. The product
+  number's last digit is a GS1 check digit. The serial must be on a delivery
+  note the supplier sealed with HMAC-SHA256; a note changed after sealing is
+  refused. A pack that fails - unreadable, bad check digit, unknown product,
+  expired, on no note, batch or expiry differing from its note, or a serial
+  already scanned once (a copied code) - is set aside and never counted as
+  stock. WHO estimates about 1 in 10 medical products in low- and
+  middle-income countries is substandard or falsified (2017).
+- **Where did it go?** Every movement is a `STOCK_*` entry in the tamper-proof
+  ledger (`STOCK_RECEIVE`, `STOCK_DISPENSE`, `STOCK_EXPIRED`,
+  `STOCK_SET_ASIDE`, `STOCK_HANDED_OVER`, `STOCK_REMOVED`, `STOCK_NOTE_OK`,
+  `STOCK_NOTE_REJECTED`), so `cg-verify` proves the stock record wasn't edited.
+
+All products, batches, serial numbers and suppliers are SIMULATED (product
+numbers use the GS1 restricted-circulation range so they can't clash with a
+real product). The shared-key seal stands in for what a real roll-out would
+do with public-key signatures, so a clinic could check a note but never
+forge one.
+
+### District network
+
+`src/cg_district.*`, `tools/cg_district.c`. Put five guardians on one network
+and the district can do what no single clinic can:
+
+- **Move medicine before anyone runs out.** Each night the planner forecasts
+  each clinic's use (an exponentially weighted average of recent days, never
+  below the clinic's normal level), works out its days of stock left until its
+  next delivery, and suggests a transfer from the nearest clinic that can
+  spare it - one that keeps enough to reach its own next delivery plus five
+  days.
+- **Stop stock expiring on a shelf.** Stock that a clinic can't use before
+  its expiry date is moved, a week before that date, to a nearby clinic that
+  will use it in time.
+- **See an outbreak early.** A clinic's use of a medicine at twice its
+  normal level (and well outside normal day-to-day variation) two days running
+  raises an early warning - ORS for diarrhoea, Amoxicillin for pneumonia - and
+  the district sends emergency stock.
+
+The forecast is a simple, explainable rule, not machine learning; it is the
+place a learned model would plug in. `cg-district` runs one SIMULATED month
+(14 Dec 2026 - 12 Jan 2027, seed 11) twice with the same patients: with the
+network, and with each clinic alone (a clinic that runs out phones the
+district and waits four days). The month includes a diarrhoea outbreak at
+Lakeview, a flooded road that delays Riverside's delivery by 11 days, a big
+Amoxicillin batch at Hilltop that expires before Hilltop can use it, and
+clinics starting the month low on oxytocin.
+
+**Simulated result** (`make district`, `results/district.json`):
+
+| One month, five clinics | alone | network |
+| --- | --- | --- |
+| doses, tablets and sachets not given | 210 | 0 |
+| clinic-medicine days out of stock | 22 | 0 |
+| units expired on a shelf | 237 | 0 |
+| outbreak spotted | nobody outside the clinic sees it (Lakeview ran out on 1 Jan) | day 13 (26 Dec) |
+| emergency deliveries | 6 | 5 |
+| transfers between clinics | 0 | 16 (283 km) |
+
+These numbers come from a made-up month and only show the mechanism; the
+network did better than alone on every one of the eight other seeds tried.
+
 ### Dashboard
 
 `dashboard/` - plain HTML, CSS and JavaScript, no frameworks, no build step.
@@ -294,6 +400,11 @@ writes the same JSON to a file.
   acknowledge, and the night's events.
 - **District view:** several clinics on one screen, worst problems first.
   Tap a clinic to open it.
+- **Medicines:** the clinic's store - what needs attention, every batch with
+  its expiry, the night's pack checks (genuine or why not) - and the district
+  month: a day-by-day player with a map of the night's transfers, days of
+  stock left per clinic and medicine, the warnings so far, and network vs
+  alone. `?view=meds&day=12&run=alone` opens a set day and run.
 - **Clinic map:** a floor plan with power flowing from the grid, solar panel
   and battery through the guardian to each machine. When triage cuts a load
   its line goes dark; the lines to oxygen, the incubator and the fridges stay
@@ -343,7 +454,10 @@ src/
   cg_sim.*       simulated clinic and scenarios
   cg_types.*     shared types (devices, loads, frames, commands)
   cg_clock.*     monotonic time
-  cg_meds.*      medicine store: stock, and vaccines exposed to freezing or heat
+  cg_meds.*      medicine store: batches, expiry, pack scans, movement records,
+                 vaccines exposed to freezing or heat
+  cg_auth.*      GS1 pack codes, check digits, signed delivery notes, dates
+  cg_district.*  district network: forecast, transfer planner, outbreak warning
   cg_status.*    status JSON, the four lifelines and their plain-language messages
   cg_http.*      the status server
   cg_sup.*       starts, watches and restarts the alarm service
@@ -352,9 +466,11 @@ tools/
   cg_verify.c       ledger checker
   cg_latency.c      live latency proof
   cg_alarmd.c       the alarm service process
+  cg_district.c     runs the district month, writes results/district.json
   compact_replay.py turns a recorded run into a small replay file
-dashboard/          nurse, district, map and latency views; replay/ holds recorded runs
-results/            measured latency results
+dashboard/          nurse, district, medicines, map and latency views; replay/ holds
+                    recorded runs, data/ the latency results and the district month
+results/            measured latency results, the simulated district month
 tests/              unit tests (C), tamper test, status server test, dashboard tests (node)
 docs/               QNX checklist, Windows setup guide
 scripts/            demo helpers
@@ -367,10 +483,15 @@ scripts/            demo helpers
   power triage, alarm rules, 1000 message-passing round trips, the demo day),
   59 layer 2 checks (latency statistics, surge guard, acknowledgement,
   medicine store, status JSON, the full night, and killing and restarting the
-  alarm service without losing an alarm), the ledger tamper test, a status
-  server test over real HTTP, and 88 dashboard checks in node (replay files,
-  the full night story, the map's triage cut, live mode against a stand-in
-  server).
+  alarm service without losing an alarm), 80 layer 3 checks (dates, GS1
+  check digits from published examples, pack codes, sealed and tampered
+  delivery notes, every pack verdict, earliest-expiry-first, the midnight
+  expiry, movement records, forged notes, the outbreak rule, the planner,
+  network vs alone, determinism), the ledger tamper test, a status server test
+  over real HTTP, and 107 dashboard checks in node (replay files, the full
+  night story, the map's triage cut, the medicines view and the district
+  month, live mode against a stand-in server). The layer 3 tests and a full
+  night also run clean under AddressSanitizer and UndefinedBehaviorSanitizer.
 - **Not tested here:** the dashboard in a real browser - there was no
   browser on the build machine, so the views were checked through the node
   tests and a rough rendering of the map only.
@@ -385,10 +506,11 @@ scripts/            demo helpers
 The core is built so each of these can be added without changing what is
 already there:
 
-- the full Smart Medicine Store (expiry, authenticity, movement records)
-- district network for sharing surplus stock between clinics
+- public-key signed delivery notes, and a real barcode scanner on the device
+- the district network over real links, with each guardian sending its daily
+  stock and use (it is one program simulating five clinics today)
 - QNX resource manager (`/dev/guardian`) and `name_attach` so dashboards and other processes connect over message passing
-- failure prediction, outbreak early warning
+- failure prediction
 - donor storage proof built on the ledger's hourly readings
 - offline SMS alerts and sync, spoken alerts in local languages
 - Guardian-in-a-box for mobile clinics

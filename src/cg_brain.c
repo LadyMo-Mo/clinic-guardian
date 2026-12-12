@@ -277,10 +277,12 @@ static void check_medicine(cg_brain *b, const cg_frame *f)
     const uint64_t ts = f->t_sampled_ns;
     cg_med items[CG_MAX_MEDS];
     char frozen[160] = "", heated[160] = "", low[160] = "", out[160] = "";
+    char fake[160] = "", expired[160] = "", why[80] = "";
     int i, n, dev;
 
     if (!b->meds)
         return;
+    cg_meds_tick(b->meds, m);
     for (dev = 0; dev < CG_NUM_DEVICES; dev++) {
         const cg_reading *r = &f->dev[dev];
         if (dev == DEV_OXYGEN || dev == DEV_INCUBATOR || !r->sensor_ok)
@@ -298,7 +300,24 @@ static void check_medicine(cg_brain *b, const cg_frame *f)
             list_add(out, sizeof out, x->name, -1);
         else if (x->stock <= x->reorder_at)
             list_add(low, sizeof low, x->name, x->stock);
+        if (x->failed_packs) {
+            list_add(fake, sizeof fake, x->name, -1);
+            snprintf(why, sizeof why, "%s", x->failed_reason);
+        }
+        if (x->expired_units)
+            list_add(expired, sizeof expired, x->name, -1);
     }
+    if (fake[0])
+        cg_alarm_set(a, m, ts, "medicine", "SUSPECT_PACK", SEV_CRITICAL,
+                     "Suspect pack set aside: %s (%s) - do not use, keep it for the pharmacist",
+                     fake, why);
+    else
+        cg_alarm_clear(a, m, "medicine", "SUSPECT_PACK");
+    if (expired[0])
+        cg_alarm_set(a, m, ts, "medicine", "EXPIRED", SEV_WARNING,
+                     "Out of date: %s - take them off the shelf", expired);
+    else
+        cg_alarm_clear(a, m, "medicine", "EXPIRED");
     if (frozen[0])
         cg_alarm_set(a, m, ts, "medicine", "FREEZE_EXPOSED", SEV_CRITICAL,
                      "May have frozen: %s - do the shake test before using them", frozen);

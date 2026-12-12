@@ -74,6 +74,9 @@ static const sim_event fridge_events[] = {
 /* The video scenario: one night, everything that can go wrong. */
 static const sim_event night_events[] = {
     {  20, SE_GRID_DOWN, -1, "Load-shedding: the grid goes off for the night. The clinic runs on its battery." },
+    {  60, SE_ACTION, CG_ACT_DELIVERY, "The district courier delivers 4 packs of Amoxicillin with a signed delivery note. The nurse scans each pack.", "Amoxicillin", 4 },
+    {  70, SE_ACTION, CG_ACT_TRADER_PACKS, "A trader at the gate offers a cheap pack of Amoxicillin. The nurse scans it before it goes on the shelf.", "Amoxicillin", 1 },
+    {  85, SE_ACTION, CG_ACT_FAILED_HANDED_OVER, "The nurse seals the suspect pack in a bag for the district pharmacist." },
     {  95, SE_ACTION, CG_ACT_USE_STOCK, "A baby is born. The midwife gives oxytocin to stop the bleeding (2 doses used).", "Oxytocin", 2 },
     { 150, SE_THERMO_STUCK, DEV_VACCINE_FRIDGE, "The vaccine fridge thermostat sticks: the compressor runs non-stop and the fridge starts to freeze." },
     { 205, SE_THERMO_FIX, DEV_VACCINE_FRIDGE, "The nurse resets the vaccine fridge thermostat. The fridge slowly warms back up." },
@@ -81,6 +84,7 @@ static const sim_event night_events[] = {
     { 360, SE_GRID_UP, -1, "Midnight: the grid comes back..." },
     { 360, SE_SURGE_START, -1, "...with a surge: 290 V hits the clinic's power intake." },
     { 367, SE_SURGE_END, -1, "The grid settles back to a normal 230 V." },
+    { 400, SE_ACTION, CG_ACT_EXPIRED_REMOVED, "The nurse takes the expired ORS sachets off the shelf and puts them in the returns box." },
     { 418, SE_DOOR_OPEN, DEV_BLOOD_FRIDGE, "A cleaner leaves the blood fridge door open." },
     { 420, SE_ACTION, CG_ACT_KILL_ALARM_SERVICE, "Fault injection: the alarm service process is killed (SIGKILL), as if it had crashed." },
     { 430, SE_DOOR_CLOSE, DEV_BLOOD_FRIDGE, "The blood fridge door is closed." },

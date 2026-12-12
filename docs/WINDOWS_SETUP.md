@@ -143,8 +143,8 @@ make qnx
 ls build/qnx-x86_64
 ```
 
-The last line should list `clinic-guardian`, `cg-verify`, `cg-latency` and
-`cg-alarmd`.
+The last line should list `clinic-guardian`, `cg-verify`, `cg-latency`,
+`cg-alarmd` and `cg-district`.
 
 If `make qnx` stops with **cannot find -lsocket**: open the `Makefile`, find
 the line `LDLIBS  := -lsocket -lm` in the QNX part, change it to

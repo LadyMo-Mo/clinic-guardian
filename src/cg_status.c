@@ -272,6 +272,10 @@ void cg_plain_message(const char *src, const char *code, cg_severity sev,
             snprintf(out, len, "Vaccines may have frozen - do the shake test before using them");
         else if (!strcmp(code, "HEAT_EXPOSED"))
             snprintf(out, len, "Medicines got too warm - check them before use");
+        else if (!strcmp(code, "SUSPECT_PACK"))
+            snprintf(out, len, "A medicine pack failed the authenticity check - keep it aside, don't use it");
+        else if (!strcmp(code, "EXPIRED"))
+            snprintf(out, len, "Some medicine is out of date - take it off the shelf");
         else
             snprintf(out, len, "%s", text);   /* stock text is already plain */
         return;
@@ -507,21 +511,60 @@ void cg_status_json(cg_sb *sb, const cg_status_in *in)
     cg_sb_add(sb, ",\"medicine\":[");
     if (in->meds) {
         cg_med items[CG_MAX_MEDS];
-        int n;
+        int n, j;
         cg_meds_snapshot(in->meds, items, &n);
         for (i = 0; i < n; i++) {
+            const cg_med *x = &items[i];
             cg_sb_add(sb, i ? ",{\"name\":" : "{\"name\":");
-            cg_sb_json_str(sb, items[i].name);
+            cg_sb_json_str(sb, x->name);
             cg_sb_add(sb, ",\"use\":");
-            cg_sb_json_str(sb, items[i].use);
-            cg_sb_printf(sb, ",\"stock\":%d,\"reorder_at\":%d,\"store\":\"%s\",\"freeze_exposed\":%s,\"heat_exposed\":%s}",
-                         items[i].stock, items[i].reorder_at,
-                         items[i].store >= 0 ? cg_device_name((cg_device_id)items[i].store) : "shelf",
-                         items[i].freeze_exposed ? "true" : "false",
-                         items[i].heat_exposed ? "true" : "false");
+            cg_sb_json_str(sb, x->use);
+            cg_sb_add(sb, ",\"unit\":");
+            cg_sb_json_str(sb, x->unit);
+            cg_sb_printf(sb, ",\"gtin\":\"%s\",\"pack_size\":%d", x->gtin, x->pack_size);
+            cg_sb_printf(sb, ",\"stock\":%d,\"reorder_at\":%d,\"store\":\"%s\",\"freeze_exposed\":%s,\"heat_exposed\":%s",
+                         x->stock, x->reorder_at,
+                         x->store >= 0 ? cg_device_name((cg_device_id)x->store) : "shelf",
+                         x->freeze_exposed ? "true" : "false",
+                         x->heat_exposed ? "true" : "false");
+            cg_sb_add(sb, ",\"lots\":[");
+            for (j = 0; j < x->nlots; j++) {
+                char date[12];
+                cg_day_str(x->lots[j].expiry_day, date, sizeof date);
+                cg_sb_add(sb, j ? ",{\"lot\":" : "{\"lot\":");
+                cg_sb_json_str(sb, x->lots[j].lot);
+                cg_sb_printf(sb, ",\"qty\":%d,\"expires\":\"%s\",\"days_left\":%d}",
+                             x->lots[j].qty, date, x->lots[j].expiry_day - in->meds->today);
+            }
+            cg_sb_printf(sb, "],\"used\":%d,\"expired_units\":%d,\"failed_packs\":%d,\"failed_reason\":",
+                         x->used_total, x->expired_units, x->failed_packs);
+            cg_sb_json_str(sb, x->failed_reason);
+            cg_sb_add(sb, "}");
         }
     }
     cg_sb_add(sb, "]");
+    if (in->meds) {
+        cg_scan sc[CG_MAX_SCANS];
+        unsigned total, failed;
+        int ns, notes;
+        char date[12];
+        cg_meds_scans(in->meds, sc, &ns, &total, &failed, &notes);
+        cg_day_str(in->meds->today, date, sizeof date);
+        cg_sb_printf(sb, ",\"store\":{\"date\":\"%s\",\"scans\":%u,\"scans_failed\":%u,\"notes\":%d,\"recent_scans\":[",
+                     date, total, failed, notes);
+        for (i = 0; i < ns; i++) {
+            cg_sb_printf(sb, "%s{\"minute\":%u,\"item\":", i ? "," : "", sc[i].sim_minute);
+            cg_sb_json_str(sb, sc[i].item);
+            cg_sb_add(sb, ",\"lot\":");
+            cg_sb_json_str(sb, sc[i].lot);
+            cg_sb_add(sb, ",\"serial\":");
+            cg_sb_json_str(sb, sc[i].serial);
+            cg_sb_printf(sb, ",\"result\":\"%s\",\"text\":", cg_pack_result_code(sc[i].result));
+            cg_sb_json_str(sb, cg_pack_result_text(sc[i].result));
+            cg_sb_add(sb, "}");
+        }
+        cg_sb_add(sb, "]}");
+    }
 
     /* alarm service (separate process under a supervisor) */
     cg_sb_add(sb, ",\"alarm_service\":");

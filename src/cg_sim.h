@@ -23,7 +23,11 @@ typedef void (*cg_sim_narrate)(void *ctx, uint32_t sim_minute, const char *text)
 typedef enum {
     CG_ACT_KILL_ALARM_SERVICE = 1, /* fault injection: SIGKILL the alarm service */
     CG_ACT_USE_STOCK,              /* item, qty: medicine used                   */
-    CG_ACT_MEDS_CHECKED            /* qty = fridge (cg_device_id): shake test ok */
+    CG_ACT_MEDS_CHECKED,           /* qty = fridge (cg_device_id): shake test ok */
+    CG_ACT_DELIVERY,               /* item, qty packs on a signed delivery note  */
+    CG_ACT_TRADER_PACKS,           /* item, qty packs from an unlicensed seller  */
+    CG_ACT_FAILED_HANDED_OVER,     /* suspect packs bagged for the pharmacist    */
+    CG_ACT_EXPIRED_REMOVED         /* expired batches taken off the shelf        */
 } cg_sim_action;
 
 typedef void (*cg_sim_action_fn)(void *ctx, uint32_t sim_minute, cg_sim_action action,

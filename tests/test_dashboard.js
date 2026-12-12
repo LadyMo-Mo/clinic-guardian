@@ -24,6 +24,13 @@ function ok(cond, what) {
 
 /* ---------- 1. core logic ---------- */
 {
+  ok(C.coverLevel(15) === "red" && C.coverLevel(40) === "amber" && C.coverLevel(200) === "green", "coverLevel");
+  ok(C.lotWord(-1) === "expired" && C.lotWord(0) === "expires today" && C.lotWord(200) === "7 months left", "lotWord");
+  ok(C.scanWord("DUPLICATE") === "copied code", "scanWord");
+  const fl = C.medicineFlags([{ name: "A", stock: 3, reorder_at: 5 }, { name: "B", stock: 9, reorder_at: 5, failed_packs: 1, failed_reason: "x" }]);
+  ok(fl.length === 2 && fl[0].name === "B" && fl[0].level === "red", "medicineFlags: worst first");
+}
+{
   const old = { a: 1, b: { c: 2, d: 3 }, l: [{ x: 1 }, { x: 2 }] };
   const p = { $m: { b: { $m: { d: 4 } }, l: { $l: [[1, { $m: { x: 5 } }]] } } };
   const n = C.applyPatch(old, p);
@@ -156,12 +163,13 @@ function fakeDom() {
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const ids = [...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
   ids.forEach((id) => { byId[id] = el("div", id); });
-  const tabs = ["nurse", "district", "map", "latency"].map((v) => { const b = el("button"); b.dataset.view = v; return b; });
+  const tabs = [...html.matchAll(/data-view="([^"]+)"/g)].map((m) => { const b = el("button"); b.dataset.view = m[1]; return b; });
+  const segs = [...html.matchAll(/data-run="([^"]+)"/g)].map((m) => { const b = el("button"); b.dataset.run = m[1]; return b; });
   const document = {
     body: el("body"),
     activeElement: null,
     getElementById: (id) => byId[id] || null,
-    querySelectorAll: (sel) => (sel === ".tabs button" ? tabs : []),
+    querySelectorAll: (sel) => (sel === ".tabs button" ? tabs : sel === ".seg button" ? segs : []),
     createElement: (t) => el(t),
     createElementNS: (ns, t) => el(t),
     addEventListener() {}
@@ -186,6 +194,7 @@ function runApp(opts) {
   sandbox.window = sandbox;
   loadScript(path.join(ROOT, "js", "core.js"), sandbox);
   loadScript(path.join(ROOT, "data", "latency.js"), sandbox);
+  loadScript(path.join(ROOT, "data", "district.js"), sandbox);
   replayFiles.forEach((f) => loadScript(path.join(replayDir, f), sandbox));
   loadScript(path.join(ROOT, "js", "app.js"), sandbox);
   return { dom, rafs, sandbox };
@@ -205,11 +214,12 @@ async function smoke() {
   const $ = (id) => app.dom.byId[id];
   ok($("mode-badge").textContent === "REPLAY", "replay mode with no backend");
   const tabsBtns = app.dom.document.querySelectorAll(".tabs button");
+  const tab = (v) => tabsBtns.find((b) => b.dataset.view === v);
   let t = 1;
   let sawRed = false, sawCut = false, threw = null;
   try {
     // play the whole night once on each view
-    for (let v = 0; v < 4; v++) {
+    for (let v = 0; v < tabsBtns.length; v++) {
       tabsBtns[v].listeners.click[0]();
       $("p-time").value = "0";
       $("p-time").listeners.input[0]();
@@ -227,9 +237,47 @@ async function smoke() {
   ok(sawRed, "nurse view showed a red lifeline during the night");
   ok($("n-lifelines").innerHTML.includes("Act now") || $("n-lifelines").innerHTML.includes("OK"), "lifeline status words shown");
   ok(sawCut, "clinic map announced a triage cut");
-  tabsBtns[1].listeners.click[0]();
+  tab("district").listeners.click[0]();
   ok(($("d-list").innerHTML.match(/clinic-card/g) || []).length === 5, "district view shows five clinics");
-  tabsBtns[3].listeners.click[0]();
+
+  // Layer 3: medicines view after the full night
+  tab("meds").listeners.click[0]();
+  $("p-time").value = "720";
+  $("p-time").listeners.input[0]();
+  ok($("s-items").innerHTML.includes("Amoxicillin") && $("s-items").innerHTML.includes("lots"), "store lists medicines with batches");
+  ok($("s-scans").innerHTML.includes("not on any delivery note"), "the trader's pack shows as failed");
+  ok($("s-scans").innerHTML.includes("genuine"), "the courier's packs show as genuine");
+  ok($("s-scan-sum").textContent.includes("5 packs scanned"), "scan counts shown");
+  ok($("s-items").innerHTML.includes("ORS2706") && !$("s-items").innerHTML.includes(">ORS2612<"),
+     "expired ORS batch gone from usable stock by morning");
+  ok($("d3-cmp").innerHTML.includes("alone"), "network vs alone comparison shown");
+  ok(($("d3-map").innerHTML.match(/class="node /g) || []).length === 5, "network map shows five clinics");
+  ok($("d3-table").innerHTML.includes("Oxytocin"), "days-of-stock table shown");
+  // walk the month
+  const D = app.sandbox.CG_DISTRICT;
+  {
+    const d0 = C.districtDay(D, "with_network", 0), dl = C.districtDay(D, "without_network", D.days - 1);
+    ok(d0.rows.length === 5 && d0.rows[0].cells.length === 3, "districtDay: 5 clinics x 3 medicines");
+    ok(dl.turnedAway === D.without_network.summary.turned_away, "districtDay totals match the month summary");
+    ok(C.districtDay(D, "with_network", 999).day === D.days - 1, "districtDay clamps the day");
+  }
+  let sawMove = false, sawOutbreak = false;
+  for (let d = 0; d < D.days; d++) {
+    $("d3-day").value = String(d);
+    $("d3-day").listeners.input[0]();
+    if ($("d3-moves").innerHTML.includes("Move ")) sawMove = true;
+    if ($("d3-alerts").innerHTML.includes("Early warning")) sawOutbreak = true;
+  }
+  ok(sawMove, "the month shows transfers");
+  ok(sawOutbreak, "the month shows the outbreak warning");
+  const segs = app.dom.document.querySelectorAll(".seg button");
+  segs.find((b) => b.dataset.run === "without_network").listeners.click[0]();
+  ok($("d3-moves").innerHTML.includes("Alone"), "alone run has no transfers");
+  segs.find((b) => b.dataset.run === "with_network").listeners.click[0]();
+  $("d3-play").listeners.click[0]();
+  ok($("d3-play").textContent === "❚❚", "month player plays");
+
+  tab("latency").listeners.click[0]();
   ok($("l-body").innerHTML.includes("Measured on"), "latency panel says where it was measured");
   ok($("l-body").innerHTML.includes("worst case"), "latency panel shows worst case");
 
@@ -271,7 +319,7 @@ async function smoke() {
   }
   try {
     const tb = app2.dom.document.querySelectorAll(".tabs button");
-    [1, 2, 3, 0].forEach((i) => { tb[i].listeners.click[0](); app2.rafs.length && app2.rafs.shift()(1000 * (i + 1)); });
+    [1, 2, 3, 4, 0].forEach((i) => { tb[i].listeners.click[0](); app2.rafs.length && app2.rafs.shift()(1000 * (i + 1)); });
   } catch (e) { threw = e; }
   ok(!threw, "live run of every view throws nothing" + (threw ? ": " + threw.stack : ""));
   ok(($2("d-list").innerHTML.match(/LIVE/g) || []).length >= 1, "district view marks the live clinic");

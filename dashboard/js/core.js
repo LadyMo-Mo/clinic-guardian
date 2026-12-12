@@ -203,13 +203,88 @@
     return (us >= 100 ? us.toFixed(0) : us.toFixed(1)) + " µs";
   }
 
+
+  /* ---------- Layer 3: medicine store + district network ---------- */
+
+  /* days of cover x10 -> level */
+  function coverLevel(cover10) {
+    if (cover10 < 20) return "red";
+    if (cover10 < 60) return "amber";
+    return "green";
+  }
+
+  function lotWord(daysLeft) {
+    if (daysLeft < 0) return "expired";
+    if (daysLeft === 0) return "expires today";
+    if (daysLeft === 1) return "expires tomorrow";
+    if (daysLeft < 60) return daysLeft + " days left";
+    return Math.round(daysLeft / 30) + " months left";
+  }
+
+  var SCAN_WORDS = {
+    GENUINE: "genuine", BAD_CODE: "unreadable", BAD_CHECK_DIGIT: "bad product number",
+    UNKNOWN_PRODUCT: "unknown product", EXPIRED: "expired", NOT_ON_NOTE: "not on any delivery note",
+    MISMATCH: "doesn't match its note", DUPLICATE: "copied code"
+  };
+  function scanWord(result) { return SCAN_WORDS[result] || String(result || "").toLowerCase(); }
+
+  /* Medicine items that need the nurse, worst first. */
+  function medicineFlags(meds) {
+    var out = [];
+    (meds || []).forEach(function (m) {
+      if (m.failed_packs) out.push({ level: "red", name: m.name, text: m.failed_packs + " suspect pack set aside - " + m.failed_reason });
+      if (m.freeze_exposed) out.push({ level: "red", name: m.name, text: "may have frozen - shake test" });
+      else if (m.heat_exposed) out.push({ level: "red", name: m.name, text: "got too warm - check before use" });
+      if (m.stock === 0) out.push({ level: "red", name: m.name, text: "out of stock" });
+      else if (m.stock <= m.reorder_at) out.push({ level: "amber", name: m.name, text: "running low (" + m.stock + " left)" });
+      if (m.expired_units) out.push({ level: "amber", name: m.name, text: m.expired_units + " " + (m.unit || "units") + " out of date - take off the shelf" });
+    });
+    out.sort(function (a, b) { return levelRank(b.level) - levelRank(a.level); });
+    return out;
+  }
+
+  /* One day of the district month for one run ("with_network" or
+   * "without_network"). */
+  function districtDay(D, run, day) {
+    var R = D[run];
+    day = Math.max(0, Math.min(D.days - 1, Math.floor(day)));
+    var rows = D.clinics.map(function (c, ci) {
+      var worst = "green";
+      var cells = D.items.map(function (it, ii) {
+        var cover10 = R.cover10[day][ci][ii], stock = R.stock[day][ci][ii];
+        var lvl = stock === 0 ? "red" : coverLevel(cover10);
+        if (levelRank(lvl) > levelRank(worst)) worst = lvl;
+        return { item: ii, stock: stock, cover: cover10 / 10, level: lvl,
+                 demand: D.demand[day][ci][ii], served: R.served[day][ci][ii] };
+      });
+      return { clinic: ci, name: c.short, cells: cells, level: worst };
+    });
+    var turnedAway = 0, outDays = 0;
+    for (var d = 0; d <= day; d++) {
+      for (var ci = 0; ci < D.clinics.length; ci++) {
+        for (var ii = 0; ii < D.items.length; ii++) {
+          turnedAway += D.demand[d][ci][ii] - R.served[d][ci][ii];
+          if (R.stock[d][ci][ii] === 0) outDays++;
+        }
+      }
+    }
+    return {
+      day: day, date: D.dates[day], rows: rows,
+      transfers: R.transfers.filter(function (t) { return t.day === day; }),
+      alerts: R.alerts.filter(function (a) { return a.day <= day; }).slice().reverse(),
+      turnedAway: turnedAway, outDays: outDays
+    };
+  }
+
   var api = {
     applyPatch: applyPatch, expandReplay: expandReplay, frameIndexAt: frameIndexAt,
     eventsUpTo: eventsUpTo, mergeEvents: mergeEvents, levelRank: levelRank, alarmKey: alarmKey,
     lifelinesWithAcks: lifelinesWithAcks, severityScore: severityScore, sortClinics: sortClinics,
     topProblem: topProblem, levelWord: levelWord, clockFromMinute: clockFromMinute,
     powerFlows: powerFlows, loadChanges: loadChanges, latencySummary: latencySummary,
-    histogramBars: histogramBars, fmtUs: fmtUs
+    histogramBars: histogramBars, fmtUs: fmtUs,
+    coverLevel: coverLevel, lotWord: lotWord, scanWord: scanWord, medicineFlags: medicineFlags,
+    districtDay: districtDay
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CGCore = api;

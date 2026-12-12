@@ -250,16 +250,49 @@ static void service_log(void *ctx, const char *kind, const char *text)
     cg_evlog_add(&ap->evlog, m, "service", strcmp(kind, "DIED") ? "INFO" : "CRITICAL", text);
 }
 
+/* every stock movement goes to the ledger and the event list */
+static void on_stock_move(void *ctx, uint32_t minute, const char *kind, const char *item,
+                          const char *text)
+{
+    app *ap = ctx;
+    char k[24], clk[8];
+    int bad = !strcmp(kind, "SET_ASIDE") || !strcmp(kind, "NOTE_REJECTED");
+    int warn = !strcmp(kind, "EXPIRED");
+    snprintf(k, sizeof k, "STOCK_%s", kind);
+    cg_ledger_append(ap->ledger, minute, k, item && *item ? item : "medicine-store", text);
+    cg_evlog_add(&ap->evlog, minute, "stock", bad ? "CRITICAL" : warn ? "WARNING" : "INFO", text);
+    if (!ap->opt.quiet) {
+        clock_str(ap, minute, clk, sizeof clk);
+        pthread_mutex_lock(&ap->out_lock);
+        printf("%s[%s] STOCK     %s%s\n", col(ap, bad ? C_RED : warn ? C_YELLOW : C_CYAN), clk, text,
+               col(ap, C_RESET));
+        fflush(stdout);
+        pthread_mutex_unlock(&ap->out_lock);
+    }
+}
+
 /* scenario actions outside the plant */
 static void on_action(void *ctx, uint32_t minute, cg_sim_action action, const char *item, int qty)
 {
     app *ap = ctx;
     switch (action) {
     case CG_ACT_USE_STOCK:
-        cg_meds_use(&ap->meds, item, qty);
+        cg_meds_use_at(&ap->meds, item, qty, minute);
         break;
     case CG_ACT_MEDS_CHECKED:
         cg_meds_checked(&ap->meds, qty);
+        break;
+    case CG_ACT_DELIVERY:
+        cg_meds_sim_delivery(&ap->meds, item, qty, 1, minute);
+        break;
+    case CG_ACT_TRADER_PACKS:
+        cg_meds_sim_delivery(&ap->meds, item, qty, 0, minute);
+        break;
+    case CG_ACT_FAILED_HANDED_OVER:
+        cg_meds_failed_handed_over(&ap->meds, minute);
+        break;
+    case CG_ACT_EXPIRED_REMOVED:
+        cg_meds_expired_removed(&ap->meds, minute);
         break;
     case CG_ACT_KILL_ALARM_SERVICE:
         if (ap->sup) {
@@ -737,6 +770,7 @@ int main(int argc, char **argv)
     ap.t_boot = cg_now_ns();
     cg_sim_set_action_hook(ap.sim, on_action, &ap);
     cg_meds_init_demo(&ap.meds);
+    cg_meds_set_calendar(&ap.meds, ap.start_of_day);
     cg_evlog_init(&ap.evlog);
     pthread_mutex_init(&ap.snap_lock, NULL);
     cg_sb_init(&ap.snap);
@@ -835,6 +869,7 @@ int main(int argc, char **argv)
     snprintf(buf, sizeof buf, "Clinic Guardian %s started, scenario %s, ipc=%s", CG_VERSION,
              ap.opt.scenario, cg_ipc_backend());
     cg_ledger_append(ap.ledger, 0, "START", "guardian", buf);
+    cg_meds_set_hook(&ap.meds, on_stock_move, &ap);
 
     t_start = cg_now_ns();
     for (;;) {

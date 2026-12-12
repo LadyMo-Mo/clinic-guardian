@@ -23,6 +23,7 @@
 <nav class="tabs" role="tablist" aria-label="Views">
   <button role="tab" data-view="nurse" aria-selected="true">Nurse</button>
   <button role="tab" data-view="district" aria-selected="false">District</button>
+  <button role="tab" data-view="meds" aria-selected="false">Medicines</button>
   <button role="tab" data-view="map" aria-selected="false">Clinic map</button>
   <button role="tab" data-view="latency" aria-selected="false">Latency</button>
 </nav>
@@ -57,6 +58,63 @@
       <div class="muted">Five clinics, worst problems first. Tap a clinic to open it.</div>
     </div>
     <div class="district" id="d-list"></div>
+  </section>
+
+  <!-- MEDICINES: this clinic's store + the district network -->
+  <section class="view" id="view-meds" aria-label="Medicines" hidden>
+    <div class="section-head">
+      <h1 id="s-name">Medicine store</h1>
+      <div class="muted">Every batch with its expiry date, every pack scanned against the supplier's signed delivery note. Medicine goes out earliest expiry first.</div>
+    </div>
+    <div class="store-top">
+      <div class="panel">
+        <h2>Needs attention</h2>
+        <ul class="flags" id="s-flags"></ul>
+      </div>
+      <div class="panel">
+        <h2>Pack checks</h2>
+        <div class="muted small" id="s-scan-sum"></div>
+        <ol class="scans" id="s-scans"></ol>
+      </div>
+    </div>
+    <div class="stock-grid" id="s-items"></div>
+
+    <div class="section-head net-head">
+      <h1>District network · one month</h1>
+      <div class="muted">Five guardians share stock and daily use. Each night the planner suggests transfers before a clinic runs out, moves stock that would expire, and warns the district when a clinic's use of a medicine spikes. Same patients in both runs.</div>
+    </div>
+    <div class="net-controls">
+      <button class="play" id="d3-play" aria-label="Play or pause the month">▶</button>
+      <div class="scrub">
+        <input type="range" id="d3-day" min="0" max="29" value="0" step="1" aria-label="Day of the month">
+        <div class="scrub-labels"><span id="d3-date">-</span><span class="muted" id="d3-daynum">day 1</span></div>
+      </div>
+      <div class="seg" role="group" aria-label="Which run">
+        <button data-run="with_network" aria-pressed="true">Network</button>
+        <button data-run="without_network" aria-pressed="false">Alone</button>
+      </div>
+    </div>
+    <div class="net-cmp" id="d3-cmp"></div>
+    <div class="net-grid">
+      <div class="panel">
+        <svg id="d3-map" viewBox="0 0 400 250" role="img" aria-label="Clinics and medicine transfers"></svg>
+        <div class="muted small">Dot colour: days of stock left for the clinic's worst medicine. Arrows: transfers suggested that night.</div>
+      </div>
+      <div class="panel">
+        <table class="cover" id="d3-table"></table>
+      </div>
+    </div>
+    <div class="net-grid">
+      <div class="panel">
+        <h2>Tonight's suggestions</h2>
+        <ul class="moves" id="d3-moves"></ul>
+      </div>
+      <div class="panel">
+        <h2>Warnings so far</h2>
+        <ul class="moves" id="d3-alerts"></ul>
+      </div>
+    </div>
+    <div class="note" id="d3-note"></div>
   </section>
 
   <!-- CLINIC MAP -->
@@ -110,6 +168,7 @@
 
 <script src="js/core.js"></script>
 <script src="data/latency.js"></script>
+<script src="data/district.js"></script>
 <script src="replay/riverside.js"></script>
 <script src="replay/hilltop.js"></script>
 <script src="replay/lakeview.js"></script>

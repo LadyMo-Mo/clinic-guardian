@@ -5,7 +5,8 @@
  * REPLAY mode: plays recorded runs (replay/*.js) with no backend at all, so
  *              the page also works as a public demo opened from disk.
  *
- * URL options: ?mode=live|replay  &view=nurse|district|map|latency
+ * URL options: ?mode=live|replay  &view=nurse|district|meds|map|latency
+ *              &day=N&run=alone (district month on the Medicines view)
  *              &clinic=riverside  &speed=4  &t=0 (sim minute)  &paused=1
  *
  * All data shown is SIMULATED.
@@ -35,7 +36,10 @@
     cutUntil: {},           // load id -> time the red "cut" flash ends
     lastCaption: "",
     latencySets: [],        // [{key,label,data}]
-    latencyKey: null
+    latencyKey: null,
+    dDay: parseFloat(params.get("day") || "0") || 0,   // district month: day
+    dRun: params.get("run") === "alone" ? "without_network" : "with_network",
+    dPlaying: false
   };
 
   /* ---------------- data ---------------- */
@@ -563,15 +567,142 @@
     render();
   }
 
+
+  /* ---------------- medicines view (Layer 3) ---------------- */
+
+  function setHtml(id, html) {
+    var el = $(id);
+    if (el && el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+  }
+
+  function renderStore() {
+    var st = currentStatus();
+    if (!st) return;
+    $("s-name").textContent = "Medicine store · " + st.clinic.name + " · " + st.clock;
+    var meds = st.medicine || [];
+    var flags = C.medicineFlags(meds);
+    setHtml("s-flags", flags.map(function (f) {
+      return '<li class="' + f.level + '"><b>' + esc(f.name) + "</b>: " + esc(f.text) + "</li>";
+    }).join("") || '<li class="green">All medicines in date, in stock and checked.</li>');
+
+    var store = st.store || { scans: 0, scans_failed: 0, notes: 0, recent_scans: [] };
+    $("s-scan-sum").textContent = store.scans + " packs scanned tonight, " + store.scans_failed + " failed · " +
+      store.notes + " signed delivery note" + (store.notes === 1 ? "" : "s") + (store.date ? " · " + store.date : "");
+    setHtml("s-scans", (store.recent_scans || []).slice().reverse().map(function (x) {
+      var good = x.result === "GENUINE";
+      return "<li><time>" + esc(C.clockFromMinute(st.start_of_day || 0, x.minute)) + "</time><span>" +
+        esc(x.item || "unknown product") + (x.lot ? ' <span class="muted">lot ' + esc(x.lot) + "</span>" : "") +
+        '</span><span class="tag ' + (good ? "ok" : "bad") + '">' + esc(C.scanWord(x.result)) + "</span></li>";
+    }).join("") || '<li><span></span><span class="muted">No deliveries scanned yet.</span><span></span></li>');
+
+    setHtml("s-items", meds.map(function (m) {
+      var lvl = (m.failed_packs || m.freeze_exposed || m.heat_exposed || m.stock === 0) ? "red" :
+        (m.stock <= m.reorder_at || m.expired_units) ? "amber" : "";
+      var lots = (m.lots || []).map(function (l) {
+        return '<tr class="' + (l.days_left <= 30 ? "soon" : "") + '"><td>' + esc(l.lot) + "</td><td>" + l.qty +
+          "</td><td>" + esc(C.lotWord(l.days_left)) + "</td></tr>";
+      }).join("");
+      if (m.expired_units)
+        lots += '<tr class="gone"><td>' + esc(m.expired_lot || "expired") + "</td><td>" + m.expired_units + "</td><td>expired</td></tr>";
+      return '<article class="med ' + lvl + '"><div class="med-top"><span class="med-name">' + esc(m.name) +
+        '</span><span class="med-stock">' + m.stock + ' <span class="muted small">' + esc(m.unit || "") + "</span></span></div>" +
+        '<div class="med-use">' + esc(m.use) + " · " + esc(m.store === "shelf" ? "shelf" : "vaccine fridge") +
+        " · reorder at " + m.reorder_at + "</div>" +
+        (lots ? '<table class="lots">' + lots + "</table>" : "") + "</article>";
+    }).join(""));
+  }
+
+  var NET_POS = [[130, 70], [270, 55], [150, 205], [70, 140], [345, 150]];
+
+  function renderNetwork() {
+    var D = window.CG_DISTRICT;
+    if (!D) {
+      setHtml("d3-cmp", '<div class="panel muted">No district month found (dashboard/data/district.js). Run <code>make district</code>.</div>');
+      return;
+    }
+    var day = Math.max(0, Math.min(D.days - 1, Math.floor(S.dDay)));
+    var v = C.districtDay(D, S.dRun, day);
+    var w = C.districtDay(D, "with_network", day), a = C.districtDay(D, "without_network", day);
+    $("d3-day").max = D.days - 1;
+    if (String($("d3-day").value) !== String(day)) $("d3-day").value = day;
+    $("d3-date").textContent = v.date;
+    $("d3-daynum").textContent = "day " + (day + 1) + " of " + D.days;
+    $("d3-play").textContent = S.dPlaying ? "❚❚" : "▶";
+    document.querySelectorAll(".seg button").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.dataset.run === S.dRun ? "true" : "false");
+    });
+
+    var ws = D.with_network.summary, as = D.without_network.summary;
+    function kpi(k, net, alone) {
+      return '<div class="kpi"><div class="k">' + esc(k) + '</div><div class="v"><b>' + net + "</b><s>alone " + alone + "</s></div></div>";
+    }
+    setHtml("d3-cmp",
+      kpi("Doses, tablets, sachets not given (so far)", w.turnedAway, a.turnedAway) +
+      kpi("Clinic-medicine days out of stock (so far)", w.outDays, a.outDays) +
+      kpi("Units expired on a shelf (month)", ws.expired, as.expired) +
+      kpi("Outbreak spotted", ws.outbreak_day >= 0 ? D.dates[ws.outbreak_day] : "-",
+          as.outbreak_day >= 0 ? D.dates[as.outbreak_day] : "never"));
+
+    // map: roads, clinics, tonight's transfers
+    var svg = "", i, j;
+    svg += '<defs><marker id="d3-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
+      '<path d="M0 0L10 5L0 10z" fill="#48c6dc"/></marker></defs>';
+    for (i = 0; i < D.clinics.length; i++)
+      for (j = i + 1; j < D.clinics.length; j++)
+        if (D.clinics[i].km[j] <= 22)
+          svg += '<line class="road" x1="' + NET_POS[i][0] + '" y1="' + NET_POS[i][1] + '" x2="' + NET_POS[j][0] + '" y2="' + NET_POS[j][1] + '"/>';
+    v.transfers.forEach(function (t) {
+      var f = NET_POS[t.from], to = NET_POS[t.to];
+      var dx = to[0] - f[0], dy = to[1] - f[1], len = Math.sqrt(dx * dx + dy * dy) || 1;
+      var x1 = f[0] + dx / len * 16, y1 = f[1] + dy / len * 16, x2 = to[0] - dx / len * 18, y2 = to[1] - dy / len * 18;
+      var mx = (x1 + x2) / 2 - dy / len * 14, my = (y1 + y2) / 2 + dx / len * 14;
+      svg += '<path class="move" marker-end="url(#d3-arrow)" d="M' + x1.toFixed(1) + " " + y1.toFixed(1) + "Q" + mx.toFixed(1) + " " + my.toFixed(1) +
+        " " + x2.toFixed(1) + " " + y2.toFixed(1) + '"/>';
+      svg += '<text class="qty" x="' + mx.toFixed(1) + '" y="' + my.toFixed(1) + '" text-anchor="middle">' + t.qty + "</text>";
+    });
+    v.rows.forEach(function (r) {
+      var p = NET_POS[r.clinic];
+      svg += '<circle class="node ' + r.level + '" cx="' + p[0] + '" cy="' + p[1] + '" r="11"/>' +
+        '<text x="' + p[0] + '" y="' + (p[1] + 27) + '" text-anchor="middle">' + esc(r.name) + "</text>";
+    });
+    setHtml("d3-map", svg);
+
+    // days of stock left per clinic and medicine
+    var th = "<tr><th>Days of stock</th>" + D.items.map(function (it) { return "<th>" + esc(it.name) + "</th>"; }).join("") + "</tr>";
+    setHtml("d3-table", th + v.rows.map(function (r) {
+      return "<tr><th>" + esc(r.name) + "</th>" + r.cells.map(function (c) {
+        var txt = c.stock === 0 ? "out" : c.cover >= 99 ? "99+" : c.cover.toFixed(c.cover < 10 ? 1 : 0);
+        return '<td class="' + c.level + '" title="' + c.stock + " " + esc(D.items[c.item].unit) + ' on hand">' + txt + "</td>";
+      }).join("") + "</tr>";
+    }).join(""));
+
+    setHtml("d3-moves", v.transfers.map(function (t) {
+      return "<li><b>Move " + t.qty + " " + esc(D.items[t.item].unit) + " of " + esc(D.items[t.item].name) + "</b> " +
+        esc(D.clinics[t.from].short) + " → " + esc(D.clinics[t.to].short) + '. <span class="muted">' + esc(t.reason) + "</span></li>";
+    }).join("") || '<li class="muted">' + (S.dRun === "without_network" ? "Alone, no clinic knows what the others have." :
+      "No transfers needed tonight.") + "</li>");
+    setHtml("d3-alerts", v.alerts.slice(0, 6).map(function (al) {
+      return '<li class="' + esc(al.kind) + '"><span class="when">' + esc(D.dates[al.day]) + "</span><b>" +
+        esc(al.kind === "OUTBREAK" ? "Early warning" : al.kind === "RAN_OUT" ? "Ran out" : "Emergency delivery") +
+        "</b> " + esc(al.text) + "</li>";
+    }).join("") || '<li class="muted">None yet.</li>');
+    $("d3-note").textContent = D.note + " Day 1 is " + D.dates[0] + ".";
+  }
+
+  function renderMeds() {
+    renderStore();
+    renderNetwork();
+  }
+
   /* ---------------- views + loop ---------------- */
 
   function showView(v) {
-    if (["nurse", "district", "map", "latency"].indexOf(v) < 0) v = "nurse";
+    if (["nurse", "district", "meds", "map", "latency"].indexOf(v) < 0) v = "nurse";
     S.view = v;
     document.querySelectorAll(".tabs button").forEach(function (b) {
       b.setAttribute("aria-selected", b.dataset.view === v ? "true" : "false");
     });
-    ["nurse", "district", "map", "latency"].forEach(function (k) { $("view-" + k).hidden = k !== v; });
+    ["nurse", "district", "meds", "map", "latency"].forEach(function (k) { $("view-" + k).hidden = k !== v; });
     if (v === "map") S.prevForMap = null;
     render();
   }
@@ -580,6 +711,7 @@
     if (!S.mode) return;
     if (S.view === "nurse") renderNurse();
     else if (S.view === "district") renderDistrict();
+    else if (S.view === "meds") renderMeds();
     else if (S.view === "map") renderMap();
     else if (S.view === "latency") renderLatency();
     if (S.mode === "replay") syncPlayer();
@@ -594,7 +726,11 @@
       if (S.t >= selectedLen()) { S.t = selectedLen(); S.playing = false; }
     }
     if (S.mode === "live") S.districtT = (S.districtT || 0) + dt * 2;
-    if (ts - lastRender > 200 && (S.mode === "replay" || S.view === "district")) {
+    if (S.dPlaying && window.CG_DISTRICT) {
+      S.dDay += dt * 1.5;   // 1.5 days a second
+      if (S.dDay >= window.CG_DISTRICT.days - 1) { S.dDay = window.CG_DISTRICT.days - 1; S.dPlaying = false; }
+    }
+    if (ts - lastRender > 200 && (S.mode === "replay" || S.view === "district" || S.view === "meds")) {
       lastRender = ts;
       render();
     }
@@ -614,6 +750,21 @@
       if (!card) return;
       if (card.dataset.clinic !== "live" && S.mode === "replay") selectClinic(card.dataset.clinic, false);
       showView("nurse");
+    });
+    $("d3-play").addEventListener("click", function () {
+      var D = window.CG_DISTRICT;
+      if (!D) return;
+      if (!S.dPlaying && S.dDay >= D.days - 1) S.dDay = 0;
+      S.dPlaying = !S.dPlaying;
+      render();
+    });
+    $("d3-day").addEventListener("input", function () {
+      S.dDay = parseFloat($("d3-day").value) || 0;
+      S.dPlaying = false;
+      render();
+    });
+    document.querySelectorAll(".seg button").forEach(function (b) {
+      b.addEventListener("click", function () { S.dRun = b.dataset.run; render(); });
     });
     $("l-sources").addEventListener("click", function (e) {
       var b = e.target.closest("button[data-lat]");

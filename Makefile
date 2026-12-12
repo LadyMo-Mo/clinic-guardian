@@ -28,13 +28,13 @@ else
   LDLIBS  := -lpthread -lm
 endif
 
-CORE := cg_types cg_clock cg_ipc cg_sha256 cg_ledger cg_alarm cg_power cg_sim cg_meds cg_brain cg_stats cg_status cg_sup cg_http
+CORE := cg_types cg_clock cg_ipc cg_sha256 cg_auth cg_ledger cg_alarm cg_power cg_sim cg_meds cg_brain cg_stats cg_status cg_sup cg_http cg_district
 CORE_OBJS := $(addprefix $(OUT)/,$(addsuffix .o,$(CORE)))
 HEADERS := $(wildcard src/*.h)
 
-.PHONY: all qnx test clean demo replays
+.PHONY: all qnx test clean demo replays district
 
-all: $(OUT)/clinic-guardian $(OUT)/cg-verify $(OUT)/cg-latency $(OUT)/cg-alarmd
+all: $(OUT)/clinic-guardian $(OUT)/cg-verify $(OUT)/cg-latency $(OUT)/cg-alarmd $(OUT)/cg-district
 
 qnx:
 	$(MAKE) PLATFORM=qnx QNX_ARCH=$(QNX_ARCH) all
@@ -57,15 +57,22 @@ $(OUT)/cg-latency: tools/cg_latency.c $(CORE_OBJS) | $(OUT)
 $(OUT)/cg-alarmd: tools/cg_alarmd.c | $(OUT)
 	$(CC) $(CFLAGS) -o $@ $<
 
+$(OUT)/cg-district: tools/cg_district.c $(OUT)/cg_district.o $(OUT)/cg_auth.o $(OUT)/cg_sha256.o | $(OUT)
+	$(CC) $(CFLAGS) -Isrc -o $@ $^ $(LDLIBS)
+
 $(OUT)/test_core: tests/test_core.c $(CORE_OBJS) | $(OUT)
 	$(CC) $(CFLAGS) -Isrc -o $@ $^ $(LDLIBS)
 
 $(OUT)/test_layer2: tests/test_layer2.c $(CORE_OBJS) | $(OUT)
 	$(CC) $(CFLAGS) -Isrc -o $@ $^ $(LDLIBS)
 
-test: all $(OUT)/test_core $(OUT)/test_layer2
+$(OUT)/test_layer3: tests/test_layer3.c $(CORE_OBJS) | $(OUT)
+	$(CC) $(CFLAGS) -Isrc -o $@ $^ $(LDLIBS)
+
+test: all $(OUT)/test_core $(OUT)/test_layer2 $(OUT)/test_layer3
 	$(OUT)/test_core
 	$(OUT)/test_layer2 $(OUT)/cg-alarmd
+	$(OUT)/test_layer3
 	sh tests/test_ledger_tamper.sh $(OUT)
 	sh tests/test_http.sh $(OUT)
 	@if command -v node >/dev/null 2>&1; then node tests/test_dashboard.js; \
@@ -88,6 +95,11 @@ define record
 	  -l $(OUT)/rec/$(1).log --alarm-feed $(OUT)/rec/$(1)-feed.log > $(OUT)/rec/$(1).txt
 	python3 tools/compact_replay.py $(OUT)/rec/$(1).raw.js $(REPLAYS)/$(1).js --name "$(4)" --place "$(6)"
 endef
+
+# The SIMULATED district month (Layer 3) for the dashboard's Medicines view.
+district: $(OUT)/cg-district
+	mkdir -p results
+	$(OUT)/cg-district --json results/district.json --js dashboard/data/district.js
 
 replays: all
 	mkdir -p $(OUT)/rec $(REPLAYS)
