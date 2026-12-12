@@ -305,9 +305,10 @@ i.red { background: var(--red); }
 .bat-fill { fill: var(--green); transition: height .8s, y .8s; }
 .bat-fill.amber { fill: var(--amber); } .bat-fill.red { fill: var(--red); }
 .shield { opacity: 0; transition: opacity .6s var(--ease); }
-.shield.show { opacity: 1; animation: float 2.8s ease-in-out infinite; }
+.shield.show { opacity: 1; }
+/* float the paths, not the group: the group's own transform places it */
+.shield.show .sh-body, .shield.show .sh-plus { animation: float 2.8s ease-in-out infinite; }
 @keyframes float { 50% { transform: translateY(-3px); } }
-.shield.show { transform-box: fill-box; }
 .sh-body { fill: rgba(16, 185, 129, 0.28); stroke: var(--green); stroke-width: 1.8; filter: drop-shadow(0 0 5px rgba(46, 230, 176, 0.8)); }
 .sh-plus { stroke: var(--green); stroke-width: 2.4; stroke-linecap: round; fill: none; }
 .iso-label { fill: #cfdbe3; font-size: 13px; font-weight: 650; paint-order: stroke; stroke: rgba(5, 11, 16, 0.85); stroke-width: 3px; }

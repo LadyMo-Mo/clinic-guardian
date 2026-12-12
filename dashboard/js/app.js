@@ -647,7 +647,7 @@
     setHtml("d-tonight", tl.map(function (c) {
       var cs = clinicState(c.status);
       return '<button class="night-card ' + cs.worst + '" data-clinic="' + esc(c.id) + '"><span class="nc-dot"></span><span class="nc-name">' +
-        simName(c.status.clinic.name) + '</span><span class="nc-top">' + esc(cs.worst === "green" ? cs.head : C.topProblem(c.status)) + '</span><span class="nc-clock">' + esc(c.status.clock) +
+        simName(c.status.clinic.name) + '</span><span class="nc-top">' + esc(cs.worst === "green" ? "Recorded night: nothing needs action" : C.topProblem(c.status)) + '</span><span class="nc-clock">' + esc(c.status.clock) +
         (c.live ? " · LIVE" : "") + "</span></button>";
     }).join(""));
 
