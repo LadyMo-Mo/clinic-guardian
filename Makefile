@@ -32,9 +32,9 @@ CORE := cg_types cg_clock cg_ipc cg_sha256 cg_auth cg_ledger cg_alarm cg_power c
 CORE_OBJS := $(addprefix $(OUT)/,$(addsuffix .o,$(CORE)))
 HEADERS := $(wildcard src/*.h)
 
-.PHONY: all qnx test clean demo replays district
+.PHONY: all qnx test clean demo replays district proof restart
 
-all: $(OUT)/clinic-guardian $(OUT)/cg-verify $(OUT)/cg-latency $(OUT)/cg-alarmd $(OUT)/cg-district
+all: $(OUT)/clinic-guardian $(OUT)/cg-verify $(OUT)/cg-latency $(OUT)/cg-alarmd $(OUT)/cg-district $(OUT)/cg-restart
 
 qnx:
 	$(MAKE) PLATFORM=qnx QNX_ARCH=$(QNX_ARCH) all
@@ -52,6 +52,9 @@ $(OUT)/cg-verify: tools/cg_verify.c $(OUT)/cg_ledger.o $(OUT)/cg_sha256.o $(OUT)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
 
 $(OUT)/cg-latency: tools/cg_latency.c $(CORE_OBJS) | $(OUT)
+	$(CC) $(CFLAGS) -Isrc -o $@ $^ $(LDLIBS)
+
+$(OUT)/cg-restart: tools/cg_restart.c $(CORE_OBJS) | $(OUT)
 	$(CC) $(CFLAGS) -Isrc -o $@ $^ $(LDLIBS)
 
 $(OUT)/cg-alarmd: tools/cg_alarmd.c | $(OUT)
@@ -109,3 +112,23 @@ replays: all
 	$(call record,weaverbird,normal,3,Weaverbird Clinic,15,Chiweshe, Mazowe District)
 	$(call record,sunbird,demo,9,Sunbird Health Centre,5,Chiweshe, Mazowe District)
 	@ls -l $(REPLAYS)
+
+# The alarm-service kill test (real processes, real timing): Never crashes.
+# Give LABEL="QNX 8.0 on QEMU" etc. so the dashboard says where it ran.
+LABEL ?=
+restart: $(OUT)/cg-restart $(OUT)/cg-alarmd
+	mkdir -p results
+	$(OUT)/cg-restart --rounds 50 --alarmd $(OUT)/cg-alarmd --feed $(OUT)/restart-feed.log \
+	  $(if $(LABEL),--label "$(LABEL)") --json results/restart.json --js dashboard/data/restart.js
+
+# The 30-day cold chain record (SIMULATED fridge, real HMAC-sealed ledger)
+# for the Cold Chain Proof page and its QR code.
+proof: all
+	mkdir -p $(OUT)/proof results
+	rm -f $(OUT)/proof/month.log $(OUT)/proof/month-feed.log $(OUT)/proof/month.raw.js
+	$(OUT)/clinic-guardian -s cold-chain-month -t 0 -q --no-color --seed 7 --clinic-id hornbill \
+	  --clinic-name "Hornbill Health Post" --record-every 1440 --record $(OUT)/proof/month.raw.js \
+	  -l $(OUT)/proof/month.log --alarm-feed $(OUT)/proof/month-feed.log > $(OUT)/proof/month.txt
+	$(OUT)/cg-verify $(OUT)/proof/month.log
+	python3 tools/coldchain_proof.py $(OUT)/proof/month.log $(OUT)/proof/month.raw.js \
+	  --json results/coldchain.json --js dashboard/data/proof.js

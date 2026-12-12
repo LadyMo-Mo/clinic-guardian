@@ -91,6 +91,32 @@ static const sim_event night_events[] = {
     { 720, SE_END, -1, "06:00 - morning. The day staff arrive to a full record of the night." },
 };
 
+/* Thirty days of one vaccine fridge, 14 Dec - 12 Jan: load-shedding,
+ * an open door and one stuck thermostat. Source of the Cold Chain Proof. */
+static const sim_event month_events[] = {
+    { 2520, SE_GRID_DOWN, -1, "Day 2: load-shedding, the grid goes off at 18:00." },
+    { 2760, SE_GRID_UP, -1, "Day 2: grid power returns at 22:00." },
+    { 4620, SE_GRID_DOWN, -1, "Day 4: load-shedding, the grid goes off at 05:00." },
+    { 4860, SE_GRID_UP, -1, "Day 4: grid power returns at 09:00." },
+    { 9720, SE_GRID_DOWN, -1, "Day 7: load-shedding, the grid goes off at 18:00." },
+    { 10020, SE_GRID_UP, -1, "Day 7: grid power returns at 23:00." },
+    { 12125, SE_DOOR_OPEN, DEV_VACCINE_FRIDGE, "Day 9: the vaccine fridge door is left open during a busy immunisation clinic." },
+    { 12137, SE_DOOR_CLOSE, DEV_VACCINE_FRIDGE, "Day 9: the vaccine fridge door is closed." },
+    { 15420, SE_GRID_DOWN, -1, "Day 11: load-shedding, the grid goes off at 17:00." },
+    { 15660, SE_GRID_UP, -1, "Day 11: grid power returns at 21:00." },
+    { 19800, SE_GRID_DOWN, -1, "Day 14: load-shedding, the grid goes off at 18:00." },
+    { 20040, SE_GRID_UP, -1, "Day 14: grid power returns at 22:00." },
+    { 23170, SE_THERMO_STUCK, DEV_VACCINE_FRIDGE, "Day 17: the vaccine fridge thermostat sticks on and the fridge starts to get too cold." },
+    { 23198, SE_THERMO_FIX, DEV_VACCINE_FRIDGE, "Day 17: the night nurse, called by the guardian, resets the vaccine fridge thermostat." },
+    { 26220, SE_GRID_DOWN, -1, "Day 19: load-shedding, the grid goes off at 05:00." },
+    { 26520, SE_GRID_UP, -1, "Day 19: grid power returns at 10:00." },
+    { 32760, SE_GRID_DOWN, -1, "Day 23: load-shedding, the grid goes off at 18:00." },
+    { 33000, SE_GRID_UP, -1, "Day 23: grid power returns at 22:00." },
+    { 38460, SE_GRID_DOWN, -1, "Day 27: load-shedding, the grid goes off at 17:00." },
+    { 38820, SE_GRID_UP, -1, "Day 27: grid power returns at 23:00." },
+    { 43200, SE_END, -1, "End of the 30-day cold chain record." },
+};
+
 static const sim_scenario scenarios[] = {
     { "demo", "A day at a rural clinic: outage, open door, oxygen fault, loose probe, fridge failure",
       360, 0.90f, demo_events },
@@ -102,6 +128,8 @@ static const sim_scenario scenarios[] = {
       480, 1.00f, fridge_events },
     { "full-night", "One night, 18:00-06:00: power cut, triage, fridge freezing, surge, alarm service killed",
       1080, 0.75f, night_events },
+    { "cold-chain-month", "Thirty days of a vaccine fridge: load-shedding, an open door, a stuck thermostat",
+      0, 0.90f, month_events },
 };
 #define NUM_SCENARIOS ((int)(sizeof scenarios / sizeof scenarios[0]))
 

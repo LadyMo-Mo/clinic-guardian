@@ -98,6 +98,9 @@ typedef struct {
     int             rec_frames;
     uint32_t        rec_last_event;
     uint32_t        rec_last_minute;
+    /* vaccine fridge low/high since the last hourly reading */
+    float           vf_min, vf_max;
+    int             vf_have;
 } app;
 
 static volatile sig_atomic_t g_stop;
@@ -507,9 +510,18 @@ static void on_frame(void *ctx, const cg_brain *b, const cg_frame *f, const cg_c
         ap->last_frame = *f;
     record_frame(ap, f, 0);
 
+    {
+        float t = f->dev[DEV_VACCINE_FRIDGE].temp_c;
+        if (!isnan(t)) {
+            if (!ap->vf_have || t < ap->vf_min) ap->vf_min = t;
+            if (!ap->vf_have || t > ap->vf_max) ap->vf_max = t;
+            ap->vf_have = 1;
+        }
+    }
+
     if (f->sim_minute % 60u == 0) {
-        char clk[8], vt[16], bt[16], it[16], shed[160] = "";
-        char rec[160];
+        char clk[8], vt[16], bt[16], it[16], lo[16], hi[16], shed[160] = "";
+        char rec[200];
         int i, n = 0;
         clock_str(ap, f->sim_minute, clk, sizeof clk);
         fmt_temp(vt, sizeof vt, f->dev[DEV_VACCINE_FRIDGE].temp_c);
@@ -536,9 +548,13 @@ static void on_frame(void *ctx, const cg_brain *b, const cg_frame *f, const cg_c
             fflush(stdout);
             pthread_mutex_unlock(&ap->out_lock);
         }
-        /* hourly cold-chain record: the basis of a verified storage proof */
-        snprintf(rec, sizeof rec, "vaccine_fridge=%s blood_fridge=%s incubator=%s o2=%.0f%% grid=%s battery=%.0f%%",
-                 vt, bt, it, f->dev[DEV_OXYGEN].o2_purity, f->power.grid_ok ? "on" : "off",
+        /* hourly cold-chain record: the basis of a verified storage proof.
+         * vaccine_low/high: coldest and warmest minute since the last one */
+        fmt_temp(lo, sizeof lo, ap->vf_have ? ap->vf_min : NAN);
+        fmt_temp(hi, sizeof hi, ap->vf_have ? ap->vf_max : NAN);
+        ap->vf_have = 0;
+        snprintf(rec, sizeof rec, "vaccine_fridge=%s vaccine_low=%s vaccine_high=%s blood_fridge=%s incubator=%s o2=%.0f%% grid=%s battery=%.0f%%",
+                 vt, lo, hi, bt, it, f->dev[DEV_OXYGEN].o2_purity, f->power.grid_ok ? "on" : "off",
                  f->power.battery_soc * 100.0f);
         cg_ledger_append(ap->ledger, f->sim_minute, "READING", "guardian", rec);
     }
