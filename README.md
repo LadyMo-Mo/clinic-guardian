@@ -450,8 +450,9 @@ never from the pictures.
    check gets a red "Batch not recognised - do not dispense" card (the full
    night has one: a trader's pack at 19:10). When a fridge is too warm, its
    medicines show "AT RISK - fridge too warm since HH:MM", the time the
-   guardian's alarm started. Cold storage and the night's pack checks beside
-   it.
+   guardian's alarm started, and the Medicine lifeline on Home turns red
+   with it ("Medicines at risk - vaccine fridge too warm"). Cold storage and
+   the night's pack checks beside it.
 5. **Proof - Never crashes:** the kill test (`results/restart.json`): the
    service killed and restarted, clock times to the millisecond, 0 alarms
    lost. Then the speed race: real-time vs normal priority, worst case from
@@ -582,7 +583,7 @@ scripts/            demo helpers
   delivery notes, every pack verdict, earliest-expiry-first, the midnight
   expiry, movement records, forged notes, the outbreak rule, the planner,
   network vs alone, determinism), the ledger tamper test, a status server test
-  over real HTTP, and 210 dashboard checks in node (replay files, the full
+  over real HTTP, and 216 dashboard checks in node (replay files, the full
   night story, the triage cut, headline / eye / tiles always agreeing,
   medicine badges matching their days left on every recorded frame, the
   district month, the kill test, the sealed record and its tamper check, the
