@@ -21,7 +21,8 @@
   };
   // the area the five fictional clinics sit in
   var CENTER = [31.11, -16.915];
-  var BOUNDS = [[30.93, -17.06], [31.28, -16.77]];
+  var BOUNDS = [[30.98, -17.02], [31.23, -16.81]];
+  var PAD = { top: 22, bottom: 58, left: 46, right: 46 };
 
   function webglOk() {
     try {
@@ -100,7 +101,7 @@
         attributionControl: { compact: false }
       });
       map.touchZoomRotate.disableRotation();
-      map.fitBounds(BOUNDS, { padding: 24, duration: 0 });
+      map.fitBounds(BOUNDS, { padding: PAD, duration: 0 });
     } catch (e) {
       api.why = "the map could not start (" + (e && e.message ? e.message : e) + ")";
       return null;
@@ -184,7 +185,7 @@
     over.setAttribute("class", "st-over");
     var credit = el("div", "st-credit");
     credit.innerHTML = IMAGERY.attribution;
-    container.appendChild(tiles); container.appendChild(over); container.appendChild(pins); container.appendChild(credit);
+    container.appendChild(tiles); container.appendChild(pins); container.appendChild(over); container.appendChild(credit);
 
     var x0 = wx(BOUNDS[0][0], STILL_Z), x1 = wx(BOUNDS[1][0], STILL_Z);
     var y0 = wy(BOUNDS[1][1], STILL_Z), y1 = wy(BOUNDS[0][1], STILL_Z);
@@ -194,9 +195,11 @@
       var W = container.clientWidth, Hh = container.clientHeight;
       if (!W || !Hh || (W === H.w && Hh === H.h)) return;
       H.w = W; H.h = Hh;
-      var sc = Math.min(W / (x1 - x0), Hh / (y1 - y0));
+      // room round the sites for the labels under the pins and the credit line
+      var P = PAD, iw = Math.max(40, W - P.left - P.right), ih = Math.max(40, Hh - P.top - P.bottom);
+      var sc = Math.min(iw / (x1 - x0), ih / (y1 - y0));
       var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-      H.scale = sc; H.ox = W / 2 - cx * sc; H.oy = Hh / 2 - cy * sc;
+      H.scale = sc; H.ox = P.left + iw / 2 - cx * sc; H.oy = P.top + ih / 2 - cy * sc;
       tiles.innerHTML = "";
       var tx0 = Math.floor((cx - W / 2 / sc) / TILE), tx1 = Math.floor((cx + W / 2 / sc) / TILE);
       var ty0 = Math.floor((cy - Hh / 2 / sc) / TILE), ty1 = Math.floor((cy + Hh / 2 / sc) / TILE);
