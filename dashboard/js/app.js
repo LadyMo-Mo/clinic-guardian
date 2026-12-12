@@ -581,7 +581,7 @@
     var m = satFor("d3", "d3-sat", function (id) { openClinic(id); });
     if (m) {
       $("d3-map").style.display = "none";
-      setHtml("d3-sat-why", m.still ? "Still picture: zoom and pan need a browser with WebGL." : "");
+      setHtml("d3-sat-why", "");
       m.update({
         clinics: v.rows.map(function (r) {
           var c = D.clinics[r.clinic], low = null;
@@ -590,7 +590,8 @@
         }),
         moves: v.transfers.map(function (t) {
           var a = D.clinics[t.from], b = D.clinics[t.to];
-          return { from: [a.lon, a.lat], to: [b.lon, b.lat], qty: t.qty };
+          var it = D.items[t.item];
+          return { from: [a.lon, a.lat], to: [b.lon, b.lat], qty: t.qty, what: it.unit + " " + it.name, fromName: a.short, toName: b.short };
         })
       });
     } else {

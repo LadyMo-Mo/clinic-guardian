@@ -293,6 +293,27 @@ async function smoke() {
     const M = sb.window.CGSatMap;
     ok(M && M.make({}) === null && M.makeStill(null) === null, "with no MapLibre and no page the satellite map steps aside for the plain drawing");
     ok(/EOX/.test(M.imagery.attribution) && /Copernicus Sentinel/.test(M.imagery.attribution), "imagery credit names EOX and Copernicus Sentinel");
+    // district map on a phone: the five clinics fit, and no label covers another label or a dot
+    const dsb = { window: {} }; dsb.window.window = dsb.window;
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, "data", "district.js"), "utf8"), dsb.window);
+    const DC = dsb.window.CG_DISTRICT.clinics;
+    const bb = M.boundsOf(DC);
+    ok(DC.length === 5 && DC.every((c) => c.lon >= bb[0][0] && c.lon <= bb[1][0] && c.lat >= bb[0][1] && c.lat <= bb[1][1]), "map bounds hold all five clinics");
+    const W = 340, Hh = 340, pad = 64;
+    const mx = (lon) => (lon + 180) / 360, my = (lat) => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2; };
+    const sx = (W - 2 * pad) / (mx(bb[1][0]) - mx(bb[0][0])), sy = (Hh - 2 * pad) / (my(bb[0][1]) - my(bb[1][1])), sc = Math.min(sx, sy);
+    const cx = (mx(bb[0][0]) + mx(bb[1][0])) / 2, cy = (my(bb[0][1]) + my(bb[1][1])) / 2;
+    const items = DC.map((c) => ({ x: W / 2 + (mx(c.lon) - cx) * sc, y: Hh / 2 + (my(c.lat) - cy) * sc, w: 112, h: 32 }));
+    ok(items.every((it) => it.x >= 0 && it.x <= W && it.y >= 0 && it.y <= Hh), "all five clinics are in view on a 340 px phone map");
+    const placed = M.place(items, [], W, Hh, { top: 0, bottom: 18 });
+    const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    let clash = 0;
+    placed.forEach((p, i) => {
+      placed.forEach((q, j) => { if (j > i && hit(p.r, q.r)) clash++; });
+      items.forEach((it, j) => { if (hit(p.r, { x: it.x - 8, y: it.y - 8, w: 16, h: 16 })) clash++; });
+    });
+    ok(clash === 0, "no clinic label covers another label or a clinic dot on a phone (" + clash + " clashes)");
+    ok(placed.every((p) => p.r.x >= 0 && p.r.x + p.r.w <= W && p.r.y >= 0 && p.r.y + p.r.h <= Hh - 18), "every clinic label stays inside the phone map");
   }
 
   // replay mode: walk the whole night on every view
