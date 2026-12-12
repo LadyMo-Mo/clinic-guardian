@@ -1,0 +1,656 @@
+{
+ "_about": "DRAFT Shona for Clinic Guardian, written by Claude for Mo to check and correct. Each entry has the English (en) next to the Shona (sn). Fix any sn line, set checked to true when it is right, and push. A blank sn shows the English. {n}, {m} and {x} stand for numbers or names filled in by the dashboard: keep them in the Shona line. Words that are names (Clinic Guardian, Zeesoo, SIMULATED, (simulated), clinic names, medicine names) stay in English on purpose.",
+ "status": "draft - not yet checked by a Shona speaker",
+ "strings": [
+  {
+   "en": "a Zeesoo system",
+   "sn": "hurongwa hweZeesoo",
+   "checked": false
+  },
+  {
+   "en": "Clinic",
+   "sn": "Kiriniki",
+   "checked": false
+  },
+  {
+   "en": "Power",
+   "sn": "Magetsi",
+   "checked": false
+  },
+  {
+   "en": "District",
+   "sn": "Dunhu",
+   "checked": false
+  },
+  {
+   "en": "Medicine",
+   "sn": "Mishonga",
+   "checked": false
+  },
+  {
+   "en": "Proof",
+   "sn": "Humbowo",
+   "checked": false
+  },
+  {
+   "en": "Powered by",
+   "sn": "Inofambiswa ne",
+   "checked": false
+  },
+  {
+   "en": "Land. People. Health.",
+   "sn": "Ivhu. Vanhu. Hutano.",
+   "checked": false
+  },
+  {
+   "en": "Powered by Zeesoo - Land. People. Health.",
+   "sn": "Inofambiswa neZeesoo - Ivhu. Vanhu. Hutano.",
+   "checked": false
+  },
+  {
+   "en": "All clinic data is SIMULATED. Clinic names are invented and marked (simulated); the area, Chiweshe in Mazowe District, Zimbabwe, is real. Timing numbers are real measurements, labelled with where they were measured. Clinic Guardian is a hackathon prototype, not a certified medical device.",
+   "sn": "Data yese yemakiriniki ndeyemuenzaniso (SIMULATED). Mazita emakiriniki akagadzirwa uye akanyorwa kuti (simulated); nzvimbo yacho, Chiweshe mudunhu reMazowe, Zimbabwe, ndeyechokwadi. Nhamba dzenguva dzakayerwa chaizvo, uye dzinoratidza kwadzakayerwa. Clinic Guardian chirongwa chehackathon, haisi mudziyo wekurapa wakatenderwa.",
+   "checked": false
+  },
+  {
+   "en": "Speed",
+   "sn": "Kumhanya",
+   "checked": false
+  },
+  {
+   "en": "replay",
+   "sn": "kudzokorora",
+   "checked": false
+  },
+  {
+   "en": "Clinic in real time",
+   "sn": "Kiriniki parizvino",
+   "checked": false
+  },
+  {
+   "en": "Risk alerts",
+   "sn": "Yambiro dzenjodzi",
+   "checked": false
+  },
+  {
+   "en": "Battery tonight",
+   "sn": "Bhatiri husiku huno",
+   "checked": false
+  },
+  {
+   "en": "Lifeline levels",
+   "sn": "Mazinga ezvinhu zvinoraramisa",
+   "checked": false
+  },
+  {
+   "en": "Tonight",
+   "sn": "Husiku huno",
+   "checked": false
+  },
+  {
+   "en": "All lifelines safe",
+   "sn": "Zvese zvakachengeteka",
+   "checked": false
+  },
+  {
+   "en": "Check: {x}",
+   "sn": "Tarisa: {x}",
+   "checked": false
+  },
+  {
+   "en": "Act now: {x}",
+   "sn": "Ita izvozvi: {x}",
+   "checked": false
+  },
+  {
+   "en": "Check",
+   "sn": "Tarisa",
+   "checked": false
+  },
+  {
+   "en": "Act now",
+   "sn": "Ita izvozvi",
+   "checked": false
+  },
+  {
+   "en": "OK",
+   "sn": "Zvakanaka",
+   "checked": false
+  },
+  {
+   "en": "Safe",
+   "sn": "Zvakachengeteka",
+   "checked": false
+  },
+  {
+   "en": "Clinic status",
+   "sn": "Mamiriro ekiriniki",
+   "checked": false
+  },
+  {
+   "en": "{n} of 4 lifelines need you",
+   "sn": "{n} pa4 zvinoda kuti uzvitarise",
+   "checked": false
+  },
+  {
+   "en": "Alerts",
+   "sn": "Yambiro",
+   "checked": false
+  },
+  {
+   "en": "not yet acknowledged",
+   "sn": "hadzisati dzaonekwa",
+   "checked": false
+  },
+  {
+   "en": "Battery",
+   "sn": "Bhatiri",
+   "checked": false
+  },
+  {
+   "en": "Oxygen",
+   "sn": "Okisijeni",
+   "checked": false
+  },
+  {
+   "en": "Oxygen & newborn",
+   "sn": "Okisijeni nevacheche",
+   "checked": false
+  },
+  {
+   "en": "Cold chain",
+   "sn": "Kutonhodza",
+   "checked": false
+  },
+  {
+   "en": "Medicines",
+   "sn": "Mishonga",
+   "checked": false
+  },
+  {
+   "en": "Vaccine fridge",
+   "sn": "Firiji yemajekiseni",
+   "checked": false
+  },
+  {
+   "en": "Blood fridge",
+   "sn": "Firiji yeropa",
+   "checked": false
+  },
+  {
+   "en": "needs attention",
+   "sn": "inoda kutariswa",
+   "checked": false
+  },
+  {
+   "en": "Oxygen purity",
+   "sn": "Kuchena kweokisijeni",
+   "checked": false
+  },
+  {
+   "en": "Medicines above reorder level",
+   "sn": "Mishonga isati yasvika pakuodha",
+   "checked": false
+  },
+  {
+   "en": "in range",
+   "sn": "zviri pamwero",
+   "checked": false
+  },
+  {
+   "en": "Acknowledge",
+   "sn": "Ndazviona",
+   "checked": false
+  },
+  {
+   "en": "Acknowledged - still being watched",
+   "sn": "Zvaonekwa - zvichiri kuchengetwa",
+   "checked": false
+  },
+  {
+   "en": "Insight:",
+   "sn": "Zvatinoona:",
+   "checked": false
+  },
+  {
+   "en": "Recorded night: nothing needs action",
+   "sn": "Husiku hwakarekodwa: hapana chinoda kuitwa",
+   "checked": false
+  },
+  {
+   "en": "Mains power is off - running on battery",
+   "sn": "Magetsi eZESA adambuka - tiri kushandisa bhatiri",
+   "checked": false
+  },
+  {
+   "en": "Mains power on - battery {n}%",
+   "sn": "Magetsi aripo - bhatiri {n}%",
+   "checked": false
+  },
+  {
+   "en": "Medicines stored safely - stock is fine",
+   "sn": "Mishonga yakachengetwa zvakanaka - yakakwana",
+   "checked": false
+  },
+  {
+   "en": "Oxygen {n}% - incubator {m} °C",
+   "sn": "Okisijeni {n}% - incubator {m} °C",
+   "checked": false
+  },
+  {
+   "en": "Running low: {x} ({n} left) - order more",
+   "sn": "{x} yave shoma ({n} yasara) - odha imwe",
+   "checked": false
+  },
+  {
+   "en": "Some medicine is out of date - take it off the shelf",
+   "sn": "Imwe mishonga yapfuura zuva rekushandiswa - ibvise pasherufu",
+   "checked": false
+  },
+  {
+   "en": "A medicine pack failed the authenticity check - keep it aside, don't use it",
+   "sn": "Paketi yemushonga yakundikana kuongororwa kuti ndeyechokwadi - iise parutivi, usaishandisa",
+   "checked": false
+  },
+  {
+   "en": "Battery getting low - some lights and machines are off",
+   "sn": "Bhatiri riri kupera - mamwe marambi nemimwe michina zvadzimwa",
+   "checked": false
+  },
+  {
+   "en": "Battery very low - only oxygen, incubator and fridges are on",
+   "sn": "Bhatiri rapera zvikuru - okisijeni, incubator nemafiriji chete ndizvo zviri kushanda",
+   "checked": false
+  },
+  {
+   "en": "Power surge on the mains - running on battery to protect the machines",
+   "sn": "Magetsi akwira zvakanyanya - tiri pabhatiri kuchengetedza michina",
+   "checked": false
+  },
+  {
+   "en": "Oxygen getting weak - call the technician",
+   "sn": "Okisijeni iri kupera simba - daidza nyanzvi",
+   "checked": false
+  },
+  {
+   "en": "Oxygen too weak - switch patients to cylinder oxygen now",
+   "sn": "Okisijeni haichina simba - isa varwere paokisijeni yemusiringa izvozvi",
+   "checked": false
+  },
+  {
+   "en": "Vaccine fridge is not cooling - call the fridge technician",
+   "sn": "Firiji yemajekiseni haisi kutonhodza - daidza nyanzvi yemafiriji",
+   "checked": false
+  },
+  {
+   "en": "Vaccine fridge door is open - please close it",
+   "sn": "Musuwo wefiriji yemajekiseni wakavhurika - ndapota uvhare",
+   "checked": false
+  },
+  {
+   "en": "Blood fridge door is open - please close it",
+   "sn": "Musuwo wefiriji yeropa wakavhurika - ndapota uvhare",
+   "checked": false
+  },
+  {
+   "en": "Vaccine fridge warming up - check the door and the power",
+   "sn": "Firiji yemajekiseni iri kudziya - tarisa musuwo nemagetsi",
+   "checked": false
+  },
+  {
+   "en": "Blood fridge warming up - check the door and the power",
+   "sn": "Firiji yeropa iri kudziya - tarisa musuwo nemagetsi",
+   "checked": false
+  },
+  {
+   "en": "Vaccine fridge too warm - keep the door shut and check its power",
+   "sn": "Firiji yemajekiseni yanyanya kudziya - vhara musuwo uye tarisa magetsi ayo",
+   "checked": false
+  },
+  {
+   "en": "Blood fridge too warm - keep the door shut and check its power",
+   "sn": "Firiji yeropa yanyanya kudziya - vhara musuwo uye tarisa magetsi ayo",
+   "checked": false
+  },
+  {
+   "en": "Vaccine fridge getting too cold - check the thermostat",
+   "sn": "Firiji yemajekiseni iri kunyanya kutonhora - tarisa thermostat",
+   "checked": false
+  },
+  {
+   "en": "Vaccine fridge too cold - check the thermostat now",
+   "sn": "Firiji yemajekiseni yanyanya kutonhora - tarisa thermostat izvozvi",
+   "checked": false
+  },
+  {
+   "en": "Blood fridge thermometer not working - check the temperature by hand",
+   "sn": "Thermometer yefiriji yeropa haisi kushanda - yera kutonhora nemaoko",
+   "checked": false
+  },
+  {
+   "en": "Vaccines {n} °C, blood {m} °C - safe",
+   "sn": "Majekiseni {n} °C, ropa {m} °C - zvakachengeteka",
+   "checked": false
+  },
+  {
+   "en": "Vaccines may have frozen - do the shake test before using them",
+   "sn": "Majekiseni angave aoma nechando - ita shake test usati waashandisa",
+   "checked": false
+  },
+  {
+   "en": "Priority equipment",
+   "sn": "Michina inokosha",
+   "checked": false
+  },
+  {
+   "en": "Keeping critical care online",
+   "sn": "Kuchengeta rubatsiro rwehupenyu ruchishanda",
+   "checked": false
+  },
+  {
+   "en": "hours protected",
+   "sn": "maawa akachengetedzwa",
+   "checked": false
+  },
+  {
+   "en": "Cut by triage:",
+   "sn": "Zvadzimwa nekuronga:",
+   "checked": false
+  },
+  {
+   "en": "Power back:",
+   "sn": "Magetsi adzoka:",
+   "checked": false
+  },
+  {
+   "en": "Grid power lost.",
+   "sn": "Magetsi eZESA adambuka.",
+   "checked": false
+  },
+  {
+   "en": "CUT",
+   "sn": "ZVADZIMWA",
+   "checked": false
+  },
+  {
+   "en": "ON",
+   "sn": "ZVIRI KUSHANDA",
+   "checked": false
+  },
+  {
+   "en": "Network",
+   "sn": "Pamwe chete",
+   "checked": false
+  },
+  {
+   "en": "Alone",
+   "sn": "Ega",
+   "checked": false
+  },
+  {
+   "en": "Clinics by risk",
+   "sn": "Makiriniki nenjodzi yawo",
+   "checked": false
+  },
+  {
+   "en": "Tonight at each clinic",
+   "sn": "Husiku huno pakiriniki imwe neimwe",
+   "checked": false
+  },
+  {
+   "en": "· recorded nights, tap to open",
+   "sn": "· husiku hwakarekodwa, dzvanya kuti uvhure",
+   "checked": false
+  },
+  {
+   "en": "Warnings so far",
+   "sn": "Yambiro kusvika parizvino",
+   "checked": false
+  },
+  {
+   "en": "Days of stock left",
+   "sn": "Mazuva emishonga yasara",
+   "checked": false
+  },
+  {
+   "en": "None yet.",
+   "sn": "Hapasati pava neimwe.",
+   "checked": false
+  },
+  {
+   "en": "Watching for unusual rises",
+   "sn": "Tiri kutarisa kukwira kusingawanzoitika",
+   "checked": false
+  },
+  {
+   "en": "Unusual rise",
+   "sn": "Kukwira kusingawanzoitika",
+   "checked": false
+  },
+  {
+   "en": "District overview",
+   "sn": "Pfupiso yedunhu",
+   "checked": false
+  },
+  {
+   "en": "Medicine in the district",
+   "sn": "Mishonga iri mudunhu",
+   "checked": false
+  },
+  {
+   "en": "Transfers tonight",
+   "sn": "Kutamisa husiku huno",
+   "checked": false
+  },
+  {
+   "en": "Cold chain tonight",
+   "sn": "Kutonhodza husiku huno",
+   "checked": false
+  },
+  {
+   "en": "No transfers needed tonight.",
+   "sn": "Hapana kutamisa kunodiwa husiku huno.",
+   "checked": false
+  },
+  {
+   "en": "Early warning",
+   "sn": "Yambiro yekutanga",
+   "checked": false
+  },
+  {
+   "en": "Emergency delivery",
+   "sn": "Kuunzwa kwekukurumidza",
+   "checked": false
+  },
+  {
+   "en": "Ran out",
+   "sn": "Zvapera",
+   "checked": false
+  },
+  {
+   "en": "Map centre",
+   "sn": "Pakati pemepu",
+   "checked": false
+  },
+  {
+   "en": "Tapped point",
+   "sn": "Pawadzvanya",
+   "checked": false
+  },
+  {
+   "en": "Still picture: zoom and pan need a browser with WebGL.",
+   "sn": "Mufananidzo chete: kuswededza nekufambisa mepu kunoda browser ine WebGL.",
+   "checked": false
+  },
+  {
+   "en": "Medicine Store",
+   "sn": "Chitoro cheMishonga",
+   "checked": false
+  },
+  {
+   "en": "Cold storage",
+   "sn": "Zvinotonhodza",
+   "checked": false
+  },
+  {
+   "en": "Pack checks",
+   "sn": "Kuongorora mapaketi",
+   "checked": false
+  },
+  {
+   "en": "Stock",
+   "sn": "Zviripo",
+   "checked": false
+  },
+  {
+   "en": "Reorder at {n}",
+   "sn": "Odha zvakare pa{n}",
+   "checked": false
+  },
+  {
+   "en": "Low - reorder at {n}",
+   "sn": "Zvashoma - odha zvakare pa{n}",
+   "checked": false
+  },
+  {
+   "en": "Pack not recognised",
+   "sn": "Paketi haizivikanwe",
+   "checked": false
+  },
+  {
+   "en": "Possible falsified medicine.",
+   "sn": "Ungave mushonga wekunyepedzera.",
+   "checked": false
+  },
+  {
+   "en": "Do not dispense.",
+   "sn": "Usaupa murwere.",
+   "checked": false
+  },
+  {
+   "en": "not on any delivery note",
+   "sn": "haipo pane chero tsamba yekuunza",
+   "checked": false
+  },
+  {
+   "en": "genuine",
+   "sn": "yechokwadi",
+   "checked": false
+  },
+  {
+   "en": "Expired",
+   "sn": "Zvapfuura zuva",
+   "checked": false
+  },
+  {
+   "en": "Out of stock",
+   "sn": "Zvapera",
+   "checked": false
+  },
+  {
+   "en": "Cold chain record",
+   "sn": "Rekodhi yekutonhodza",
+   "checked": false
+  },
+  {
+   "en": "Never crashes",
+   "sn": "Haimbomira",
+   "checked": false
+  },
+  {
+   "en": "Cold Chain Proof",
+   "sn": "Humbowo hweKutonhodza",
+   "checked": false
+  },
+  {
+   "en": "Trusted. Verifiable. Audit-ready.",
+   "sn": "Inovimbika. Inoongororeka. Yakagadzirira kuongororwa.",
+   "checked": false
+  },
+  {
+   "en": "Tamper-proof record - chain verified",
+   "sn": "Rekodhi isingachinjiki - cheni yaongororwa",
+   "checked": false
+  },
+  {
+   "en": "Temperature record - 30 days",
+   "sn": "Rekodhi yekutonhora - mazuva 30",
+   "checked": false
+  },
+  {
+   "en": "safe 2-8 °C",
+   "sn": "zvakachengeteka 2-8 °C",
+   "checked": false
+  },
+  {
+   "en": "lowest to highest that day",
+   "sn": "kubva pakaderera kusvika pakakwirira pazuva iroro",
+   "checked": false
+  },
+  {
+   "en": "caught and corrected",
+   "sn": "zvakaonekwa zvikagadziriswa",
+   "checked": false
+  },
+  {
+   "en": "In this fridge",
+   "sn": "Mufiriji muno",
+   "checked": false
+  },
+  {
+   "en": "Record period",
+   "sn": "Nguva yerekodhi",
+   "checked": false
+  },
+  {
+   "en": "Scan to verify this record",
+   "sn": "Skena kuti uongorore rekodhi iyi",
+   "checked": false
+  },
+  {
+   "en": "Open the check page ›",
+   "sn": "Vhura peji yekuongorora ›",
+   "checked": false
+  },
+  {
+   "en": "We kill the alarm service on purpose. It comes back, and no alarm is lost.",
+   "sn": "Tinomisa basa rearamu nemaune. Rinodzoka, uye hapana aramu inorasika.",
+   "checked": false
+  },
+  {
+   "en": "alarms lost",
+   "sn": "aramu dzarasika",
+   "checked": false
+  },
+  {
+   "en": "average restart",
+   "sn": "kudzoka kwepakati",
+   "checked": false
+  },
+  {
+   "en": "worst of 50",
+   "sn": "kwakanyanya pa50",
+   "checked": false
+  },
+  {
+   "en": "Alarm signal race",
+   "sn": "Mujaho wearamu",
+   "checked": false
+  },
+  {
+   "en": "Real-time guardian",
+   "sn": "Guardian yenguva chaiyo",
+   "checked": false
+  },
+  {
+   "en": "Normal priority",
+   "sn": "Chinzvimbo chenguva dzose",
+   "checked": false
+  },
+  {
+   "en": "Race again",
+   "sn": "Mhanyisa zvakare",
+   "checked": false
+  }
+ ]
+}

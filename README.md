@@ -466,12 +466,24 @@ modified Copernicus Sentinel data 2025, CC BY-NC-SA 4.0), credited on the
 map. No Mapbox and no API key. The licence allows non-commercial use, which
 covers this hackathon demo; a paid product would need a commercial imagery
 licence. The tiles need internet; without it, or on a browser without WebGL,
-the district falls back to a still picture or a plain drawing.
+the district falls back to a still picture or a plain drawing. The five
+invented clinic sites sit within 14 km of Nzvimbo, the growth point in the
+middle of Chiweshe communal land (about 17.08° S, 31.05° E). Each clinic card
+shows its coordinates, and the map shows the latitude and longitude of its
+centre, of a tapped point or of a tapped clinic.
+
+**English / Shona.** The EN/SN switch in the header turns the dashboard into
+Shona. All the Shona is in one file, `dashboard/i18n/sn.json`, with the
+English next to each line. It is a **draft** until a Shona speaker checks it:
+fix a line, set `checked` to `true`, push, and the site picks it up. Text with
+no Shona line stays in English. Names (Clinic Guardian, Zeesoo, SIMULATED,
+clinic and medicine names) stay in English on purpose. The check page
+(`verify.html`) and the measurement notes are English only for now.
 
 **Replay mode** plays recorded runs with play / pause, speed and a timeline,
 with no backend. URL options: `?mode=replay`, `&view=home|power|district|
 medicine|proof`, `&proof=chain|crash`, `&clinic=hornbill`, `&speed=10`,
-`&t=200`, `&paused=1`, `&day=12&run=alone`.
+`&t=200`, `&paused=1`, `&day=12&run=alone`, `&lang=sn`.
 
 ## Latency proof
 
@@ -552,7 +564,7 @@ scripts/            demo helpers
   delivery notes, every pack verdict, earliest-expiry-first, the midnight
   expiry, movement records, forged notes, the outbreak rule, the planner,
   network vs alone, determinism), the ledger tamper test, a status server test
-  over real HTTP, and 180 dashboard checks in node (replay files, the full
+  over real HTTP, and 191 dashboard checks in node (replay files, the full
   night story, the triage cut, headline / eye / tiles always agreeing,
   medicine badges matching their days left on every recorded frame, the
   district month, the kill test, the sealed record and its tamper check, the

@@ -549,8 +549,32 @@ function verifyPage() {
   ok(!/<script[^>]+src="https?:/.test(good.html) && !/<link[^>]+href="https?:/.test(good.html), "check page uses no CDNs");
 }
 
+// ---- English / Shona switch: all Shona in one file, English next to each line
+function shonaTests() {
+  const I = require("../dashboard/js/i18n.js");
+  const snPath = path.join(ROOT, "i18n", "sn.json");
+  const SN = JSON.parse(fs.readFileSync(snPath, "utf8"));
+  ok(Array.isArray(SN.strings) && SN.strings.length > 100 && /draft/i.test(SN.status), "sn.json holds the Shona lines, marked as a draft");
+  ok(SN.strings.every((s) => typeof s.en === "string" && typeof s.sn === "string" && typeof s.checked === "boolean"), "every Shona line sits next to its English");
+  ok(new Set(SN.strings.map((s) => s.en)).size === SN.strings.length, "no English line appears twice in sn.json");
+  const holes = (t) => (t.match(/\{[a-z]\}/g) || []).sort().join();
+  ok(SN.strings.every((s) => !s.sn || holes(s.sn) === holes(s.en)), "Shona lines keep the same {n}/{x} places as the English");
+  const D = I.compile(SN);
+  ok(I.tr(D, " Medicine ") === " Mishonga ", "an exact line is swapped and keeps its spaces");
+  ok(I.tr(D, "Running low: Oxytocin (4 left) - order more") === "Oxytocin yave shoma (4 yasara) - odha imwe", "a line with a name and a number is swapped");
+  ok(I.tr(D, "Not in the file") === null, "text with no Shona line stays in English");
+  const msgs = new Set();
+  for (const f of replayFiles) for (const m of fs.readFileSync(path.join(replayDir, f), "utf8").matchAll(/"message":"([^"]*)"/g)) msgs.add(JSON.parse('"' + m[1] + '"'));
+  const missing = [...msgs].filter((m) => I.tr(D, m) === null);
+  ok(missing.length === 0, "every alarm message in the replays has a Shona line" + (missing.length ? " (missing: " + missing.slice(0, 3).join(" | ") + ")" : ""));
+  const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  ok(html.includes('src="js/i18n.js"') && html.includes('id="lang-btn"'), "the EN/SN switch is on the page");
+}
+
 smoke().then(() => {
   verifyPage();
+  shonaTests();
   console.log("Dashboard tests\n" + checks + " checks, " + fails + " failures");
   process.exit(fails ? 1 : 0);
-}).catch((e) => { console.log("FAIL: " + e.stack); process.exit(1); });
+}).catch((e) => { 
+console.log("FAIL: " + e.stack); process.exit(1); });
