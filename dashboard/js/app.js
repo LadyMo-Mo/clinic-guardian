@@ -339,9 +339,20 @@
     }).join(""));
 
     var evs = currentEvents().slice(-8).reverse();
+    /* "power/GRID_LOST cleared after 340 min" reads as code; say it in words */
+    var CLEAR_WORDS = { DOOR_OPEN: "door left open", SENSOR_FAULT: "sensor fault", TEMP_HIGH: "too warm", TEMP_LOW: "too cold",
+      TREND: "temperature drifting", EXPIRED: "out-of-date medicine", FREEZE_EXPOSED: "medicine exposed to freezing",
+      SUSPECT_PACK: "suspect medicine pack", PURITY: "low oxygen purity", BATTERY_LOW: "battery low", GRID_LOST: "mains power off",
+      SURGE: "power surge", COOLING_FAULT: "fridge not cooling" };
+    var SRC_WORDS = { blood_fridge: "Blood fridge", vaccine_fridge: "Vaccine fridge", medicine: "Medicine", oxygen: "Oxygen", power: "Power" };
+    var plain = function (t) {
+      var m = /^(\w+)\/([A-Z_]+) cleared after (\d+) min$/.exec(t || "");
+      if (!m || !CLEAR_WORDS[m[2]]) return t;
+      return "Resolved: " + (SRC_WORDS[m[1]] ? SRC_WORDS[m[1]] + " - " : "") + CLEAR_WORDS[m[2]] + " (after " + m[3] + " min)";
+    };
     setHtml("n-events", evs.map(function (e) {
       return '<li class="k-' + esc(e.kind) + " s-" + esc(e.severity) + '"><time>' + esc(e.clock) + '</time><span class="dot"></span><span>' +
-        esc(e.text) + "</span></li>";
+        esc(plain(e.text)) + "</span></li>";
     }).join("") || '<li><span></span><span></span><span class="muted">Nothing yet.</span></li>');
 
     // battery through the night so far

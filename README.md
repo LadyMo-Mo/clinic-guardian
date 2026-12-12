@@ -560,10 +560,12 @@ scripts/            demo helpers
   fallback, the fictional Chiweshe sites, live mode against a stand-in
   server). The layer 3 tests and a full
   night also run clean under AddressSanitizer and UndefinedBehaviorSanitizer.
-- **Checked in a browser:** the published site at phone width (cloud
-  browser), including the satellite maps as still pictures. That browser has
-  no WebGL, so the zoomable MapLibre map has not been seen working yet. Not
-  yet checked on a real phone.
+- **Checked in a browser:** the published site in a cloud browser, at phone
+  width (all five screens, both Proof tabs and the check page) and at
+  desktop width (the overview layout). The satellite maps were seen as still
+  pictures: that browser has no WebGL, so the zoomable MapLibre map has not
+  been seen working yet. The QR code was decoded with a QR reader and opens
+  the check page. Not yet checked on a real phone.
 - **Not yet tested:** the QNX build. The QNX-only code (`ChannelCreate`,
   `ConnectAttach`, `MsgSend`, `MsgReceive`, `MsgReply` in `src/cg_ipc.c`) and
   the socket library linking (`-lsocket`) have not been compiled with `qcc`
