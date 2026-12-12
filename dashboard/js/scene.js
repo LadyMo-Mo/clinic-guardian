@@ -200,6 +200,8 @@
       view.scrollLeft = fx * cw * Z - cx;
       view.scrollTop = fy * ih - cy;
       box.classList.toggle("zoomed", Z > 1.01);
+      // too small for every label: keep the protected and alarming ones, names only
+      box.classList.toggle("tiny", cw * Z < 640);
       if (layer.style.setProperty) layer.style.setProperty("--z", Z.toFixed(2));
     }
     function focus(x, y) {
