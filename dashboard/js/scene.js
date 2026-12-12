@@ -41,13 +41,13 @@
   // machines: where they sit on the render, their room, and where the label goes
   var MACH = {
     incubator:       { x: 940, y: 585, top: 545, room: "incubator_room", label: "Incubator", dev: "incubator", lx: 940, ly: 668, dir: "down" },
-    delivery_lights: { x: 960, y: 478, top: 470, room: "incubator_room", label: "Delivery lights", lx: 975, ly: 462, dir: "up" },
+    delivery_lights: { x: 960, y: 478, top: 470, room: "incubator_room", label: "Delivery lights", lx: 850, ly: 470, dir: "up" },
     oxygen:          { x: 880, y: 350, top: 318, room: "oxygen_room", label: "Oxygen", dev: "oxygen", lx: 880, ly: 312, dir: "up" },
-    vaccine_fridge:  { x: 1232, y: 615, top: 530, room: "cold_room", label: "Vaccine fridge", dev: "vaccine_fridge", lx: 1232, ly: 525, dir: "up" },
+    vaccine_fridge:  { x: 1232, y: 615, top: 530, room: "cold_room", label: "Vaccine fridge", dev: "vaccine_fridge", lx: 1232, ly: 690, dir: "down" },
     blood_fridge:    { x: 1075, y: 350, top: 290, room: "ward", label: "Blood fridge", dev: "blood_fridge", lx: 1075, ly: 412, dir: "down" },
     sterilizer:      { x: 690, y: 505, top: 480, room: "office", label: "Sterilizer", lx: 690, ly: 470, dir: "up" },
     office:          { x: 538, y: 545, top: 520, room: "office", label: "Office computer", lx: 520, ly: 598, dir: "down" },
-    cooling:         { x: 1225, y: 285, top: 278, room: "ward", label: "Fans", lx: 1240, ly: 272, dir: "up" }
+    cooling:         { x: 1225, y: 285, top: 278, room: "ward", label: "Fans", lx: 1290, ly: 272, dir: "up" }
   };
   var SOLAR = { x: 1268, y: 236 };
   var BATT = { x: 1400, y: 302 };
@@ -209,7 +209,7 @@
     }
     S.fit = function () {
       sizeView();
-      if (narrow()) { setZoom(1.75); focus(960, 470); }
+      if (narrow()) { setZoom(1.75); focus(1010, 470); }
       else setZoom(1);
     };
     ctl.addEventListener("click", function (e) {
