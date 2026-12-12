@@ -7,7 +7,8 @@
  * How it works: the dashboard is written in English. With Shona switched on,
  * every piece of text on the page that matches an English line in sn.json is
  * swapped for its Shona line, and again each time the page changes. Lines
- * with {n}, {m} or {x} match text with numbers or names in those places.
+ * with {n}, {m} or {x} match text with numbers or names in those places
+ * ({x} and {y} are names or dates, other letters are numbers).
  * Text with no Shona line stays in English.
  *
  * SPDX-License-Identifier: MIT
@@ -30,7 +31,7 @@
         var m = /^\{([a-z])\}$/.exec(part);
         if (!m) return esc(part);
         names.push(m[1]);
-        return m[1] === "x" ? "(.+?)" : "(-?[\\d.,]+)";
+        return m[1] === "x" || m[1] === "y" ? "(.+?)" : "(-?[\\d.,]+)";
       }).join("");
       pats.push({ re: new RegExp("^" + src + "$"), names: names, sn: s.sn });
     });

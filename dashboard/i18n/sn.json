@@ -478,11 +478,6 @@
    "checked": false
   },
   {
-   "en": "Still picture: zoom and pan need a browser with WebGL.",
-   "sn": "Mufananidzo chete: kuswededza nekufambisa mepu kunoda browser ine WebGL.",
-   "checked": false
-  },
-  {
    "en": "Medicine Store",
    "sn": "Chitoro cheMishonga",
    "checked": false
@@ -513,18 +508,13 @@
    "checked": false
   },
   {
-   "en": "Pack not recognised",
-   "sn": "Paketi haizivikanwe",
+   "en": "Batch not recognised - do not dispense",
+   "sn": "Batch iyi haizivikanwe - usaupa murwere",
    "checked": false
   },
   {
-   "en": "Possible falsified medicine.",
-   "sn": "Ungave mushonga wekunyepedzera.",
-   "checked": false
-  },
-  {
-   "en": "Do not dispense.",
-   "sn": "Usaupa murwere.",
+   "en": "Possible falsified medicine. Keep it aside for the pharmacist.",
+   "sn": "Ungave mushonga wekunyepedzera. Uise parutivi kuti mufamasisiti auone.",
    "checked": false
   },
   {
@@ -650,6 +640,126 @@
   {
    "en": "Race again",
    "sn": "Mhanyisa zvakare",
+   "checked": false
+  },
+  {
+   "en": "AT RISK - fridge too warm since {x}",
+   "sn": "PANGOZI - firiji yanyanya kudziya kubva {x}",
+   "checked": false
+  },
+  {
+   "en": "Out of range since {x}",
+   "sn": "Yabuda pamwero kubva {x}",
+   "checked": false
+  },
+  {
+   "en": "{t} °C now, safe {n}-{m} °C",
+   "sn": "{t} °C izvozvi, zvakachengeteka {n}-{m} °C",
+   "checked": false
+  },
+  {
+   "en": "of {n}",
+   "sn": "pa{n}",
+   "checked": false
+  },
+  {
+   "en": "full at {n}",
+   "sn": "inozara pa{n}",
+   "checked": false
+  },
+  {
+   "en": "TOO WARM",
+   "sn": "YANYANYA KUDZIYA",
+   "checked": false
+  },
+  {
+   "en": "TOO COLD",
+   "sn": "YANYANYA KUTONHORA",
+   "checked": false
+  },
+  {
+   "en": "too warm",
+   "sn": "yanyanya kudziya",
+   "checked": false
+  },
+  {
+   "en": "too cold",
+   "sn": "yanyanya kutonhora",
+   "checked": false
+  },
+  {
+   "en": "Fit",
+   "sn": "Ese",
+   "checked": false
+  },
+  {
+   "en": "Data source: Clinic Guardian {x}. The 30 days end before the record was sealed on {y}.",
+   "sn": "Kwakabva data: Clinic Guardian {x}. Mazuva 30 aya anopera rekodhi isati yasimbiswa musi wa{y}.",
+   "checked": false
+  },
+  {
+   "en": "Sealed by Clinic Guardian, not signed by a person.",
+   "sn": "Yakasimbiswa neClinic Guardian, kwete kusainwa nemunhu.",
+   "checked": false
+  },
+  {
+   "en": "Every line is chained with HMAC-SHA256. HMAC uses a secret key; for this demo the key is published so anyone can re-check it. A real clinic keeps its key secret inside the device. SIMULATED data.",
+   "sn": "Mutsara wega wega wakabatanidzwa neHMAC-SHA256. HMAC inoshandisa kiyi yakavanzika; muchiratidziro ichi kiyi yacho yakaburitswa pachena kuti chero munhu agone kuongorora patsva. Kiriniki chaiyo inochengeta kiyi yayo yakavanzika mukati memudziyo. Data yemuenzaniso (SIMULATED).",
+   "checked": false
+  },
+  {
+   "en": "Technical showcase",
+   "sn": "Kuratidza hunyanzvi",
+   "checked": false
+  },
+  {
+   "en": "Real-time. Resilient. Never crashes.",
+   "sn": "Nenguva chaiyo. Yakasimba. Haimbomira.",
+   "checked": false
+  },
+  {
+   "en": "Continuous protection, even during faults.",
+   "sn": "Kuchengetedza kusingaregi, kunyangwe pane matambudziko.",
+   "checked": false
+  },
+  {
+   "en": "Real-time guardian vs the same code at normal priority",
+   "sn": "Guardian yenguva chaiyo ichienzaniswa nekodhi imwe chete pachinzvimbo chenguva dzose",
+   "checked": false
+  },
+  {
+   "en": "Alarms, from fastest to slowest",
+   "sn": "Aramu, kubva painokurumidza kusvika painononoka",
+   "checked": false
+  },
+  {
+   "en": "Time to raise the alarm",
+   "sn": "Nguva yekurira kwearamu",
+   "checked": false
+  },
+  {
+   "en": "worst case",
+   "sn": "pakaipisisa",
+   "checked": false
+  },
+  {
+   "en": "(worst case)",
+   "sn": "(pakaipisisa)",
+   "checked": false
+  },
+  {
+   "en": "killed",
+   "sn": "yamiswa",
+   "checked": false
+  },
+  {
+   "en": "back",
+   "sn": "yadzoka",
+   "checked": false
+  },
+  {
+   "en": "same code, shares the CPU",
+   "sn": "kodhi imwe chete, inogovana CPU",
    "checked": false
   }
  ]
