@@ -13,6 +13,10 @@
  *     inverter can carry it AND the battery would still last the autonomy
  *     target (default 12 h) at the current load minus solar.
  *
+ * Surge protection: when the grid voltage jumps above surge_v, the clinic is
+ * isolated from the grid and runs on battery + solar (with the same triage)
+ * until the grid has been back below high_v for reconnect_min minutes.
+ *
  * SPDX-License-Identifier: MIT
  */
 #ifndef CG_POWER_H
@@ -35,6 +39,9 @@ typedef struct {
     float readd_margin;       /* hysteresis when switching a load back on */
     float coast_below_c[CG_NUM_DEVICES];  /* fridge may coast below this  */
     float resume_at_c[CG_NUM_DEVICES];    /* ...and must be powered here  */
+    float surge_v;            /* grid above this: isolate the clinic      */
+    float high_v;             /* grid must be back below this...          */
+    uint32_t reconnect_min;   /* ...for this many minutes to reconnect    */
 } cg_power_policy;
 
 typedef struct {
@@ -43,6 +50,9 @@ typedef struct {
     char    why[CG_NUM_LOADS][96];    /* reason for the latest change      */
     float   runtime_h;                /* projected battery runtime         */
     int     initialised;
+    uint8_t grid_isolated;            /* surge protection: off the grid    */
+    uint32_t grid_calm_since;         /* minute+1 the grid was last calm   */
+    float   surge_peak_v;             /* highest voltage of the last surge */
 } cg_power_state;
 
 void cg_power_policy_default(cg_power_policy *p);
@@ -54,6 +64,9 @@ void cg_power_state_init(cg_power_state *s);
  */
 uint32_t cg_power_decide(const cg_power_policy *p, cg_power_state *st,
                          const cg_frame *f);
+
+/* 1 if the grid is present and the clinic may use it (not isolated). */
+int cg_power_grid_usable(const cg_power_state *st, const cg_frame *f);
 
 /* Hours the battery lasts at avg_load_w with solar_w available. */
 float cg_power_runtime_h(float battery_wh, float avg_load_w, float solar_w);

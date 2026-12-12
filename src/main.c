@@ -8,7 +8,10 @@
  *   simulator (main thread) --MsgSend(frame)--> brain thread
  *                           <--MsgReply(power command)--
  *
- * Alarms go to the console and to a tamper-proof ledger.
+ * Alarms go to the console, to a tamper-proof ledger and to a separate
+ * alarm service process (cg-alarmd) that is restarted if it dies.
+ * With --http PORT a tiny status server shows it all to a browser
+ * dashboard; --record saves a run for the dashboard's replay mode.
  *
  * SPDX-License-Identifier: MIT
  */
@@ -16,8 +19,12 @@
 #include "cg_brain.h"
 #include "cg_clock.h"
 #include "cg_ipc.h"
+#include "cg_http.h"
 #include "cg_ledger.h"
+#include "cg_meds.h"
 #include "cg_sim.h"
+#include "cg_status.h"
+#include "cg_sup.h"
 #include "cg_types.h"
 
 #include <errno.h>
@@ -31,7 +38,9 @@
 #include <string.h>
 #include <unistd.h>
 
-#define CG_VERSION "0.1.0-core"
+#define CG_VERSION "0.2.0"
+#define ACK_QUEUE  16
+#define MAX_KEYS   CG_MAX_ALARMS
 
 typedef struct {
     const char *scenario;
@@ -42,14 +51,53 @@ typedef struct {
     unsigned    seed;
     int         color;
     int         quiet;
+    int         http_port;        /* -1 = no server                        */
+    const char *http_bind;
+    const char *www_dir;
+    const char *latency_path;
+    const char *clinic_id;
+    const char *clinic_name;
+    const char *alarmd_path;      /* NULL = next to this program           */
+    const char *alarm_feed;
+    int         no_alarmd;
+    const char *record_path;
+    unsigned    record_every;
+    int         exit_when_done;
 } options;
+
+typedef struct {
+    char source[32], code[32];
+} ack_req;
 
 typedef struct {
     options         opt;
     cg_ledger      *ledger;
     cg_sim         *sim;
+    cg_alarms      *alarms;
+    cg_brain       *brain;
     pthread_mutex_t out_lock;
     uint32_t        start_of_day;
+    int             rt;
+    uint64_t        t_boot;
+    volatile uint32_t cur_minute;
+    int             finished;
+    cg_meds         meds;
+    cg_evlog        evlog;
+    cg_sup         *sup;
+    cg_http        *http;
+    /* latest status document, shared with the server thread */
+    pthread_mutex_t snap_lock;
+    cg_sb           snap;
+    char            keys[MAX_KEYS][64];   /* active alarms: "source/code" */
+    int             nkeys;
+    ack_req         acks[ACK_QUEUE];
+    int             nacks;
+    cg_frame        last_frame;
+    /* recording */
+    FILE           *rec;
+    int             rec_frames;
+    uint32_t        rec_last_event;
+    uint32_t        rec_last_minute;
 } app;
 
 static volatile sig_atomic_t g_stop;
@@ -85,6 +133,7 @@ static void narrate(void *ctx, uint32_t sim_minute, const char *text)
     fflush(stdout);
     pthread_mutex_unlock(&ap->out_lock);
     cg_ledger_append(ap->ledger, sim_minute, "SCENARIO", "simulator", text);
+    cg_evlog_add(&ap->evlog, sim_minute, "story", "INFO", text);
 }
 
 static void console_sink(void *ctx, const cg_alarm_event *ev)
@@ -147,6 +196,89 @@ static void ledger_sink(void *ctx, const cg_alarm_event *ev)
         cg_ledger_sync(ap->ledger);   /* critical evidence hits the disk now */
 }
 
+/* the night's story for the dashboard */
+static void evlog_sink(void *ctx, const cg_alarm_event *ev)
+{
+    app *ap = ctx;
+    char text[200];
+    const char *kind;
+    switch (ev->kind) {
+    case EV_RAISE:      kind = "alarm"; break;
+    case EV_ESCALATE:   kind = "escalate"; break;
+    case EV_DEESCALATE: kind = "eased"; break;
+    case EV_CLEAR:      kind = "clear"; break;
+    default:            kind = "power"; break;
+    }
+    if (ev->kind == EV_CLEAR)
+        snprintf(text, sizeof text, "%s/%s cleared after %u min", ev->source, ev->code, ev->duration_min);
+    else if (ev->kind == EV_NOTICE)
+        snprintf(text, sizeof text, "%s", ev->text);
+    else
+        cg_plain_message(ev->source, ev->code, ev->sev, ev->text, text, sizeof text);
+    cg_evlog_add(&ap->evlog, ev->sim_minute, kind,
+                 ev->kind == EV_CLEAR ? "INFO" : cg_severity_name(ev->sev), text);
+}
+
+/* hand warnings and critical alarms to the separate alarm service */
+static void service_sink(void *ctx, const cg_alarm_event *ev)
+{
+    app *ap = ctx;
+    char text[240];
+    if (!ap->sup || (ev->kind != EV_RAISE && ev->kind != EV_ESCALATE) || ev->sev < SEV_WARNING)
+        return;
+    snprintf(text, sizeof text, "%s/%s %s", ev->source, ev->code, ev->text);
+    cg_sup_send(ap->sup, ev->sim_minute, cg_severity_name(ev->sev), text);
+}
+
+/* supervisor news: console, ledger, dashboard */
+static void service_log(void *ctx, const char *kind, const char *text)
+{
+    app *ap = ctx;
+    char clk[8];
+    uint32_t m = ap->cur_minute;
+    clock_str(ap, m, clk, sizeof clk);
+    pthread_mutex_lock(&ap->out_lock);
+    printf("%s[%s] SERVICE   %s%s\n", col(ap, strcmp(kind, "DIED") ? C_GREEN : C_RED), clk, text,
+           col(ap, C_RESET));
+    fflush(stdout);
+    pthread_mutex_unlock(&ap->out_lock);
+    {
+        char k[24];
+        snprintf(k, sizeof k, "SERVICE_%s", kind);
+        cg_ledger_append(ap->ledger, m, k, "alarm-service", text);
+    }
+    cg_evlog_add(&ap->evlog, m, "service", strcmp(kind, "DIED") ? "INFO" : "CRITICAL", text);
+}
+
+/* scenario actions outside the plant */
+static void on_action(void *ctx, uint32_t minute, cg_sim_action action, const char *item, int qty)
+{
+    app *ap = ctx;
+    switch (action) {
+    case CG_ACT_USE_STOCK:
+        cg_meds_use(&ap->meds, item, qty);
+        break;
+    case CG_ACT_MEDS_CHECKED:
+        cg_meds_checked(&ap->meds, qty);
+        break;
+    case CG_ACT_KILL_ALARM_SERVICE:
+        if (ap->sup) {
+            long pid;
+            ap->cur_minute = minute;
+            pid = cg_sup_kill(ap->sup);
+            char msg[120];
+            if (pid > 0) {
+                snprintf(msg, sizeof msg, "SIGKILL sent to the alarm service (process %ld)", pid);
+                cg_ledger_append(ap->ledger, minute, "FAULT", "simulator", msg);
+                /* let the supervisor do its job before the night goes on, so
+                 * the story is told in order (the brain keeps running anyway) */
+                cg_sup_wait_idle(ap->sup, 3000);
+            }
+        }
+        break;
+    }
+}
+
 /* ------------------------------------------------------------------ */
 /* per-frame hook: hourly status, temperature record, state file        */
 
@@ -158,60 +290,189 @@ static void fmt_temp(char *buf, size_t len, float t)
         snprintf(buf, len, "%.1fC", t);
 }
 
-static void write_state(app *ap, const cg_brain *b, const cg_frame *f)
+static void fill_status_in(app *ap, cg_status_in *in, const cg_frame *f, cg_service_status *svc,
+                           uint32_t events_after)
 {
-    char tmp[512];
-    FILE *fp;
-    int i, first = 1;
+    memset(in, 0, sizeof *in);
+    in->clinic_id = ap->opt.clinic_id;
+    in->clinic_name = ap->opt.clinic_name;
+    in->scenario = ap->opt.scenario;
+    in->version = CG_VERSION;
+    in->ipc = cg_ipc_backend();
+    in->rt_brain = ap->rt;
+    in->start_of_day = ap->start_of_day;
+    in->duration_min = cg_sim_duration(ap->sim);
+    in->uptime_s = (double)(cg_now_ns() - ap->t_boot) / 1e9;
+    in->finished = ap->finished;
+    in->battery_capacity_wh = cg_sim_battery_capacity_wh();
+    in->frame = f;
+    in->brain = ap->brain;
+    in->meds = &ap->meds;
+    if (ap->sup) {
+        cg_sup_status(ap->sup, svc);
+        in->svc = svc;
+    }
+    in->ledger_entries = cg_ledger_count(ap->ledger);
+    in->ledger_head = cg_ledger_head(ap->ledger);
+    in->ledger_path = ap->opt.ledger_path;
+    in->log = &ap->evlog;
+    in->events_after = events_after;
+}
 
-    snprintf(tmp, sizeof tmp, "%s.tmp", ap->opt.state_file);
-    fp = fopen(tmp, "w");
-    if (!fp)
-        return;
-    fprintf(fp, "{\n  \"version\": \"%s\",\n  \"sim_minute\": %u,\n", CG_VERSION, f->sim_minute);
-    fprintf(fp, "  \"power\": {\"grid_ok\": %s, \"battery_soc\": %.3f, \"solar_w\": %.0f, "
-                "\"load_w\": %.0f, \"runtime_h\": %.1f},\n",
-            f->power.grid_ok ? "true" : "false", f->power.battery_soc,
-            f->power.solar_w, f->power.load_w, b->power.runtime_h);
-    fprintf(fp, "  \"loads\": {");
-    for (i = 0; i < CG_NUM_LOADS; i++)
-        fprintf(fp, "%s\"%s\": {\"on\": %s, \"tier\": \"%s\"}", i ? ", " : "",
-                cg_load_name((cg_load_id)i), b->power.on[i] ? "true" : "false",
-                cg_tier_name(cg_load_specs[i].tier));
-    fprintf(fp, "},\n  \"devices\": {");
-    for (i = 0; i < CG_NUM_DEVICES; i++) {
-        const cg_reading *r = &f->dev[i];
-        fprintf(fp, "%s\"%s\": {", i ? ", " : "", cg_device_name((cg_device_id)i));
-        if (i == DEV_OXYGEN)
-            fprintf(fp, "\"o2_purity\": %.1f, \"flow_lpm\": %.1f", r->o2_purity, r->o2_flow_lpm);
-        else if (isnan(r->temp_c))
-            fprintf(fp, "\"temp_c\": null");
-        else
-            fprintf(fp, "\"temp_c\": %.2f", r->temp_c);
-        fprintf(fp, ", \"powered\": %s, \"sensor_ok\": %s}", r->powered ? "true" : "false",
-                r->sensor_ok ? "true" : "false");
-    }
-    fprintf(fp, "},\n  \"active_alarms\": [");
-    for (i = 0; i < CG_MAX_ALARMS; i++) {
-        const cg_alarm *al = &b->alarms->alarms[i];
-        if (!al->active)
+/* apply acknowledgements queued by the server (on the thread that owns the alarms) */
+static void apply_acks(app *ap, uint32_t minute)
+{
+    ack_req q[ACK_QUEUE];
+    int i, n;
+    pthread_mutex_lock(&ap->snap_lock);
+    n = ap->nacks;
+    memcpy(q, ap->acks, sizeof(ack_req) * (size_t)n);
+    ap->nacks = 0;
+    pthread_mutex_unlock(&ap->snap_lock);
+    for (i = 0; i < n; i++) {
+        char msg[160];
+        if (cg_alarm_ack(ap->alarms, q[i].source, q[i].code) != 0)
             continue;
-        fprintf(fp, "%s\n    {\"source\": \"%s\", \"code\": \"%s\", \"severity\": \"%s\", \"since_minute\": %u}",
-                first ? "" : ",", al->source, al->code, cg_severity_name(al->sev), al->raised_minute);
-        first = 0;
+        snprintf(msg, sizeof msg, "%.31s/%.31s acknowledged on the dashboard", q[i].source, q[i].code);
+        cg_ledger_append(ap->ledger, minute, "ACK", q[i].source, msg);
+        cg_evlog_add(&ap->evlog, minute, "ack", "INFO", msg);
     }
-    fprintf(fp, "%s]\n}\n", first ? "" : "\n  ");
-    fclose(fp);
-    rename(tmp, ap->opt.state_file);
+}
+
+/* rebuild the live status document (and the state file) */
+static void publish(app *ap, const cg_frame *f)
+{
+    cg_status_in in;
+    cg_service_status svc;
+    cg_sb sb;
+    int i, n = 0;
+
+    fill_status_in(ap, &in, f, &svc, 0);
+    cg_sb_init(&sb);
+    cg_status_json(&sb, &in);
+    if (ap->opt.state_file && sb.buf) {
+        char tmp[512];
+        FILE *fp;
+        snprintf(tmp, sizeof tmp, "%s.tmp", ap->opt.state_file);
+        fp = fopen(tmp, "w");
+        if (fp) {
+            fwrite(sb.buf, 1, sb.len, fp);
+            fputc('\n', fp);
+            fclose(fp);
+            rename(tmp, ap->opt.state_file);
+        }
+    }
+    pthread_mutex_lock(&ap->snap_lock);
+    cg_sb_free(&ap->snap);
+    ap->snap = sb;
+    for (i = 0; i < CG_MAX_ALARMS && n < MAX_KEYS; i++) {
+        const cg_alarm *al = &ap->alarms->alarms[i];
+        if (al->active)
+            snprintf(ap->keys[n++], sizeof ap->keys[0], "%s/%s", al->source, al->code);
+    }
+    ap->nkeys = n;
+    ap->last_frame = *f;
+    pthread_mutex_unlock(&ap->snap_lock);
+}
+
+/* --record: save frames for the dashboard's replay mode */
+static void record_frame(app *ap, const cg_frame *f, int force)
+{
+    cg_status_in in;
+    cg_service_status svc;
+    cg_sb sb;
+    uint32_t last_ev = cg_evlog_last_id(&ap->evlog);
+
+    if (!ap->rec)
+        return;
+    if (!force && f->sim_minute % ap->opt.record_every != 0 && last_ev == ap->rec_last_event)
+        return;
+    if (!force && f->sim_minute == ap->rec_last_minute && ap->rec_frames > 0 && last_ev == ap->rec_last_event)
+        return;
+    fill_status_in(ap, &in, f, &svc, ap->rec_last_event);
+    in.uptime_s = 0;         /* wall-clock times mean nothing in a replay */
+    cg_sb_init(&sb);
+    cg_status_json(&sb, &in);
+    if (sb.buf)
+        fprintf(ap->rec, "%s%s", ap->rec_frames ? ",\n" : "", sb.buf);
+    cg_sb_free(&sb);
+    ap->rec_frames++;
+    ap->rec_last_event = last_ev;
+    ap->rec_last_minute = f->sim_minute;
+}
+
+static int record_open(app *ap)
+{
+    char utc[32];
+    ap->rec = fopen(ap->opt.record_path, "w");
+    if (!ap->rec)
+        return -1;
+    cg_utc_iso(utc, sizeof utc);
+    fprintf(ap->rec, "/* Clinic Guardian replay - recorded by clinic-guardian %s with --record.\n"
+                     " * SIMULATED data: a recorded run of the real guardian, played back by the\n"
+                     " * dashboard without the C backend. Do not edit by hand. */\n", CG_VERSION);
+    fprintf(ap->rec, "window.CG_REPLAYS = window.CG_REPLAYS || {};\nwindow.CG_REPLAYS[\"%s\"] = {\"meta\":{"
+                     "\"clinic_id\":\"%s\",\"scenario\":\"%s\",\"recorded_utc\":\"%s\",\"version\":\"%s\","
+                     "\"seed\":%u,\"simulated\":true},\n\"frames\":[\n",
+            ap->opt.clinic_id, ap->opt.clinic_id, ap->opt.scenario, utc, CG_VERSION, ap->opt.seed);
+    return 0;
+}
+
+static void record_close(app *ap)
+{
+    if (!ap->rec)
+        return;
+    fprintf(ap->rec, "\n]};\n");
+    fclose(ap->rec);
+    ap->rec = NULL;
+}
+
+/* server callbacks (server thread) */
+static void http_status(void *ctx, cg_sb *out)
+{
+    app *ap = ctx;
+    pthread_mutex_lock(&ap->snap_lock);
+    if (ap->snap.buf)
+        cg_sb_add(out, ap->snap.buf);
+    else
+        cg_sb_add(out, "{\"schema\":\"clinic-guardian.status.v1\",\"simulated\":true,\"starting\":true}");
+    pthread_mutex_unlock(&ap->snap_lock);
+}
+
+static int http_ack(void *ctx, const char *source, const char *code)
+{
+    app *ap = ctx;
+    char key[64];
+    int i, ok = 0;
+    snprintf(key, sizeof key, "%s/%s", source, code);
+    pthread_mutex_lock(&ap->snap_lock);
+    for (i = 0; i < ap->nkeys; i++)
+        if (!strcmp(ap->keys[i], key))
+            ok = 1;
+    if (ok && ap->nacks < ACK_QUEUE) {
+        snprintf(ap->acks[ap->nacks].source, sizeof ap->acks[0].source, "%s", source);
+        snprintf(ap->acks[ap->nacks].code, sizeof ap->acks[0].code, "%s", code);
+        ap->nacks++;
+    } else {
+        ok = 0;
+    }
+    pthread_mutex_unlock(&ap->snap_lock);
+    return ok;
 }
 
 static void on_frame(void *ctx, const cg_brain *b, const cg_frame *f, const cg_command *cmd)
 {
     app *ap = ctx;
     (void)cmd;
+    (void)b;
 
-    if (ap->opt.state_file)
-        write_state(ap, b, f);
+    ap->cur_minute = f->sim_minute;
+    apply_acks(ap, f->sim_minute);
+    if (ap->opt.state_file || ap->http)
+        publish(ap, f);
+    else
+        ap->last_frame = *f;
+    record_frame(ap, f, 0);
 
     if (f->sim_minute % 60u == 0) {
         char clk[8], vt[16], bt[16], it[16], shed[160] = "";
@@ -302,7 +563,19 @@ static void usage(const char *argv0)
            "  -t, --tick-ms N       real milliseconds per simulated minute (default 50, 0 = flat out)\n"
            "  -l, --ledger PATH     tamper-proof ledger file (default guardian-ledger.log)\n"
            "  -k, --key-file PATH   ledger key file (else $CG_LEDGER_KEY, else a demo key)\n"
-           "  -j, --state-file PATH write live JSON state every tick (for dashboards)\n"
+           "  -j, --state-file PATH write the live status JSON every tick\n"
+           "      --http PORT       serve live JSON and the dashboard on this port (e.g. 8080)\n"
+           "      --bind ADDR       address to listen on (default 0.0.0.0)\n"
+           "      --www DIR         dashboard folder to serve (default: dashboard)\n"
+           "      --latency PATH    latency results to serve (default results/latency.json)\n"
+           "      --clinic-id ID    clinic id in the JSON (default clinic-1)\n"
+           "      --clinic-name N   clinic name in the JSON\n"
+           "      --alarmd PATH     alarm service program (default: cg-alarmd next to this one)\n"
+           "      --alarm-feed PATH where the alarm service writes alarms (default alarm-feed.log)\n"
+           "      --no-alarm-service  run without the separate alarm service\n"
+           "      --record PATH     record the run for the dashboard's replay mode (.js)\n"
+           "      --record-every N  record a frame at least every N sim minutes (default 5)\n"
+           "      --exit-when-done  with --http: stop when the scenario ends (default: keep serving)\n"
            "      --seed N          random seed for sensor noise (default 7)\n"
            "      --no-color        plain output\n"
            "  -q, --quiet           alarms only, no hourly status or info notices\n"
@@ -330,6 +603,14 @@ static int parse(int argc, char **argv, options *o)
     o->tick_ms = 50;
     o->seed = 7;
     o->color = 1;
+    o->http_port = -1;
+    o->http_bind = "0.0.0.0";
+    o->www_dir = "dashboard";
+    o->latency_path = "results/latency.json";
+    o->clinic_id = "clinic-1";
+    o->clinic_name = "Demo Clinic";
+    o->alarm_feed = "alarm-feed.log";
+    o->record_every = 5;
     for (i = 1; i < argc; i++) {
         const char *a = argv[i];
         if (!strcmp(a, "-s") || !strcmp(a, "--scenario")) {
@@ -350,6 +631,42 @@ static int parse(int argc, char **argv, options *o)
         } else if (!strcmp(a, "--seed")) {
             if (!need_arg(i, argc, a)) return -1;
             o->seed = (unsigned)strtoul(argv[++i], NULL, 10);
+        } else if (!strcmp(a, "--http")) {
+            if (!need_arg(i, argc, a)) return -1;
+            o->http_port = atoi(argv[++i]);
+        } else if (!strcmp(a, "--bind")) {
+            if (!need_arg(i, argc, a)) return -1;
+            o->http_bind = argv[++i];
+        } else if (!strcmp(a, "--www")) {
+            if (!need_arg(i, argc, a)) return -1;
+            o->www_dir = argv[++i];
+        } else if (!strcmp(a, "--latency")) {
+            if (!need_arg(i, argc, a)) return -1;
+            o->latency_path = argv[++i];
+        } else if (!strcmp(a, "--clinic-id")) {
+            if (!need_arg(i, argc, a)) return -1;
+            o->clinic_id = argv[++i];
+        } else if (!strcmp(a, "--clinic-name")) {
+            if (!need_arg(i, argc, a)) return -1;
+            o->clinic_name = argv[++i];
+        } else if (!strcmp(a, "--alarmd")) {
+            if (!need_arg(i, argc, a)) return -1;
+            o->alarmd_path = argv[++i];
+        } else if (!strcmp(a, "--alarm-feed")) {
+            if (!need_arg(i, argc, a)) return -1;
+            o->alarm_feed = argv[++i];
+        } else if (!strcmp(a, "--no-alarm-service")) {
+            o->no_alarmd = 1;
+        } else if (!strcmp(a, "--record")) {
+            if (!need_arg(i, argc, a)) return -1;
+            o->record_path = argv[++i];
+        } else if (!strcmp(a, "--record-every")) {
+            if (!need_arg(i, argc, a)) return -1;
+            o->record_every = (unsigned)strtoul(argv[++i], NULL, 10);
+            if (o->record_every == 0)
+                o->record_every = 1;
+        } else if (!strcmp(a, "--exit-when-done")) {
+            o->exit_when_done = 1;
         } else if (!strcmp(a, "--no-color")) {
             o->color = 0;
         } else if (!strcmp(a, "-q") || !strcmp(a, "--quiet")) {
@@ -417,13 +734,46 @@ int main(int argc, char **argv)
         return 1;
     }
     ap.start_of_day = cg_sim_start_of_day(ap.sim);
+    ap.t_boot = cg_now_ns();
+    cg_sim_set_action_hook(ap.sim, on_action, &ap);
+    cg_meds_init_demo(&ap.meds);
+    cg_evlog_init(&ap.evlog);
+    pthread_mutex_init(&ap.snap_lock, NULL);
+    cg_sb_init(&ap.snap);
 
     cg_alarms_init(&alarms);
     cg_alarms_add_sink(&alarms, console_sink, &ap);
     cg_alarms_add_sink(&alarms, ledger_sink, &ap);
+    cg_alarms_add_sink(&alarms, evlog_sink, &ap);
+    cg_alarms_add_sink(&alarms, service_sink, &ap);
     cg_brain_init(&brain, &alarms);
     brain.hook = on_frame;
     brain.hook_ctx = &ap;
+    brain.meds = &ap.meds;
+    ap.alarms = &alarms;
+    ap.brain = &brain;
+
+    if (!ap.opt.no_alarmd) {
+        char path[1024];
+        if (ap.opt.alarmd_path) {
+            snprintf(path, sizeof path, "%s", ap.opt.alarmd_path);
+        } else {
+            const char *slash = strrchr(argv[0], '/');
+            if (slash)
+                snprintf(path, sizeof path, "%.*s/cg-alarmd", (int)(slash - argv[0]), argv[0]);
+            else
+                snprintf(path, sizeof path, "./cg-alarmd");
+        }
+        ap.sup = cg_sup_start(path, ap.opt.alarm_feed, service_log, &ap, err, sizeof err);
+        if (!ap.sup)
+            fprintf(stderr, "WARNING: %s - running without the separate alarm service\n", err);
+        else
+            cg_sup_wait_idle(ap.sup, 2000);
+    }
+    if (ap.opt.record_path && record_open(&ap) != 0) {
+        fprintf(stderr, "cannot write %s: %s\n", ap.opt.record_path, strerror(errno));
+        return 1;
+    }
 
     chan = cg_chan_create();
     if (!chan) {
@@ -437,10 +787,27 @@ int main(int argc, char **argv)
         fprintf(stderr, "cannot start brain thread\n");
         return 1;
     }
+    ap.rt = rt;
     conn = cg_conn_open(chan);
     if (!conn) {
         fprintf(stderr, "cannot connect to channel: %s\n", strerror(errno));
         return 1;
+    }
+    if (ap.opt.http_port >= 0) {
+        cg_http_cfg hc;
+        memset(&hc, 0, sizeof hc);
+        hc.port = ap.opt.http_port;
+        hc.bind_addr = ap.opt.http_bind;
+        hc.www_dir = ap.opt.www_dir;
+        hc.latency_path = ap.opt.latency_path;
+        hc.status = http_status;
+        hc.ack = http_ack;
+        hc.ctx = &ap;
+        ap.http = cg_http_start(&hc, err, sizeof err);
+        if (!ap.http) {
+            fprintf(stderr, "STATUS SERVER: %s\n", err);
+            return 1;
+        }
     }
 
     memset(&sa, 0, sizeof sa);
@@ -454,6 +821,13 @@ int main(int argc, char **argv)
     printf("  Brain:    %s\n", rt ? "real-time FIFO thread (priority 20)" : "normal-priority thread (no real-time privileges here)");
     printf("  Ledger:   %s (%" PRIu64 " existing entries%s)\n", ap.opt.ledger_path,
            cg_ledger_count(ap.ledger), demo_key ? ", DEMO KEY - set a real key for deployment" : "");
+    printf("  Alarms:   %s\n", ap.sup ? "separate alarm service process, supervised and restarted if it dies"
+                                       : "no separate alarm service");
+    if (ap.http)
+        printf("  Status:   http://<this machine>:%d/  (live JSON at /api/status, SIMULATED data)\n",
+               cg_http_port(ap.http));
+    if (ap.rec)
+        printf("  Record:   %s\n", ap.opt.record_path);
     printf("  Sim time: 1 minute every %u ms, %u minutes total\n\n", ap.opt.tick_ms,
            cg_sim_duration(ap.sim));
     fflush(stdout);
@@ -484,6 +858,25 @@ int main(int argc, char **argv)
     cg_send(conn, &msg, sizeof msg, &cmd, sizeof cmd);
     pthread_join(tid, NULL);
 
+    /* the brain thread has stopped: this thread now owns the alarms */
+    ap.finished = 1;
+    if (ap.sup)
+        cg_sup_wait_idle(ap.sup, 2000);
+    record_frame(&ap, &ap.last_frame, 1);
+    record_close(&ap);
+    publish(&ap, &ap.last_frame);
+    if (ap.http && !ap.opt.exit_when_done && !g_stop) {
+        printf("\nScenario finished. Still serving the dashboard on port %d - press Ctrl-C to stop.\n",
+               cg_http_port(ap.http));
+        fflush(stdout);
+        while (!g_stop) {
+            cg_frame lf = ap.last_frame;
+            apply_acks(&ap, ap.cur_minute);
+            publish(&ap, &lf);
+            cg_sleep_ms(250);
+        }
+    }
+
     {
         double avg = brain.frames ? (double)brain.lat_sum_ns / (double)brain.frames / 1000.0 : 0.0;
         double aavg = alarms.lat_count ? (double)alarms.lat_sum_ns / (double)alarms.lat_count / 1000.0 : 0.0;
@@ -503,12 +896,22 @@ int main(int argc, char **argv)
                  brain.frames, alarms.raised_total, alarms.critical_total, avg,
                  (double)brain.lat_max_ns / 1000.0);
         cg_ledger_append(ap.ledger, cg_sim_minute(ap.sim), "STOP", "guardian", buf);
+        if (ap.sup) {
+            cg_service_status ss;
+            cg_sup_status(ap.sup, &ss);
+            printf("  Alarm service:      %u alarms delivered, %u restart(s)", ss.delivered, ss.restarts);
+            if (ss.restarts)
+                printf(", last restart %.1f ms, %u re-sent", ss.last_restart_ms, ss.resent);
+            printf(", %u waiting\n", ss.pending);
+        }
         printf("  Ledger entries:     %" PRIu64 " in %s\n", cg_ledger_count(ap.ledger), ap.opt.ledger_path);
         printf("  Ledger head (anchor): %s\n", cg_ledger_head(ap.ledger));
         printf("  Check it with:      cg-verify %s%s\n", ap.opt.ledger_path,
                ap.opt.key_file ? " --key-file <same key>" : "");
     }
 
+    cg_http_stop(ap.http);
+    cg_sup_stop(ap.sup);
     cg_conn_close(conn);
     cg_chan_destroy(chan);
     cg_ledger_close(ap.ledger);

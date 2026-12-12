@@ -26,6 +26,7 @@ typedef struct {
     char        code[32];
     char        text[200];
     uint32_t    raised_minute;
+    int         acked;          /* a nurse acknowledged it (cleared on escalation) */
 } cg_alarm;
 
 typedef struct {
@@ -48,6 +49,7 @@ typedef struct {
     /* statistics */
     uint32_t  raised_total;
     uint32_t  critical_total;
+    uint32_t  events_total;     /* every event emitted, for change detection */
     uint64_t  lat_min_ns, lat_max_ns, lat_sum_ns, lat_count;
 } cg_alarms;
 
@@ -76,6 +78,11 @@ void cg_alarm_notice(cg_alarms *a, uint32_t sim_minute, uint64_t t_sample_ns,
     __attribute__((format(printf, 7, 8)))
 #endif
     ;
+
+/* A nurse acknowledged the alarm: it stays active (the condition still
+ * holds) but is marked as seen. Returns 0 if found, -1 if not active.
+ * An escalation to a higher severity needs a new acknowledgement. */
+int  cg_alarm_ack(cg_alarms *a, const char *source, const char *code);
 
 int  cg_alarm_is_active(const cg_alarms *a, const char *source, const char *code);
 int  cg_alarms_active_count(const cg_alarms *a, cg_severity min_sev);

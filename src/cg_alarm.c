@@ -49,6 +49,7 @@ static uint64_t latency_since(cg_alarms *a, uint64_t t_sample_ns, int record)
 static void emit(cg_alarms *a, const cg_alarm_event *ev)
 {
     int i;
+    a->events_total++;
     for (i = 0; i < a->nsinks; i++)
         a->sinks[i].fn(a->sinks[i].ctx, ev);
 }
@@ -97,6 +98,7 @@ void cg_alarm_set(cg_alarms *a, uint32_t sim_minute, uint64_t t_sample_ns,
             a->critical_total++;
     } else if (sev > al->sev) {
         al->sev = sev;
+        al->acked = 0;
         ev.kind = EV_ESCALATE;
         if (sev == SEV_CRITICAL)
             a->critical_total++;
@@ -161,6 +163,15 @@ void cg_alarm_notice(cg_alarms *a, uint32_t sim_minute, uint64_t t_sample_ns,
     ev.sim_minute = sim_minute;
     ev.latency_ns = latency_since(a, t_sample_ns, 0);
     emit(a, &ev);
+}
+
+int cg_alarm_ack(cg_alarms *a, const char *source, const char *code)
+{
+    cg_alarm *al = find(a, source, code);
+    if (!al)
+        return -1;
+    al->acked = 1;
+    return 0;
 }
 
 int cg_alarm_is_active(const cg_alarms *a, const char *source, const char *code)

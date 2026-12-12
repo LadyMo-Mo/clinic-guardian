@@ -14,6 +14,7 @@
 #define CG_BRAIN_H
 #include "cg_alarm.h"
 #include "cg_ipc.h"
+#include "cg_meds.h"
 #include "cg_power.h"
 #include "cg_types.h"
 
@@ -51,6 +52,7 @@ typedef struct cg_brain {
     cg_temp_rule     rule[CG_NUM_DEVICES];
     cg_dev_track     track[CG_NUM_DEVICES];
     cg_frame         last;
+    cg_meds         *meds;      /* medicine store, or NULL                */
     cg_frame_hook    hook;      /* called after each reply (UI, logging)  */
     void            *hook_ctx;
     /* decision latency: frame sampled -> command ready */

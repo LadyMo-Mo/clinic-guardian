@@ -3,3 +3,4 @@ build/
 guardian-ledger.log
 guardian-state.json
 *.tmp
+alarm-feed.log

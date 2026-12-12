@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1014">
+<meta name="description" content="Clinic Guardian dashboard - SIMULATED clinic data">
+<title>Clinic Guardian · SIMULATED</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7L16 2Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 16h4l2-5 3 10 2-5h1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="brand-name">Clinic Guardian</span>
+  </div>
+  <div class="top-right">
+    <span class="badge sim" title="Every number on this page comes from a simulation">SIMULATED</span>
+    <span class="badge mode" id="mode-badge">…</span>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Views">
+  <button role="tab" data-view="nurse" aria-selected="true">Nurse</button>
+  <button role="tab" data-view="district" aria-selected="false">District</button>
+  <button role="tab" data-view="map" aria-selected="false">Clinic map</button>
+  <button role="tab" data-view="latency" aria-selected="false">Latency</button>
+</nav>
+
+<main>
+  <!-- NURSE VIEW -->
+  <section class="view" id="view-nurse" aria-label="Nurse view">
+    <div class="clinic-head">
+      <div>
+        <h1 id="n-name">-</h1>
+        <div class="muted" id="n-sub">-</div>
+      </div>
+      <div class="clock" id="n-clock">--:--</div>
+    </div>
+    <div class="lifelines" id="n-lifelines"></div>
+    <div class="nurse-lower">
+      <div class="panel">
+        <h2>Tonight</h2>
+        <ol class="events" id="n-events"></ol>
+      </div>
+      <div class="panel">
+        <h2>Behind the scenes</h2>
+        <dl class="facts" id="n-facts"></dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- DISTRICT VIEW -->
+  <section class="view" id="view-district" aria-label="District view" hidden>
+    <div class="section-head">
+      <h1>District</h1>
+      <div class="muted">Five clinics, worst problems first. Tap a clinic to open it.</div>
+    </div>
+    <div class="district" id="d-list"></div>
+  </section>
+
+  <!-- CLINIC MAP -->
+  <section class="view" id="view-map" aria-label="Living clinic map" hidden>
+    <div class="section-head">
+      <h1 id="m-name">Clinic map</h1>
+      <div class="muted">Power flowing from the grid, solar panel and battery to each machine. When the guardian cuts a load, its line goes dark and the power goes to oxygen and the fridges.</div>
+    </div>
+    <div class="map-wrap panel">
+      <svg id="map" viewBox="0 0 1000 600" role="img" aria-label="Clinic floor plan with power lines"></svg>
+    </div>
+    <div class="map-caption" id="m-caption" aria-live="polite"></div>
+    <div class="legend">
+      <span><i class="lg live"></i>power flowing</span>
+      <span><i class="lg prio"></i>protected on battery</span>
+      <span><i class="lg dark"></i>cut by triage</span>
+      <span><i class="lg coast"></i>resting (fridge holds its cold)</span>
+      <span><i class="lg surge"></i>surge, grid isolated</span>
+    </div>
+  </section>
+
+  <!-- LATENCY PANEL -->
+  <section class="view" id="view-latency" aria-label="Latency" hidden>
+    <div class="section-head">
+      <h1>How fast does the alarm go off?</h1>
+      <div class="muted">From the moment a sensor reading is due to the moment the alarm is raised, with other work flooding every CPU. Same code, same flood. Only the priority changes.</div>
+    </div>
+    <div class="lat-source" id="l-sources"></div>
+    <div id="l-body"></div>
+  </section>
+</main>
+
+<footer class="player" id="player" hidden>
+  <button class="play" id="p-play" aria-label="Play or pause">❚❚</button>
+  <div class="scrub">
+    <input type="range" id="p-time" min="0" max="720" value="0" step="1" aria-label="Time in the scenario">
+    <div class="scrub-labels"><span id="p-clock">--:--</span><span class="muted" id="p-scen">replay</span></div>
+  </div>
+  <label class="sel"><span>Speed</span>
+    <select id="p-speed">
+      <option value="1">1 min/s</option>
+      <option value="4" selected>4 min/s</option>
+      <option value="10">10 min/s</option>
+      <option value="30">30 min/s</option>
+    </select>
+  </label>
+  <label class="sel"><span>Clinic</span><select id="p-clinic"></select></label>
+</footer>
+
+<div class="foot">All data on this page is SIMULATED. Clinic Guardian is a hackathon prototype, not a medical device. Clinic names are made up.</div>
+
+<script src="js/core.js"></script>
+<script src="data/latency.js"></script>
+<script src="replay/riverside.js"></script>
+<script src="replay/hilltop.js"></script>
+<script src="replay/lakeview.js"></script>
+<script src="replay/mission-road.js"></script>
+<script src="replay/valley.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

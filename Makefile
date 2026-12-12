@@ -1,7 +1,8 @@
 # Clinic Guardian - build
 #
 #   make                         host build (Linux/macOS) into build/host
-#   make test                    host build + unit tests + ledger tamper test
+#   make test                    host build + unit tests, ledger tamper test,
+#                                status server test, dashboard tests (node)
 #   make qnx                     QNX 8.0 build for x86_64 (QEMU), needs the SDP
 #   make qnx QNX_ARCH=aarch64le  QNX 8.0 build for Raspberry Pi 5
 #   make clean
@@ -16,7 +17,9 @@ ifeq ($(PLATFORM),qnx)
   OUT     := build/qnx-$(QNX_ARCH)
   CFLAGS  ?= -O2 -g
   CFLAGS  += -std=gnu99 -Wall -D_QNX_SOURCE
-  LDLIBS  := -lm
+  # libsocket holds the socket API on QNX; drop it if your SDP links
+  # sockets from libc and complains it cannot find -lsocket.
+  LDLIBS  := -lsocket -lm
 else
   CC      ?= cc
   OUT     := build/host
@@ -25,13 +28,13 @@ else
   LDLIBS  := -lpthread -lm
 endif
 
-CORE := cg_types cg_clock cg_ipc cg_sha256 cg_ledger cg_alarm cg_power cg_sim cg_brain
+CORE := cg_types cg_clock cg_ipc cg_sha256 cg_ledger cg_alarm cg_power cg_sim cg_meds cg_brain cg_stats cg_status cg_sup cg_http
 CORE_OBJS := $(addprefix $(OUT)/,$(addsuffix .o,$(CORE)))
 HEADERS := $(wildcard src/*.h)
 
-.PHONY: all qnx test clean demo
+.PHONY: all qnx test clean demo replays
 
-all: $(OUT)/clinic-guardian $(OUT)/cg-verify
+all: $(OUT)/clinic-guardian $(OUT)/cg-verify $(OUT)/cg-latency $(OUT)/cg-alarmd
 
 qnx:
 	$(MAKE) PLATFORM=qnx QNX_ARCH=$(QNX_ARCH) all
@@ -48,12 +51,25 @@ $(OUT)/clinic-guardian: $(CORE_OBJS) $(OUT)/main.o
 $(OUT)/cg-verify: tools/cg_verify.c $(OUT)/cg_ledger.o $(OUT)/cg_sha256.o $(OUT)/cg_clock.o | $(OUT)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
 
+$(OUT)/cg-latency: tools/cg_latency.c $(CORE_OBJS) | $(OUT)
+	$(CC) $(CFLAGS) -Isrc -o $@ $^ $(LDLIBS)
+
+$(OUT)/cg-alarmd: tools/cg_alarmd.c | $(OUT)
+	$(CC) $(CFLAGS) -o $@ $<
+
 $(OUT)/test_core: tests/test_core.c $(CORE_OBJS) | $(OUT)
 	$(CC) $(CFLAGS) -Isrc -o $@ $^ $(LDLIBS)
 
-test: all $(OUT)/test_core
+$(OUT)/test_layer2: tests/test_layer2.c $(CORE_OBJS) | $(OUT)
+	$(CC) $(CFLAGS) -Isrc -o $@ $^ $(LDLIBS)
+
+test: all $(OUT)/test_core $(OUT)/test_layer2
 	$(OUT)/test_core
+	$(OUT)/test_layer2 $(OUT)/cg-alarmd
 	sh tests/test_ledger_tamper.sh $(OUT)
+	sh tests/test_http.sh $(OUT)
+	@if command -v node >/dev/null 2>&1; then node tests/test_dashboard.js; \
+	 else echo "dashboard tests skipped: node not installed"; fi
 
 demo: all
 	rm -f guardian-ledger.log
@@ -61,3 +77,23 @@ demo: all
 
 clean:
 	rm -rf build
+
+# Recorded scenarios for the dashboard's replay mode (works with no backend).
+# Five fictional clinics; all data is SIMULATED.
+REPLAYS := dashboard/replay
+define record
+	rm -f $(OUT)/rec/$(1).log $(OUT)/rec/$(1)-feed.log
+	$(OUT)/clinic-guardian -s $(2) -t 0 -q --no-color --seed $(3) --clinic-id $(1) \
+	  --clinic-name "$(4)" --record-every $(5) --record $(OUT)/rec/$(1).raw.js \
+	  -l $(OUT)/rec/$(1).log --alarm-feed $(OUT)/rec/$(1)-feed.log > $(OUT)/rec/$(1).txt
+	python3 tools/compact_replay.py $(OUT)/rec/$(1).raw.js $(REPLAYS)/$(1).js --name "$(4)" --place "$(6)"
+endef
+
+replays: all
+	mkdir -p $(OUT)/rec $(REPLAYS)
+	$(call record,riverside,full-night,7,Riverside Health Post,2,North district)
+	$(call record,hilltop,outage,11,Hilltop Clinic,10,North district)
+	$(call record,lakeview,fridge-failure,5,Lakeview Maternity Unit,5,East district)
+	$(call record,mission-road,normal,3,Mission Road Clinic,15,East district)
+	$(call record,valley,demo,9,Valley Health Centre,5,South district)
+	@ls -l $(REPLAYS)

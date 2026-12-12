@@ -19,9 +19,20 @@ typedef struct cg_sim cg_sim;
 /* Called for every scripted scenario event, for narration. */
 typedef void (*cg_sim_narrate)(void *ctx, uint32_t sim_minute, const char *text);
 
+/* Scenario events that act outside the plant (medicine store, services). */
+typedef enum {
+    CG_ACT_KILL_ALARM_SERVICE = 1, /* fault injection: SIGKILL the alarm service */
+    CG_ACT_USE_STOCK,              /* item, qty: medicine used                   */
+    CG_ACT_MEDS_CHECKED            /* qty = fridge (cg_device_id): shake test ok */
+} cg_sim_action;
+
+typedef void (*cg_sim_action_fn)(void *ctx, uint32_t sim_minute, cg_sim_action action,
+                                 const char *item, int qty);
+
 cg_sim *cg_sim_create(const char *scenario, unsigned seed,
                       cg_sim_narrate narrate, void *ctx);
 void    cg_sim_destroy(cg_sim *s);
+void    cg_sim_set_action_hook(cg_sim *s, cg_sim_action_fn fn, void *ctx);
 
 /* Fire due scenario events and take a sensor frame for this minute. */
 void cg_sim_sample(cg_sim *s, cg_frame *out);
@@ -33,6 +44,8 @@ uint32_t cg_sim_minute(const cg_sim *s);
 uint32_t cg_sim_duration(const cg_sim *s);
 /* Minute of the day at which the scenario starts (e.g. 360 = 06:00). */
 uint32_t cg_sim_start_of_day(const cg_sim *s);
+/* Battery capacity of the simulated clinic, in Wh. */
+float    cg_sim_battery_capacity_wh(void);
 
 /* Scenario catalogue */
 int         cg_sim_scenario_count(void);

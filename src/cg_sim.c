@@ -19,6 +19,9 @@ typedef enum {
     SE_COOLING_FAIL, SE_COOLING_FIX,
     SE_SIEVE_FAIL, SE_SIEVE_FIX,
     SE_PROBE_FAIL, SE_PROBE_FIX,
+    SE_THERMO_STUCK, SE_THERMO_FIX,   /* fridge thermostat stuck on: freezes */
+    SE_SURGE_START, SE_SURGE_END,     /* grid over-voltage                   */
+    SE_ACTION,                        /* dev = cg_sim_action                 */
     SE_END
 } sim_event_kind;
 
@@ -27,6 +30,8 @@ typedef struct {
     sim_event_kind kind;
     int            dev;
     const char    *text;
+    const char    *item;    /* SE_ACTION: medicine name           */
+    int            qty;     /* SE_ACTION: quantity / fridge id     */
 } sim_event;
 
 typedef struct {
@@ -66,6 +71,22 @@ static const sim_event fridge_events[] = {
     { 420, SE_END, -1, "End of scenario (no repair arrived)." },
 };
 
+/* The video scenario: one night, everything that can go wrong. */
+static const sim_event night_events[] = {
+    {  20, SE_GRID_DOWN, -1, "Load-shedding: the grid goes off for the night. The clinic runs on its battery." },
+    {  95, SE_ACTION, CG_ACT_USE_STOCK, "A baby is born. The midwife gives oxytocin to stop the bleeding (2 doses used).", "Oxytocin", 2 },
+    { 150, SE_THERMO_STUCK, DEV_VACCINE_FRIDGE, "The vaccine fridge thermostat sticks: the compressor runs non-stop and the fridge starts to freeze." },
+    { 205, SE_THERMO_FIX, DEV_VACCINE_FRIDGE, "The nurse resets the vaccine fridge thermostat. The fridge slowly warms back up." },
+    { 250, SE_ACTION, CG_ACT_MEDS_CHECKED, "The nurse does the shake test on the Penta and HepB vials: they passed and are safe to use.", NULL, DEV_VACCINE_FRIDGE },
+    { 360, SE_GRID_UP, -1, "Midnight: the grid comes back..." },
+    { 360, SE_SURGE_START, -1, "...with a surge: 290 V hits the clinic's power intake." },
+    { 367, SE_SURGE_END, -1, "The grid settles back to a normal 230 V." },
+    { 418, SE_DOOR_OPEN, DEV_BLOOD_FRIDGE, "A cleaner leaves the blood fridge door open." },
+    { 420, SE_ACTION, CG_ACT_KILL_ALARM_SERVICE, "Fault injection: the alarm service process is killed (SIGKILL), as if it had crashed." },
+    { 430, SE_DOOR_CLOSE, DEV_BLOOD_FRIDGE, "The blood fridge door is closed." },
+    { 720, SE_END, -1, "06:00 - morning. The day staff arrive to a full record of the night." },
+};
+
 static const sim_scenario scenarios[] = {
     { "demo", "A day at a rural clinic: outage, open door, oxygen fault, loose probe, fridge failure",
       360, 0.90f, demo_events },
@@ -75,6 +96,8 @@ static const sim_scenario scenarios[] = {
       480, 1.00f, normal_events },
     { "fridge-failure", "Vaccine fridge stops cooling and nobody comes: early warning to critical",
       480, 1.00f, fridge_events },
+    { "full-night", "One night, 18:00-06:00: power cut, triage, fridge freezing, surge, alarm service killed",
+      1080, 0.75f, night_events },
 };
 #define NUM_SCENARIOS ((int)(sizeof scenarios / sizeof scenarios[0]))
 
@@ -109,6 +132,7 @@ typedef struct {
     float o2_purity;
     float o2_flow;
     int   sieve_failed;
+    int   thermo_stuck;
     int   powered;
 } dev_state;
 
@@ -119,6 +143,9 @@ struct cg_sim {
     uint32_t            end_minute;
     uint32_t            seq;
     int                 grid_ok;
+    int                 grid_connect;   /* last command: use the grid      */
+    int                 surge;
+    float               grid_v;
     float               battery_wh;
     float               solar_w;
     float               load_w;
@@ -129,6 +156,8 @@ struct cg_sim {
     float               cloud;
     cg_sim_narrate      narrate;
     void               *ctx;
+    cg_sim_action_fn    action;
+    void               *action_ctx;
 };
 
 static float frand(cg_sim *s)          /* 0..1, deterministic per seed */
@@ -157,6 +186,7 @@ cg_sim *cg_sim_create(const char *scenario, unsigned seed,
     s->narrate = narrate;
     s->ctx = ctx;
     s->grid_ok = 1;
+    s->grid_connect = 1;
     s->battery_wh = BATTERY_CAP_WH * sc->start_soc;
     s->cloud = 1.0f;
     for (e = sc->events; e->kind != SE_END; e++)
@@ -179,6 +209,14 @@ cg_sim *cg_sim_create(const char *scenario, unsigned seed,
 
 void cg_sim_destroy(cg_sim *s) { free(s); }
 
+void cg_sim_set_action_hook(cg_sim *s, cg_sim_action_fn fn, void *ctx)
+{
+    s->action = fn;
+    s->action_ctx = ctx;
+}
+
+float cg_sim_battery_capacity_wh(void) { return BATTERY_CAP_WH; }
+
 uint32_t cg_sim_minute(const cg_sim *s) { return s->minute; }
 uint32_t cg_sim_duration(const cg_sim *s) { return s->end_minute; }
 uint32_t cg_sim_start_of_day(const cg_sim *s) { return s->sc->start_of_day; }
@@ -200,10 +238,18 @@ static void fire_events(cg_sim *s)
         case SE_SIEVE_FIX:    s->dev[e->dev].sieve_failed = 0; break;
         case SE_PROBE_FAIL:   s->dev[e->dev].probe_failed = 1; break;
         case SE_PROBE_FIX:    s->dev[e->dev].probe_failed = 0; break;
+        case SE_THERMO_STUCK: s->dev[e->dev].thermo_stuck = 1; break;
+        case SE_THERMO_FIX:   s->dev[e->dev].thermo_stuck = 0; break;
+        case SE_SURGE_START:  s->surge = 1; break;
+        case SE_SURGE_END:    s->surge = 0; break;
+        case SE_ACTION:       break;
         case SE_END:          break;
         }
+        /* narrate first, so the story line comes before its consequences */
         if (s->narrate)
             s->narrate(s->ctx, s->minute, e->text);
+        if (e->kind == SE_ACTION && s->action)
+            s->action(s->action_ctx, s->minute, (cg_sim_action)e->dev, e->item, e->qty);
         s->next_event++;
     }
 }
@@ -236,6 +282,12 @@ void cg_sim_sample(cg_sim *s, cg_frame *f)
     f->power.battery_soc = s->battery_wh / BATTERY_CAP_WH;
     f->power.solar_w = s->solar_w;
     f->power.load_w = s->load_w;
+    if (s->grid_ok)
+        s->grid_v = (s->surge ? 290.0f : 230.0f) + noise(s, s->surge ? 4.0f : 2.0f);
+    else
+        s->grid_v = 0.0f;
+    f->power.grid_v = s->grid_v;
+    f->power.grid_connected = (uint8_t)(s->grid_ok && s->grid_connect);
 
     for (i = 0; i < CG_NUM_DEVICES; i++) {
         dev_state *d = &s->dev[i];
@@ -263,8 +315,8 @@ static void fridge_step(dev_state *d, float lo_on, float hi_off, float tau,
         d->running = 0;
         return;
     }
-    /* the fridge's own thermostat */
-    if (d->temp > hi_off)
+    /* the fridge's own thermostat (a stuck one keeps the compressor on) */
+    if (d->thermo_stuck || d->temp > hi_off)
         d->running = 1;
     else if (d->temp < lo_on)
         d->running = 0;
@@ -277,8 +329,10 @@ int cg_sim_advance(cg_sim *s, const cg_command *cmd)
     float load = 0.0f, net;
     int i;
 
-    if (cmd)
+    if (cmd) {
         memcpy(s->load_on, cmd->load_on, sizeof s->load_on);
+        s->grid_connect = cmd->grid_connect;
+    }
 
     for (i = 0; i < CG_NUM_LOADS; i++) {
         int dev = cg_load_specs[i].device;
@@ -337,7 +391,7 @@ int cg_sim_advance(cg_sim *s, const cg_command *cmd)
     s->load_w = load;
 
     /* --- battery --- */
-    if (s->grid_ok) {
+    if (s->grid_ok && s->grid_connect) {
         net = GRID_CHARGE_W + s->solar_w;           /* loads come from grid */
         s->blackout = 0;
     } else {
@@ -348,7 +402,7 @@ int cg_sim_advance(cg_sim *s, const cg_command *cmd)
         s->battery_wh = BATTERY_CAP_WH;
     if (s->battery_wh <= 0.0f) {
         s->battery_wh = 0.0f;
-        s->blackout = !s->grid_ok;
+        s->blackout = !(s->grid_ok && s->grid_connect);
     } else if (s->blackout && s->battery_wh > 0.02f * BATTERY_CAP_WH) {
         s->blackout = 0;
     }

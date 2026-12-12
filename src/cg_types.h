@@ -64,6 +64,8 @@ typedef struct {
     float   battery_wh;    /* usable energy left in the battery bank        */
     float   solar_w;       /* solar power available right now               */
     float   load_w;        /* total load being drawn right now              */
+    float   grid_v;        /* grid voltage at the intake (0 when off)       */
+    uint8_t grid_connected;/* the clinic is drawing from the grid right now */
 } cg_power_status;
 
 typedef struct {
@@ -79,6 +81,7 @@ typedef struct {
 typedef struct {
     uint32_t seq;                   /* echo of the frame seq                */
     uint8_t  load_on[CG_NUM_LOADS]; /* 1 = supply power to this load        */
+    uint8_t  grid_connect;          /* 0 = isolate the clinic from the grid  */
 } cg_command;
 
 /* ---------- Messages over the guardian channel ------------------------ */

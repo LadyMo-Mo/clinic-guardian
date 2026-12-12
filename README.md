@@ -21,14 +21,29 @@ supply. It:
   temperature, so a clinic can prove its cold chain held (or show exactly when
   it broke).
 
-This repository is the **core layer** of the project, built for the
-QNX Global Hackathon (Robotics & Medical).
-Sensors are simulated for now; the brain, the power triage, the alarms and the
-ledger are real.
+Built for the QNX Global Hackathon (Robotics & Medical). Sensors are
+simulated; the brain, the power triage, the alarms, the ledger, the alarm
+service restart and the latency measurements are real.
 
-> Status: core layer. Host build and tests pass. The QNX 8.0 build uses the
-> SDP's `qcc` and has not yet been compiled or run on QNX - see
-> [Testing status](#testing-status).
+> Status: layers 1 and 2. Host build and all tests pass on Linux. The QNX 8.0
+> build uses the SDP's `qcc` and has not yet been compiled or run on QNX - see
+> [Testing status](#testing-status) and [docs/QNX_CHECKLIST.md](docs/QNX_CHECKLIST.md).
+
+**Layer 2 adds:**
+
+- a **live latency proof** (`cg-latency`): alarm response time measured with
+  `CLOCK_MONOTONIC` while low-priority tasks flood every CPU, at normal
+  priority and at real-time priority (`SCHED_FIFO`) - [results](#latency-proof),
+- a **tiny status server** in C (POSIX sockets) that serves live JSON and the
+  dashboard,
+- the **alarm service as a separate process** that the guardian restarts
+  within about a millisecond if it is killed, without losing an alarm,
+- a **dashboard** (plain HTML/CSS/JS, works on a phone): nurse view, district
+  view, living clinic map and latency panel, with a **replay mode** that works
+  with no backend, so it doubles as a public demo page,
+- the **full night** scenario that drives all of it start to finish.
+
+Everything on the dashboard is labelled SIMULATED. Clinic names are made up.
 
 ---
 
@@ -57,11 +72,44 @@ alarm being raised.
 Needs a C compiler and `make`.
 
 ```sh
-make            # builds build/host/clinic-guardian and build/host/cg-verify
-make test       # unit tests + end-to-end ledger tamper test
+make            # builds clinic-guardian, cg-verify, cg-latency, cg-alarmd into build/host
+make test       # unit tests, ledger tamper test, status server test, dashboard tests
 ./build/host/clinic-guardian              # the demo day, about 45 seconds
 ./build/host/clinic-guardian --list       # all scenarios
 ```
+
+`make test` uses `curl` for the status server test and `node` for the
+dashboard tests; each is skipped with a note if it is not installed.
+
+#### The full night with the live dashboard
+
+```sh
+./build/host/clinic-guardian --scenario full-night --http 8080
+```
+
+Then open http://localhost:8080 in a browser (or `http://<computer's IP>:8080`
+on a phone on the same network). The dashboard finds the live server by
+itself. The night takes about 36 seconds at the default speed; add
+`--tick-ms 200` for a slower run (about 2.5 minutes) for filming. The server
+keeps running after the scenario ends until you press Ctrl-C.
+
+#### The dashboard with no backend (replay mode)
+
+Open `dashboard/index.html` straight from the folder (double-click it), or
+put the `dashboard` folder on any static web host. With no server behind it,
+it plays recorded runs of five fictional clinics. `make replays` records them
+again after a change to the simulator.
+
+#### The latency proof
+
+```sh
+./build/host/cg-latency --label "Linux laptop" --js dashboard/data/latency.js
+```
+
+It writes `results/latency.json` and prints min / average / worst-case times
+with a text histogram. Real-time priority needs root (or `CAP_SYS_NICE`) on
+Linux; without it the tool still runs and says the real-time run was not
+granted.
 
 ### On QNX 8.0 (QEMU x86_64 or Raspberry Pi 5)
 
@@ -81,15 +129,20 @@ make test       # unit tests + end-to-end ledger tamper test
 
    The binaries land in `build/qnx-x86_64/` or `build/qnx-aarch64le/`.
 
-3. Copy `clinic-guardian` and `cg-verify` to the target (for example with
-   `scp` if your image runs an SSH server) and run them from a writable
-   directory:
+3. Copy the four programs and the `dashboard` folder to the target (for
+   example with `scp` if your image runs an SSH server) and run them from a
+   writable directory:
 
    ```sh
-   cd /tmp
-   ./clinic-guardian                  # demo day
-   ./cg-verify guardian-ledger.log    # check the record
+   cd /tmp/cg
+   ./clinic-guardian                                   # demo day
+   ./cg-verify guardian-ledger.log                     # check the record
+   ./cg-latency --label "QNX 8.0 on QEMU" --js latency-qnx.js
+   ./clinic-guardian --scenario full-night --http 8080 --latency results/latency.json
    ```
+
+Step-by-step for Windows (WSL2, QNX Software Center, QEMU):
+[docs/WINDOWS_SETUP.md](docs/WINDOWS_SETUP.md).
 
 On QNX the brain thread asks for a real-time FIFO priority, and the
 simulator talks to it with QNX native message passing (`MsgSend` /
@@ -100,11 +153,20 @@ priority are in use.
 
 | Option | What it does |
 | --- | --- |
-| `-s, --scenario NAME` | `demo` (default), `outage`, `normal`, `fridge-failure` |
+| `-s, --scenario NAME` | `demo` (default), `outage`, `normal`, `fridge-failure`, `full-night` |
 | `-t, --tick-ms N` | real milliseconds per simulated minute (default 50; 0 = as fast as possible) |
 | `-l, --ledger PATH` | ledger file (default `guardian-ledger.log`) |
 | `-k, --key-file PATH` | key that seals the ledger (else `$CG_LEDGER_KEY`, else a demo key) |
-| `-j, --state-file PATH` | write the live state as JSON every tick (for dashboards) |
+| `-j, --state-file PATH` | write the live status JSON every tick |
+| `--http PORT` | serve live JSON and the dashboard on this port (`--bind ADDR`, default 0.0.0.0) |
+| `--www DIR` | dashboard folder to serve (default `dashboard`) |
+| `--latency PATH` | latency results served at `/api/latency` (default `results/latency.json`) |
+| `--clinic-id ID`, `--clinic-name NAME` | how this clinic is named in the JSON |
+| `--alarmd PATH` | the alarm service program (default: `cg-alarmd` next to `clinic-guardian`) |
+| `--alarm-feed PATH` | where the alarm service writes the alarms it delivers (default `alarm-feed.log`) |
+| `--no-alarm-service` | run without the separate alarm service |
+| `--record PATH`, `--record-every N` | record the run for the dashboard's replay mode |
+| `--exit-when-done` | with `--http`: stop when the scenario ends |
 | `-q, --quiet` | alarms only |
 | `--seed N`, `--no-color`, `--list`, `--help` | |
 
@@ -116,6 +178,7 @@ priority are in use.
 | `outage` | An 18-hour outage through the night. Shows the power triage shedding loads as the battery drains, and the fridges coasting on their own cold at the battery reserve. |
 | `normal` | Six quiet hours on grid power. Nothing should alarm. |
 | `fridge-failure` | The vaccine fridge stops cooling and nobody comes: early warning, then a breach, then critical. |
+| `full-night` | One night, 18:00-06:00, made for the video: the grid fails and triage cuts the sterilizer, office computer and fans; oxytocin runs low; the vaccine fridge's thermostat sticks and it freezes (Penta and HepB flagged until the shake test); the grid comes back with a 293 V surge and the guardian isolates the clinic; at 01:00 the alarm service is killed and restarted, and the blood fridge alarms that follow still get through. |
 
 ## How it works
 
@@ -193,12 +256,78 @@ sh scripts/tamper-demo.sh          # run, verify, edit one reading, verify again
 For a real deployment, set your own key with `--key-file` or `CG_LEDGER_KEY`
 and keep it off the clinic computer. The demo key is only for trying it out.
 
-### Live state for dashboards
+### Alarm service that survives being killed
 
-With `--state-file guardian-state.json` the guardian rewrites a small JSON
-file every tick: power status, which loads are on, each device's reading, and
-the active alarms. The nurse view, district view and animated clinic map will
-read from this.
+Alarms leave the guardian through a separate process, `cg-alarmd`. In a real
+clinic it would sound the siren and send the alarm to the nurse's phone; here
+it writes each alarm to `alarm-feed.log` (SIMULATED delivery). The guardian
+starts it, numbers every alarm, and keeps each one until the service
+confirms it. If the service dies, the guardian starts a new one at once and
+re-sends anything not yet confirmed. The full night kills it with `SIGKILL`
+at 01:00; on the Linux test machine the new process was ready in about 1 ms,
+and no alarm was lost. Every death and restart goes into the ledger.
+
+### Status server
+
+With `--http PORT` one small thread (POSIX sockets, `select`) serves:
+
+| Address | What |
+| --- | --- |
+| `GET /api/status` | live JSON: power, loads, sensors, active alarms, the four lifelines, medicines, alarm service, ledger, uptime (schema `clinic-guardian.status.v1`, `"simulated": true`) |
+| `GET /api/health` | `{"ok":true}` |
+| `GET /api/latency` | the latency results file |
+| `POST /api/ack?source=S&code=C` | a nurse acknowledges an active alarm (written to the ledger) |
+| `GET /...` | the dashboard's files |
+
+It serves one request at a time, refuses paths outside the dashboard folder,
+and answers CORS requests so a dashboard hosted elsewhere can read it. There
+is no login: run it only on a trusted clinic network. `--state-file` still
+writes the same JSON to a file.
+
+### Dashboard
+
+`dashboard/` - plain HTML, CSS and JavaScript, no frameworks, no build step.
+
+- **Nurse view:** the four lifelines (power, oxygen & newborn, cold chain,
+  medicine) as green / amber / red cards with one plain sentence each
+  ("Vaccine fridge too cold - check the thermostat now"), one tap to
+  acknowledge, and the night's events.
+- **District view:** several clinics on one screen, worst problems first.
+  Tap a clinic to open it.
+- **Clinic map:** a floor plan with power flowing from the grid, solar panel
+  and battery through the guardian to each machine. When triage cuts a load
+  its line goes dark; the lines to oxygen, the incubator and the fridges stay
+  lit. A surge shows the grid line red and isolated.
+- **Latency panel:** the normal vs real-time comparison from the latency
+  results, with histograms. A QNX result (`dashboard/data/latency-qnx.js`)
+  shows beside the Linux one when it exists.
+- **Replay mode:** plays recorded runs with play / pause, speed and a
+  timeline, with no backend. Add `?mode=replay` to force it, or
+  `?view=map&speed=10` and similar to open a set view for filming.
+
+## Latency proof
+
+`cg-latency` builds the real alarm path - a sensor thread, the safety brain,
+the alarm manager - and measures, with `CLOCK_MONOTONIC`, the time from the
+moment a sensor reading is due to the moment the alarm is raised. Every
+second reading carries a critical oxygen alarm. Meanwhile one low-priority
+"noise" task per CPU spins flat out. It runs the path twice: at normal
+priority, then at real-time priority (`SCHED_FIFO` 50; on QNX 8.0 priorities
+up to 63 need no special privilege).
+
+**Measured on Linux** (Linux 6.18 cloud virtual machine, x86_64, 4 CPUs,
+5000 alarms per run, 4 noise tasks, development build with the pthread
+stand-in for QNX message passing):
+
+| | min | average | 99% | worst |
+| --- | --- | --- | --- | --- |
+| normal priority | 37.9 us | 131.4 us | 2976.1 us | 6994.5 us |
+| real-time (SCHED_FIFO) | 27.0 us | 28.0 us | 31.1 us | 55.5 us |
+
+Under full CPU load the worst case was about 126 times better at real-time
+priority. These are Linux numbers from a virtual machine; the QNX numbers
+will be measured on QEMU and labelled as such (see the checklist). The full
+results, with histograms, are in `results/latency.json`.
 
 ## Project layout
 
@@ -214,38 +343,54 @@ src/
   cg_sim.*       simulated clinic and scenarios
   cg_types.*     shared types (devices, loads, frames, commands)
   cg_clock.*     monotonic time
-tools/cg_verify.c   ledger checker
-tests/              unit tests and the tamper test
+  cg_meds.*      medicine store: stock, and vaccines exposed to freezing or heat
+  cg_status.*    status JSON, the four lifelines and their plain-language messages
+  cg_http.*      the status server
+  cg_sup.*       starts, watches and restarts the alarm service
+  cg_stats.*     latency statistics and text histograms
+tools/
+  cg_verify.c       ledger checker
+  cg_latency.c      live latency proof
+  cg_alarmd.c       the alarm service process
+  compact_replay.py turns a recorded run into a small replay file
+dashboard/          nurse, district, map and latency views; replay/ holds recorded runs
+results/            measured latency results
+tests/              unit tests (C), tamper test, status server test, dashboard tests (node)
+docs/               QNX checklist, Windows setup guide
 scripts/            demo helpers
 ```
 
 ## Testing status
 
-- **Tested here (Linux, GCC 13 and Clang):** builds with no warnings; 51 unit
-  checks pass (SHA-256 and HMAC test vectors, ledger edit/delete detection,
-  power triage decisions, alarm rules, 1000 message-passing round trips, and
-  the full demo day); the end-to-end tamper test passes; the demo runs clean
-  under AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer.
-- **Not yet tested:** the QNX build. The QNX toolchain was not available where
-  this layer was written, so the QNX-only code (`ChannelCreate`,
-  `ConnectAttach`, `MsgSend`, `MsgReceive`, `MsgReply` in `src/cg_ipc.c`) has
-  not been compiled with `qcc` or run on QNX yet. The rest is plain C99 and
-  POSIX. The next step is `make qnx` and a run in QEMU.
+- **Tested here (Linux, GCC 13):** builds with no warnings. `make test` runs
+  51 core checks (SHA-256 and HMAC test vectors, ledger edit/delete detection,
+  power triage, alarm rules, 1000 message-passing round trips, the demo day),
+  59 layer 2 checks (latency statistics, surge guard, acknowledgement,
+  medicine store, status JSON, the full night, and killing and restarting the
+  alarm service without losing an alarm), the ledger tamper test, a status
+  server test over real HTTP, and 88 dashboard checks in node (replay files,
+  the full night story, the map's triage cut, live mode against a stand-in
+  server).
+- **Not tested here:** the dashboard in a real browser - there was no
+  browser on the build machine, so the views were checked through the node
+  tests and a rough rendering of the map only.
+- **Not yet tested:** the QNX build. The QNX-only code (`ChannelCreate`,
+  `ConnectAttach`, `MsgSend`, `MsgReceive`, `MsgReply` in `src/cg_ipc.c`) and
+  the socket library linking (`-lsocket`) have not been compiled with `qcc`
+  or run on QNX yet. The rest is plain C99 and POSIX. See
+  [docs/QNX_CHECKLIST.md](docs/QNX_CHECKLIST.md).
 
 ## What comes next
 
 The core is built so each of these can be added without changing what is
 already there:
 
-- Smart Medicine Store (stock, expiry, authenticity, movement records)
+- the full Smart Medicine Store (expiry, authenticity, movement records)
 - district network for sharing surplus stock between clinics
-- "never crashes" demo: separate processes under a QNX supervisor that restarts a killed process
 - QNX resource manager (`/dev/guardian`) and `name_attach` so dashboards and other processes connect over message passing
-- live latency proof under CPU load
 - failure prediction, outbreak early warning
 - donor storage proof built on the ledger's hourly readings
 - offline SMS alerts and sync, spoken alerts in local languages
-- nurse view, district view and an animated clinic map
 - Guardian-in-a-box for mobile clinics
 
 ## Licence

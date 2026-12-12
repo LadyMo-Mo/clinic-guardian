@@ -29,6 +29,46 @@ void cg_power_policy_default(cg_power_policy *p)
     /* Blood fridge: safe 2-6 C. */
     p->coast_below_c[DEV_BLOOD_FRIDGE] = 4.0f;
     p->resume_at_c[DEV_BLOOD_FRIDGE] = 4.8f;
+    /* 230 V supply: +10% (253 V) is the usual upper limit; well above that
+     * is a surge that can destroy a compressor or a concentrator. */
+    p->surge_v = 270.0f;
+    p->high_v = 253.0f;
+    p->reconnect_min = 5;
+}
+
+int cg_power_grid_usable(const cg_power_state *st, const cg_frame *f)
+{
+    return f->power.grid_ok && !st->grid_isolated;
+}
+
+/* Surge protection. grid_v == 0 with the grid present means "not measured"
+ * (older frames, tests) and is treated as normal. */
+static void surge_guard(const cg_power_policy *p, cg_power_state *st,
+                        const cg_frame *f)
+{
+    const float v = f->power.grid_v;
+    const uint32_t m = f->sim_minute;
+    if (!f->power.grid_ok) {
+        st->grid_calm_since = 0;
+        return;            /* nothing to isolate from; stay as we were */
+    }
+    if (v > p->surge_v) {
+        if (!st->grid_isolated)
+            st->surge_peak_v = 0.0f;
+        st->grid_isolated = 1;
+        st->grid_calm_since = 0;
+        if (v > st->surge_peak_v)
+            st->surge_peak_v = v;
+        return;
+    }
+    if (v > p->high_v) {
+        st->grid_calm_since = 0;
+        return;
+    }
+    if (!st->grid_calm_since)
+        st->grid_calm_since = m + 1;
+    if (st->grid_isolated && m + 1 - st->grid_calm_since >= p->reconnect_min)
+        st->grid_isolated = 0;
 }
 
 void cg_power_state_init(cg_power_state *s)
@@ -66,7 +106,9 @@ uint32_t cg_power_decide(const cg_power_policy *p, cg_power_state *st,
     uint32_t changed = 0;
     int tier, i;
 
-    if (f->power.grid_ok) {
+    surge_guard(p, st, f);
+
+    if (cg_power_grid_usable(st, f)) {
         for (i = 0; i < CG_NUM_LOADS; i++) {
             set(st, next, i, 1, "grid power available");
             st->coasting[i] = 0;

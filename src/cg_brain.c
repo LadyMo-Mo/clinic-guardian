@@ -210,6 +210,8 @@ static void check_power(cg_brain *b, const cg_frame *f, uint32_t changed)
     const float soc = f->power.battery_soc * 100.0f;
     int i;
 
+    const int usable = cg_power_grid_usable(&b->power, f);
+
     if (!f->power.grid_ok)
         cg_alarm_set(a, m, ts, "power", "GRID_LOST", SEV_WARNING,
                      "Grid power lost - running on battery (%.0f%%) and solar (%.0f W)",
@@ -217,13 +219,26 @@ static void check_power(cg_brain *b, const cg_frame *f, uint32_t changed)
     else
         cg_alarm_clear(a, m, "power", "GRID_LOST");
 
-    if (!f->power.grid_ok && f->power.battery_soc < 0.15f)
+    /* surge protection (the decision itself is in cg_power_decide) */
+    if (f->power.grid_ok && b->power.grid_isolated)
+        cg_alarm_set(a, m, ts, "power", "SURGE", SEV_CRITICAL,
+                     "Power surge on the grid (%.0f V, peak %.0f V) - clinic switched to battery to protect the equipment",
+                     f->power.grid_v, b->power.surge_peak_v);
+    else
+        cg_alarm_clear(a, m, "power", "SURGE");
+    if (f->power.grid_ok && !b->power.grid_isolated && f->power.grid_v > b->policy.high_v)
+        cg_alarm_set(a, m, ts, "power", "VOLTAGE_HIGH", SEV_WARNING,
+                     "Grid voltage high: %.0f V", f->power.grid_v);
+    else if (!f->power.grid_ok || f->power.grid_v < b->policy.high_v - 3.0f)
+        cg_alarm_clear(a, m, "power", "VOLTAGE_HIGH");
+
+    if (!usable && f->power.battery_soc < 0.15f)
         cg_alarm_set(a, m, ts, "power", "BATTERY_LOW", SEV_CRITICAL,
                      "Battery at %.0f%% - life support and cold chain only", soc);
-    else if (!f->power.grid_ok && f->power.battery_soc < 0.30f)
+    else if (!usable && f->power.battery_soc < 0.30f)
         cg_alarm_set(a, m, ts, "power", "BATTERY_LOW", SEV_WARNING,
                      "Battery at %.0f%%", soc);
-    else if (f->power.grid_ok || f->power.battery_soc > 0.33f)
+    else if (usable || f->power.battery_soc > 0.33f)
         cg_alarm_clear(a, m, "power", "BATTERY_LOW");
 
     for (i = 0; i < CG_NUM_LOADS; i++) {
@@ -237,6 +252,71 @@ static void check_power(cg_brain *b, const cg_frame *f, uint32_t changed)
                         b->power.on[i] ? "powered" : "switched off",
                         cg_tier_name(cg_load_specs[i].tier), b->power.why[i]);
     }
+}
+
+/* Append "name" or "name (N left)" to a comma-separated list. */
+static void list_add(char *buf, size_t cap, const char *name, int stock)
+{
+    size_t len = strlen(buf);
+    char item[64];
+    if (stock >= 0)
+        snprintf(item, sizeof item, "%.40s (%d left)", name, stock);
+    else
+        snprintf(item, sizeof item, "%.40s", name);
+    if (len + strlen(item) + 3 >= cap)
+        return;
+    if (len)
+        strcat(buf, ", ");
+    strcat(buf, item);
+}
+
+static void check_medicine(cg_brain *b, const cg_frame *f)
+{
+    cg_alarms *a = b->alarms;
+    const uint32_t m = f->sim_minute;
+    const uint64_t ts = f->t_sampled_ns;
+    cg_med items[CG_MAX_MEDS];
+    char frozen[160] = "", heated[160] = "", low[160] = "", out[160] = "";
+    int i, n, dev;
+
+    if (!b->meds)
+        return;
+    for (dev = 0; dev < CG_NUM_DEVICES; dev++) {
+        const cg_reading *r = &f->dev[dev];
+        if (dev == DEV_OXYGEN || dev == DEV_INCUBATOR || !r->sensor_ok)
+            continue;
+        cg_meds_observe(b->meds, dev, r->temp_c, b->rule[dev].crit_lo_c, b->rule[dev].crit_hi_c);
+    }
+    cg_meds_snapshot(b->meds, items, &n);
+    for (i = 0; i < n; i++) {
+        const cg_med *x = &items[i];
+        if (x->freeze_exposed)
+            list_add(frozen, sizeof frozen, x->name, -1);
+        else if (x->heat_exposed)
+            list_add(heated, sizeof heated, x->name, -1);
+        if (x->stock == 0)
+            list_add(out, sizeof out, x->name, -1);
+        else if (x->stock <= x->reorder_at)
+            list_add(low, sizeof low, x->name, x->stock);
+    }
+    if (frozen[0])
+        cg_alarm_set(a, m, ts, "medicine", "FREEZE_EXPOSED", SEV_CRITICAL,
+                     "May have frozen: %s - do the shake test before using them", frozen);
+    else
+        cg_alarm_clear(a, m, "medicine", "FREEZE_EXPOSED");
+    if (heated[0])
+        cg_alarm_set(a, m, ts, "medicine", "HEAT_EXPOSED", SEV_CRITICAL,
+                     "Got too warm: %s - check them before use", heated);
+    else
+        cg_alarm_clear(a, m, "medicine", "HEAT_EXPOSED");
+    if (out[0])
+        cg_alarm_set(a, m, ts, "medicine", "OUT_OF_STOCK", SEV_CRITICAL, "Out of stock: %s", out);
+    else
+        cg_alarm_clear(a, m, "medicine", "OUT_OF_STOCK");
+    if (low[0])
+        cg_alarm_set(a, m, ts, "medicine", "LOW_STOCK", SEV_WARNING, "Running low: %s - order more", low);
+    else
+        cg_alarm_clear(a, m, "medicine", "LOW_STOCK");
 }
 
 static int load_for_device(int dev)
@@ -268,10 +348,12 @@ void cg_brain_process(cg_brain *b, const cg_frame *f, cg_command *cmd)
         check_temperature(b, i, f, was_on[load_for_device(i)]);
     }
     check_oxygen(b, f);
+    check_medicine(b, f);
 
     memset(cmd, 0, sizeof *cmd);
     cmd->seq = f->seq;
     memcpy(cmd->load_on, b->power.on, sizeof cmd->load_on);
+    cmd->grid_connect = (uint8_t)!b->power.grid_isolated;
     b->last = *f;
 }
 
