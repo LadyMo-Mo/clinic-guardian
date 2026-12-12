@@ -82,9 +82,15 @@
   var orig = typeof WeakMap === "function" ? new WeakMap() : null;
   var files = {};   // lang -> the loaded json
 
+  /* leave code alone, and anything inside translate="no" (the labels on the
+     clinic drawing, where longer words would spill over each other) */
   function skip(t) {
     var p = t.parentNode && t.parentNode.nodeName;
-    return p === "SCRIPT" || p === "STYLE" || p === "CODE";
+    if (p === "SCRIPT" || p === "STYLE" || p === "CODE") return true;
+    for (var e = t.parentNode; e && e.getAttribute; e = e.parentNode) {
+      if (e.getAttribute("translate") === "no") return true;
+    }
+    return false;
   }
   function translateText(t) {
     if (skip(t)) return;

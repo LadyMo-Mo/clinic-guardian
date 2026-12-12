@@ -275,7 +275,7 @@ async function smoke() {
   const noCdn = (h) => !/<script[^>]+src="https?:/.test(h) && !/<link[^>]+href="https?:/.test(h);
   ok(noCdn(html), "no outside frameworks or CDNs");
   ok(/Clinic Guardian/.test(html) && /a Zeesoo system/.test(html) && /<title>Clinic Guardian - a Zeesoo system/.test(html), "page carries the Zeesoo brand");
-  ok(/Powered by <b>Zeesoo<\/b> - Land\. People\. Health\./.test(html), "footer: Powered by Zeesoo - Land. People. Health.");
+  ok(/Powered by <b>Zeesoo<\/b> - (<span>)?Land\. People\. Health\./.test(html), "footer: Powered by Zeesoo - Land. People. Health.");
   ok(/not a certified medical device/.test(html), "footer says not a certified medical device");
   ok(html.includes("#10b981") && html.includes("#f59e0b"), "logo has an emerald eye and an amber eye");
   ok(html.includes('src="vendor/maplibre-gl/maplibre-gl.js"') && fs.existsSync(path.join(ROOT, "vendor", "maplibre-gl", "maplibre-gl.js")),
@@ -700,6 +700,10 @@ function shonaTests() {
   I.dict = null; I.translateTree(node);
   ok(node.data === "Power", "switching back to English restores the English");
   const js = ["scene.js", "iso.js", "app.js", "satmap.js"].map((f) => fs.readFileSync(path.join(ROOT, "js", f), "utf8")).join("\n");
+  const kept = { nodeType: 3, data: "ON", parentNode: { nodeName: "DIV", getAttribute: () => null, parentNode: { nodeName: "DIV", getAttribute: (a) => (a === "translate" ? "no" : null) } } };
+  I.dict = D; I.translateTree(kept); I.dict = null;
+  ok(kept.data === "ON", "text inside translate=no stays as it is");
+  ok(/scene-labels[\s\S]{0,200}setAttribute\("translate", "no"\)/.test(js), "labels on the clinic drawing stay short (not translated), so they never spill over");
   ok(!/if \([\w.]+\.textContent !== /.test(js), "no code compares translated text with English (that made the page flicker)");
 }
 

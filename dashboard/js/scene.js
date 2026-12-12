@@ -150,6 +150,9 @@
 
     // HTML labels, so they stay readable at any zoom
     var layer = div("scene-labels", inner);
+    // the labels sit close together on the picture, so they stay in English:
+    // longer Shona or isiNdebele words would spill over each other
+    layer.setAttribute("translate", "no");
     ROOMS.forEach(function (r) {
       var t = div("sc-tag", layer);
       t.textContent = r.name;
