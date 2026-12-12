@@ -32,7 +32,7 @@ static const char *const item_signal[CG_D_ITEMS] = {
  * spaced so the straight line x 1.3 matches the road km below. Not real
  * facilities, and none sits on Nzvimbo itself. */
 static const double clinic_lat[CG_D_CLINICS] = { -17.0470, -17.0517, -17.1993, -17.1207, -16.9814 };
-static const double clinic_lon[CG_D_CLINICS] = {  31.1716,  31.0351,  31.0818,  31.1392,  30.9724 };
+static const double clinic_lon[CG_D_CLINICS] = {  31.1540,  31.0351,  31.0818,  31.1392,  30.9724 };
 
 /* road distance in km */
 static const int km_tab[CG_D_CLINICS][CG_D_CLINICS] = {

@@ -29,7 +29,7 @@
   function fmtCoord(lat, lon) {
     return Math.abs(lat).toFixed(4) + "° " + (lat < 0 ? "S" : "N") + ", " + Math.abs(lon).toFixed(4) + "° " + (lon < 0 ? "W" : "E");
   }
-  // a small panel in the map's top-left corner: the map centre, or the point last tapped
+  // a small panel in the map's top-right corner: the map centre, or the point last tapped
   function coordBox(container) {
     var box = el("div", "sm-coords");
     box.setAttribute("aria-live", "polite");
