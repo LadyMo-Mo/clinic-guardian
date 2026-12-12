@@ -11,7 +11,8 @@
  * is swapped for its line in that language, and again each time the page
  * changes. Lines with {n}, {m} or {x} match text with numbers or names in
  * those places ({x} and {y} are names or dates, other letters are numbers).
- * Text with no line in the file stays in English.
+ * Text with no line in the file stays in English. The switch changes the
+ * language in place, with no reload, so a replay keeps playing.
  *
  * SPDX-License-Identifier: MIT
  */
@@ -75,31 +76,80 @@
 
   var api = { compile: compile, tr: tr, offered: offered, lang: "en", dict: null, ndShown: false };
 
-  function translateTree(node) {
-    if (!api.dict || !node) return;
-    var doc = node.ownerDocument || node;
-    var w = doc.createTreeWalker(node, 4 /* text */, null), t, todo = [];
-    while ((t = w.nextNode())) {
-      var p = t.parentNode && t.parentNode.nodeName;
-      if (p === "SCRIPT" || p === "STYLE" || p === "CODE") continue;
-      var s = tr(api.dict, t.data);
-      if (s !== null) todo.push([t, s]);
+  /* Each text node we change remembers its English, so the page can switch
+     language in place (no reload) and switch back. When the dashboard writes
+     fresh English into a node, that new English wins. */
+  var orig = typeof WeakMap === "function" ? new WeakMap() : null;
+  var files = {};   // lang -> the loaded json
+
+  function skip(t) {
+    var p = t.parentNode && t.parentNode.nodeName;
+    return p === "SCRIPT" || p === "STYLE" || p === "CODE";
+  }
+  function translateText(t) {
+    if (skip(t)) return;
+    var rec = orig && orig.get(t);
+    var en = rec && rec.out === t.data ? rec.en : t.data;
+    var s = api.dict ? tr(api.dict, en) : null;
+    if (s === null) {
+      if (rec) { if (t.data !== en) t.data = en; orig.delete(t); }
+      return;
     }
-    todo.forEach(function (x) { x[0].data = x[1]; });
+    if (t.data !== s) t.data = s;
+    if (orig) orig.set(t, { en: en, out: s });
+  }
+  function translateTree(node) {
+    if (!node) return;
+    if (node.nodeType === 3) { translateText(node); return; }
+    var doc = node.ownerDocument || node;
+    var w = doc.createTreeWalker(node, 4 /* text */, null), t, all = [];
+    while ((t = w.nextNode())) all.push(t);
+    all.forEach(translateText);
   }
 
-  function start(dict) {
-    api.dict = compile(dict, api.lang);
-    if (api.lang === "nd" && dict && dict.show) api.ndShown = true;
-    var doc = root.document;
-    doc.documentElement.lang = api.lang;
-    translateTree(doc.body);
-    var queued = false;
-    new root.MutationObserver(function () {
-      if (queued) return;
-      queued = true;
-      (root.requestAnimationFrame || setTimeout)(function () { queued = false; translateTree(doc.body); });
+  /* Translate what changed straight away, inside the observer, so the
+     English never reaches the screen, even for text the animation loop
+     writes every frame. Only the changed nodes are looked at. */
+  var watching = false;
+  function watch(doc) {
+    if (watching || !root.MutationObserver) return;
+    watching = true;
+    new root.MutationObserver(function (recs) {
+      if (!api.dict) return;
+      recs.forEach(function (r) {
+        if (r.type === "characterData") translateText(r.target);
+        else for (var i = 0; i < r.addedNodes.length; i++) translateTree(r.addedNodes[i]);
+      });
     }).observe(doc.body, { childList: true, subtree: true, characterData: true });
+  }
+
+  function load(lang) {
+    if (files[lang]) return Promise.resolve(files[lang]);
+    return root.fetch("i18n/" + lang + ".json", { cache: "no-cache" })
+      .then(function (r) { if (!r.ok) throw new Error("no " + lang); return r.json(); })
+      .then(function (d) { files[lang] = d; if (lang === "nd" && d && d.show === true) api.ndShown = true; return d; });
+  }
+
+  function apply(lang, dict) {
+    var doc = root.document;
+    api.lang = lang;
+    api.dict = lang === "en" ? null : compile(dict, lang);
+    doc.documentElement.lang = lang;
+    if (api.dict) watch(doc);
+    translateTree(doc.body);
+    setButton(doc.getElementById("lang-btn"));
+  }
+
+  function setLang(lang) {
+    try { root.localStorage.setItem(KEY, lang); } catch (e) { /* private mode */ }
+    try {
+      var u = new URL(root.location.href);
+      u.searchParams.set("lang", lang);
+      root.history.replaceState(root.history.state, "", u.href);
+    } catch (e) { /* old browser */ }
+    if (lang === "en") { apply("en", null); return Promise.resolve(); }
+    return load(lang).then(function (d) { apply(lang, d); })
+      .catch(function () { apply("en", null); });
   }
 
   function setButton(btn) {
@@ -110,31 +160,22 @@
       return '<span class="' + (api.lang === l ? "on" : "") + '">' + l.toUpperCase() + "</span>";
     }).join("");
     btn.setAttribute("aria-label", "Language: " + NAMES[api.lang] + ". Switch to " + NAMES[next]);
-    btn.onclick = function () {
-      try { root.localStorage.setItem(KEY, next); } catch (e) { /* private mode */ }
-      var u = new URL(root.location.href);
-      u.searchParams.set("lang", next);
-      root.location.href = u.href;
-    };
+    btn.onclick = function () { setLang(next); };
   }
+
+  api.setLang = setLang;
+  api.translateTree = translateTree;
 
   // in a browser: read the choice, load its file, switch the page
   if (root.document && root.document.getElementById) {
-    api.lang = wanted();
     var go = function () {
-      var btn = root.document.getElementById("lang-btn");
+      var want = wanted(), btn = root.document.getElementById("lang-btn");
+      api.lang = "en";
       setButton(btn);
       if (!root.fetch) return;
-      if (api.lang === "en" || api.lang === "sn") {
-        // ND joins the switch only once its file says it has been checked
-        root.fetch("i18n/nd.json", { cache: "no-cache" }).then(function (r) { return r.json(); })
-          .then(function (d) { if (d && d.show === true) { api.ndShown = true; setButton(btn); } })
-          .catch(function () { /* stays hidden */ });
-      }
-      if (api.lang === "en") return;
-      root.fetch("i18n/" + api.lang + ".json", { cache: "no-cache" }).then(function (r) { return r.json(); })
-        .then(function (d) { start(d); setButton(btn); })
-        .catch(function () { api.lang = "en"; setButton(btn); });
+      // ND joins the switch once its file says show
+      load("nd").then(function () { setButton(btn); }).catch(function () { /* stays hidden */ });
+      if (want !== "en") setLang(want);
     };
     if (root.document.readyState === "loading") root.document.addEventListener("DOMContentLoaded", go);
     else go();

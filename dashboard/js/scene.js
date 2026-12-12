@@ -76,7 +76,7 @@
   function pctX(x) { return (x / W * 100).toFixed(3) + "%"; }
   function pctY(y) { return (y / H * 100).toFixed(3) + "%"; }
   function setCls(e, cls, on) { if (e) e.classList.toggle(cls, !!on); }
-  function setText(e, t) { if (e && e.textContent !== t) e.textContent = t; }
+  function setText(e, t) { if (e && e.__en !== t) { e.__en = t; e.textContent = t; } }
 
   var SHIELD = "M0 -13 -10 -9v6c0 6.5 4.3 11.6 10 13 5.7-1.4 10-6.5 10-13v-6z";
 

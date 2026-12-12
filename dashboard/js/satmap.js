@@ -112,8 +112,8 @@
     var cls = "sm-pin " + at + " " + (c.level || "green") + (opts.onClinic ? " link" : "");
     if (box.className !== cls) box.className = cls;
     var name = box.querySelector(".sm-name"), sub = box.querySelector(".sm-sub");
-    if (name.textContent !== c.name) name.textContent = c.name;
-    if (sub.textContent !== (c.label || "")) sub.textContent = c.label || "";
+    if (name.__en !== c.name) { name.__en = c.name; name.textContent = c.name; }
+    if (sub.__en !== (c.label || "")) { sub.__en = c.label || ""; sub.textContent = c.label || ""; }
     box.setAttribute("aria-label", c.name + (c.label ? ", " + c.label : ""));
   }
 

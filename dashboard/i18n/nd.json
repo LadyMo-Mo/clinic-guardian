@@ -1,7 +1,7 @@
 {
- "_about": "DRAFT isiNdebele for Clinic Guardian, written by Claude for Mo to check and correct. Each entry has the English (en) next to the isiNdebele (nd). Fix any nd line, set checked to true when it is right, and push. A blank nd shows the English. {n}, {m}, {t}, {x} and {y} stand for numbers, names or dates filled in by the dashboard: keep them in the isiNdebele line. Words that are names (Clinic Guardian, Zeesoo, SIMULATED, (simulated), clinic names, medicine names) stay in English on purpose. ND stays out of the language switch until show is set to true.",
+ "_about": "DRAFT isiNdebele for Clinic Guardian, written by Claude for Mo to check and correct. Each entry has the English (en) next to the isiNdebele (nd). Fix any nd line, set checked to true when it is right, and push. A blank nd shows the English. {n}, {m}, {t}, {x} and {y} stand for numbers, names or dates filled in by the dashboard: keep them in the isiNdebele line. Words that are names (Clinic Guardian, Zeesoo, SIMULATED, (simulated), clinic names, medicine names) stay in English on purpose. ND shows in the language switch while show is true; set it to false to hide it again.",
  "status": "draft - not yet checked by an isiNdebele speaker",
- "show": false,
+ "show": true,
  "strings": [
   {
    "en": "a Zeesoo system",

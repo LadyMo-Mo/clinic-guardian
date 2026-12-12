@@ -490,15 +490,15 @@ middle of Chiweshe communal land (about 17.08° S, 31.05° E). Each clinic card
 shows its coordinates, and the map shows the latitude and longitude of its
 centre, of a tapped point or of a tapped clinic.
 
-**English / Shona / isiNdebele.** The EN/SN switch in the header turns the dashboard into
-Shona. All the Shona is in one file, `dashboard/i18n/sn.json`, with the
+**English / Shona / isiNdebele.** The EN / SN / ND switch in the header turns the dashboard
+into Shona or isiNdebele. All the Shona is in one file, `dashboard/i18n/sn.json`, with the
 English next to each line. It is a **draft** until a Shona speaker checks it:
 fix a line, set `checked` to `true`, push, and the site picks it up. Text with
 no Shona line stays in English. Names (Clinic Guardian, Zeesoo, SIMULATED,
 clinic and medicine names) stay in English on purpose. isiNdebele is drafted
-the same way in `dashboard/i18n/nd.json`. It stays out of the switch until a
-speaker has checked it and set `"show": true`; until then it opens only with
-`?lang=nd`. The check page
+the same way in `dashboard/i18n/nd.json`, and the switch reads EN / SN / ND
+while that file has `"show": true`. The switch changes the language in place,
+without reloading, so a replay keeps playing. The check page
 (`verify.html`) and the measurement notes are English only for now.
 
 **Replay mode** plays recorded runs with play / pause, speed and a timeline,
@@ -586,7 +586,7 @@ scripts/            demo helpers
   delivery notes, every pack verdict, earliest-expiry-first, the midnight
   expiry, movement records, forged notes, the outbreak rule, the planner,
   network vs alone, determinism), the ledger tamper test, a status server test
-  over real HTTP, and 225 dashboard checks in node (replay files, the full
+  over real HTTP, and 232 dashboard checks in node (replay files, the full
   night story, the triage cut, headline / eye / tiles always agreeing,
   medicine badges matching their days left on every recorded frame, the
   district month, the kill test, the sealed record and its tamper check, the

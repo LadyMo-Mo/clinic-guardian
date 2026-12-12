@@ -298,7 +298,7 @@
     var cs = clinicState(st), hist = history();
     renderEye(cs);
     var head = $("h-head");
-    if (head.textContent !== cs.head) head.textContent = cs.head;
+    if (head.__en !== cs.head) { head.__en = cs.head; head.textContent = cs.head; }
     head.className = "eye-head " + cs.worst;
     $("n-name").textContent = st.clinic.name;
     $("n-clock").textContent = st.clock;

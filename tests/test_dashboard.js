@@ -674,7 +674,7 @@ function shonaTests() {
 
   // isiNdebele: same format, its own file, hidden from the switch until checked
   const ND = JSON.parse(fs.readFileSync(path.join(ROOT, "i18n", "nd.json"), "utf8"));
-  ok(Array.isArray(ND.strings) && /draft/i.test(ND.status) && ND.show === false, "nd.json holds the isiNdebele lines, marked as a draft and hidden");
+  ok(Array.isArray(ND.strings) && /draft/i.test(ND.status) && typeof ND.show === "boolean", "nd.json holds the isiNdebele lines, marked as a draft, with a show switch");
   ok(ND.strings.every((s) => typeof s.en === "string" && typeof s.nd === "string" && typeof s.checked === "boolean"), "every isiNdebele line sits next to its English");
   ok(ND.strings.map((s) => s.en).join("\n") === SN.strings.map((s) => s.en).join("\n"), "nd.json has the same English lines as sn.json, in the same order");
   ok(ND.strings.every((s) => !s.nd || holes(s.nd) === holes(s.en)), "isiNdebele lines keep the same {n}/{x} places as the English");
@@ -685,6 +685,22 @@ function shonaTests() {
   ok(missingNd.length === 0, "every alarm message in the replays has an isiNdebele line" + (missingNd.length ? " (missing: " + missingNd.slice(0, 3).join(" | ") + ")" : ""));
   ok(I.offered("en", false).join() === "en,sn" && I.offered("sn", false).join() === "en,sn", "ND is hidden from the switch until it is checked");
   ok(I.offered("nd", false).join() === "en,sn,nd" && I.offered("en", true).join() === "en,sn,nd", "ND shows with ?lang=nd, or once nd.json says show");
+  ok(ND.show === true, "ND is in the switch for everyone");
+
+  // switching in place: each text node keeps its English, fresh English wins
+  const node = { nodeType: 3, data: "Medicine", parentNode: { nodeName: "DIV" } };
+  I.dict = D; I.translateTree(node);
+  ok(node.data === "Mishonga", "switching to Shona swaps the text in place");
+  I.translateTree(node);
+  ok(node.data === "Mishonga", "translating twice changes nothing (no loop)");
+  node.data = "Power"; I.translateTree(node);
+  ok(node.data === "Magetsi", "new English written by the dashboard is translated");
+  I.dict = DN; I.translateTree(node);
+  ok(node.data === "Ugesi", "switching Shona to isiNdebele starts from the English");
+  I.dict = null; I.translateTree(node);
+  ok(node.data === "Power", "switching back to English restores the English");
+  const js = ["scene.js", "iso.js", "app.js", "satmap.js"].map((f) => fs.readFileSync(path.join(ROOT, "js", f), "utf8")).join("\n");
+  ok(!/if \([\w.]+\.textContent !== /.test(js), "no code compares translated text with English (that made the page flicker)");
 }
 
 smoke().then(() => {

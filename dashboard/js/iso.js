@@ -230,7 +230,7 @@
         if (h.sub) {
           var s = !l.on ? (l.coasting ? "resting" : "cut") : txt || "on";
           if (l.on && txt) s = txt;
-          if (h.sub.textContent !== s) h.sub.textContent = s;
+          if (h.sub.__en !== s) { h.sub.__en = s; h.sub.textContent = s; }
           h.sub.setAttribute("class", "iso-label sub" + (bad ? " bad" : !l.on && !l.coasting ? " off" : ""));
         }
         if (l.on && (l.id === "delivery_lights" || l.id === "office" || l.id === "cooling" || l.id === "sterilizer")) lit[m.room] = true;
