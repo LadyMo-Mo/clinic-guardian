@@ -280,7 +280,8 @@
     if (!box || !window.CGSatMap || !window.CG_DISTRICT) { SAT[key] = null; return null; }
     box.hidden = false;
     if (!box.clientWidth) { box.hidden = true; return null; }   // view not on screen yet
-    SAT[key] = window.CGSatMap.make(box, { onClinic: onClinic });
+    SAT[key] = window.CGSatMap.make(box, { onClinic: onClinic }) ||
+               window.CGSatMap.makeStill(box, { onClinic: onClinic });
     if (!SAT[key]) box.hidden = true;
     return SAT[key];
   }
@@ -300,15 +301,8 @@
       if (S.mode === "replay") selectClinic(id, false);
       showView("nurse");
     });
-    if (!m) {
-      if (SAT.d === null) {
-        panel.hidden = false;
-        $("d-sat").hidden = true;
-        setHtml("d-sat-why", window.CGSatMap && window.CGSatMap.why ? "Satellite map not shown here: " + esc(window.CGSatMap.why) + "." : "");
-        if (!window.CGSatMap || !window.CGSatMap.why) panel.hidden = true;
-      }
-      return;
-    }
+    if (!m) { if (SAT.d === null) panel.hidden = true; return; }
+    setHtml("d-sat-why", m.still ? "Still picture: zoom and pan need a browser with WebGL." : "");
     var pins = [];
     districtList().forEach(function (c) {
       var site = siteOf(c.id);

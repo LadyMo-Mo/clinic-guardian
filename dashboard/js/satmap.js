@@ -4,8 +4,10 @@
  * imagery from EOX (free for non-commercial use with the credit shown on
  * the map, CC BY-NC-SA 4.0). No Mapbox, no API key.
  *
- * If MapLibre or WebGL is missing (offline laptop, old phone, tests), make()
- * returns null and the dashboard keeps its plain drawing instead.
+ * If MapLibre or WebGL is missing, makeStill() draws the same satellite
+ * image as plain picture tiles with the pins on top (no zoom or pan). If that
+ * can't run either (tests, no DOM), both return null and the dashboard keeps
+ * its plain drawing.
  *
  * SPDX-License-Identifier: MIT
  */
@@ -151,6 +153,90 @@
     return H;
   }
 
-  var api = { make: make, imagery: IMAGERY, why: "" };
+
+  /* ---- still map: picture tiles + pins, for browsers without WebGL ---- */
+
+  var TILE = 256, STILL_Z = 11;
+  function wx(lon, z) { return (lon + 180) / 360 * TILE * Math.pow(2, z); }
+  function wy(lat, z) {
+    var r = lat * Math.PI / 180;
+    return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * TILE * Math.pow(2, z);
+  }
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  function makeStill(container, opts) {
+    opts = opts || {};
+    if (!container || !container.appendChild || typeof document === "undefined" || !document.createElementNS) return null;
+    container.classList.add("still");
+    container.innerHTML = "";
+    var tiles = el("div", "st-tiles"), over = document.createElementNS(SVGNS, "svg"), pins = el("div", "st-pins");
+    over.setAttribute("class", "st-over");
+    var credit = el("div", "st-credit");
+    credit.innerHTML = IMAGERY.attribution;
+    container.appendChild(tiles); container.appendChild(over); container.appendChild(pins); container.appendChild(credit);
+
+    var x0 = wx(BOUNDS[0][0], STILL_Z), x1 = wx(BOUNDS[1][0], STILL_Z);
+    var y0 = wy(BOUNDS[1][1], STILL_Z), y1 = wy(BOUNDS[0][1], STILL_Z);
+    var H = { still: true, last: null, w: 0, h: 0, scale: 1, ox: 0, oy: 0 };
+
+    function layout() {
+      var W = container.clientWidth, Hh = container.clientHeight;
+      if (!W || !Hh || (W === H.w && Hh === H.h)) return;
+      H.w = W; H.h = Hh;
+      var sc = Math.min(W / (x1 - x0), Hh / (y1 - y0));
+      var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      H.scale = sc; H.ox = W / 2 - cx * sc; H.oy = Hh / 2 - cy * sc;
+      tiles.innerHTML = "";
+      var tx0 = Math.floor((cx - W / 2 / sc) / TILE), tx1 = Math.floor((cx + W / 2 / sc) / TILE);
+      var ty0 = Math.floor((cy - Hh / 2 / sc) / TILE), ty1 = Math.floor((cy + Hh / 2 / sc) / TILE);
+      for (var ty = ty0; ty <= ty1; ty++) for (var tx = tx0; tx <= tx1; tx++) {
+        var im = document.createElement("img");
+        im.alt = ""; im.decoding = "async"; im.draggable = false;
+        im.src = IMAGERY.tiles[0].replace("{z}", STILL_Z).replace("{x}", tx).replace("{y}", ty);
+        im.style.left = (tx * TILE * sc + H.ox).toFixed(1) + "px";
+        im.style.top = (ty * TILE * sc + H.oy).toFixed(1) + "px";
+        im.style.width = im.style.height = Math.ceil(TILE * sc + 1) + "px";
+        tiles.appendChild(im);
+      }
+      over.setAttribute("viewBox", "0 0 " + W + " " + Hh);
+      if (H.last) { var d = H.last; H.last = null; H.update(d); }
+    }
+    function px(ll) { return [wx(ll[0], STILL_Z) * H.scale + H.ox, wy(ll[1], STILL_Z) * H.scale + H.oy]; }
+
+    H.update = function (data) {
+      layout();
+      var key = JSON.stringify(data) + H.w + "x" + H.h;
+      if (key === H.key) return;
+      H.key = key; H.last = data;
+      if (!H.w) return;
+      pins.innerHTML = "";
+      (data.clinics || []).forEach(function (c) {
+        var p = px([c.lon, c.lat]);
+        var b = el("button", "sm-pin " + (c.level || "green") + (opts.onClinic ? " link" : ""));
+        b.type = "button";
+        b.appendChild(el("span", "sm-dot")); b.appendChild(el("span", "sm-name", c.name));
+        b.appendChild(el("span", "sm-sub", c.label || ""));
+        b.setAttribute("aria-label", c.name + (c.label ? ", " + c.label : ""));
+        b.style.left = (p[0] - 9).toFixed(1) + "px"; b.style.top = p[1].toFixed(1) + "px";
+        b.addEventListener("click", function () { if (opts.onClinic) opts.onClinic(c.id); });
+        pins.appendChild(b);
+      });
+      var svg = '<defs><marker id="st-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">' +
+        '<path d="M0 0L10 5L0 10z" fill="#48c6dc"/></marker></defs>';
+      (data.moves || []).forEach(function (mv) {
+        var pts = curve(mv.from, mv.to).slice(3, -3).map(px);
+        var dpath = "M" + pts.map(function (p) { return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("L");
+        var mid = pts[Math.floor(pts.length / 2)];
+        svg += '<path class="st-halo" d="' + dpath + '"/><path class="st-move" marker-end="url(#st-arrow)" d="' + dpath + '"/>' +
+          '<g transform="translate(' + mid[0].toFixed(1) + " " + mid[1].toFixed(1) + ')"><rect x="-12" y="-9" width="24" height="18" rx="9" class="st-qbox"/>' +
+          '<text text-anchor="middle" y="4" class="st-qty">' + Number(mv.qty) + "</text></g>";
+      });
+      over.innerHTML = svg;
+    };
+    H.resize = function () { layout(); if (H.last) { H.key = null; H.update(H.last); } };
+    return H;
+  }
+
+  var api = { make: make, makeStill: makeStill, imagery: IMAGERY, why: "" };
   root.CGSatMap = api;
 })(typeof window !== "undefined" ? window : this);

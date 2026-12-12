@@ -218,7 +218,7 @@ async function smoke() {
     sb.window.window = sb.window;
     vm.runInNewContext(fs.readFileSync(path.join(ROOT, "js", "satmap.js"), "utf8"), sb.window);
     const M = sb.window.CGSatMap;
-    ok(M && M.make({}) === null, "without MapLibre the satellite map steps aside for the plain drawing");
+    ok(M && M.make({}) === null && M.makeStill(null) === null, "with no MapLibre and no page the satellite map steps aside for the plain drawing");
     ok(/EOX/.test(M.imagery.attribution) && /Copernicus Sentinel/.test(M.imagery.attribution), "imagery credit names EOX and Copernicus Sentinel");
   }
 
