@@ -132,6 +132,32 @@
     return worst ? worst.message : "All lifelines normal";
   }
 
+  /* A fridge out of its safe range, exactly as the guardian's alarm puts it.
+   * Home, Power and Medicine all read this, so the level and the sentence are
+   * the same everywhere. */
+  function fridgeAlert(status, id) {
+    var a = (status.alarms || []).filter(function (x) {
+      return x.source === id && (x.code === "TEMP_HIGH" || x.code === "TEMP_LOW");
+    })[0];
+    if (!a) return null;
+    return { code: a.code, warm: a.code === "TEMP_HIGH", level: a.severity === "CRITICAL" ? "red" : "amber",
+             message: a.message, since: clockFromMinute(status.start_of_day || 0, a.since_minute || 0) };
+  }
+
+  /* A medicine kept in a fridge that is too warm right now. */
+  function medAtRisk(status, m) {
+    if (!m || !m.store || m.store === "shelf") return null;
+    var f = fridgeAlert(status, m.store);
+    if (!f || !f.warm) return null;
+    return { level: f.level, text: "AT RISK - fridge too warm since " + f.since };
+  }
+
+  /* How full a medicine is, against the clinic's full stock level. */
+  function stockShare(m) {
+    var full = m.full_at > 0 ? m.full_at : Math.max(m.stock, (m.reorder_at || 0) * 2, 1);
+    return { full: full, share: Math.max(0, Math.min(1, m.stock / full)) };
+  }
+
   function levelWord(level) {
     return level === "red" ? "Act now" : level === "amber" ? "Check" : "OK";
   }
@@ -283,7 +309,7 @@
     topProblem: topProblem, levelWord: levelWord, clockFromMinute: clockFromMinute,
     powerFlows: powerFlows, loadChanges: loadChanges, latencySummary: latencySummary,
     histogramBars: histogramBars, fmtUs: fmtUs,
-    coverLevel: coverLevel, lotWord: lotWord, scanWord: scanWord, medicineFlags: medicineFlags,
+    coverLevel: coverLevel, lotWord: lotWord, fridgeAlert: fridgeAlert, medAtRisk: medAtRisk, stockShare: stockShare, scanWord: scanWord, medicineFlags: medicineFlags,
     districtDay: districtDay
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

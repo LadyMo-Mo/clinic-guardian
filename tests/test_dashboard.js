@@ -162,7 +162,7 @@ const PROOF = (() => { const sb = { window: {} }; loadScript(path.join(ROOT, "da
   ok(rec.hours === P.days * 24 && rec.readings.length === P.readings, "one reading per hour for the whole month");
   ok(rec.hoursInRange <= rec.hours && rec.hoursInRange > 0, "hours in range counted from the readings");
   ok(rec.excursions.length >= 1 && rec.excursions.every((e) => e.cleared > e.left), "the record shows a caught and corrected excursion");
-  ok(SEAL.recordDate(P, 0, true) === "14 Dec 2026", "record dates follow the simulation's calendar");
+  ok(SEAL.recordDate(P, 0, true) === SEAL.niceDate(P.start_date) && P.start_date < P.sealed_date, "record dates follow the record's own calendar");
   ok(P.contents.every((c) => c.lot && c.expires), "fridge contents have lots and expiry dates");
 }
 
@@ -354,6 +354,33 @@ async function smoke() {
     ok(!mbad, "every recorded medicine: badge, colour and sentence come from the same days left" + (mbad ? " (" + mbad + ")" : ""));
   }
 
+  // one severity everywhere: a too-warm vaccine fridge is red from its first minute,
+  // and Home, Power and Medicine say it in the same words
+  {
+    let seen = 0, bad = null, risk = null;
+    Object.keys(allReplays).forEach((id) => C.expandReplay(allReplays[id]).forEach((f) => {
+      const fa = C.fridgeAlert(f, "vaccine_fridge");
+      if (!fa || !fa.warm) return;
+      seen++;
+      const cc = f.lifelines.find((l) => l.key === "cold_chain");
+      if (fa.level !== "red" || cc.level !== "red") bad = bad || id + " " + f.clock + " not red";
+      if (!f.alarms.some((a) => a.source === "vaccine_fridge" && a.message === fa.message)) bad = bad || id + " " + f.clock + " wording";
+      (f.medicine || []).forEach((m) => {
+        const r = C.medAtRisk(f, m);
+        if (m.store === "vaccine_fridge" && (!r || r.text !== "AT RISK - fridge too warm since " + fa.since || r.level !== "red")) risk = risk || id + " " + m.name;
+        if (m.store === "shelf" && r) risk = risk || id + " shelf " + m.name;
+      });
+    }));
+    ok(seen > 10, "replays include a too-warm vaccine fridge (" + seen + " frames)");
+    ok(!bad, "too-warm vaccine fridge: red on the ring with the guardian's own words" + (bad ? " (" + bad + ")" : ""));
+    ok(!risk, "fridge medicines show AT RISK - fridge too warm since HH:MM, shelf medicines don't" + (risk ? " (" + risk + ")" : ""));
+    const kf = C.expandReplay(allReplays.kingfisher).find((f) => { const a = C.fridgeAlert(f, "vaccine_fridge"); return a && a.warm; });
+    ok(C.fridgeAlert(kf, "vaccine_fridge").since === "11:37", "the AT RISK time is when the fridge left its range (11:37 in the cooling-fault day)");
+    const SC = app.sandbox.CGScene, sc = SC.make(app.dom.document.createElement("div"));
+    sc.update(kf, {});
+    ok(/too warm$/.test(sc.labels.vaccine_fridge.val.textContent) && sc.labels.vaccine_fridge.el.classList.contains("bad"), "power scene: the vaccine fridge label says too warm, in red");
+  }
+
   // power view: the 3D clinic was drawn and lit
   tab("power").listeners.click[0]();
   ok(app.dom.byId["p-scene"].children.length >= 3, "power view draws the clinic scene on the render");
@@ -378,13 +405,35 @@ async function smoke() {
   }
   ok(/hours protected|charged, standing by/.test($("p-battery").innerHTML), "power view shows the battery promise");
   ok(($("p-prio").innerHTML.match(/<li/g) || []).length === 8, "power view lists the eight machines by priority");
+  {
+    // walk the night: an X only beside a load that triage has really cut
+    const night = C.expandReplay(allReplays.hornbill);
+    let xbad = null, xseen = false;
+    [5, 300].forEach((t) => {
+      $("p-time").value = String(t);
+      $("p-time").listeners.input[0]();
+      const f = night.filter((g) => g.sim_minute <= t).pop();
+      $("p-prio").innerHTML.split("<li").slice(1).forEach((li) => {
+        const lab = (/<b>([^<]+)<\/b>/.exec(li) || [])[1];
+        const l = f.loads.find((x) => x.label === lab);
+        const isX = /class="pn">×</.test(li);
+        if (isX) xseen = true;
+        if (l && isX !== (!l.on && !l.coasting)) xbad = xbad || t + " " + lab;
+      });
+    });
+    ok(!xbad && xseen, "power list: × only for cut loads, a neutral dot for the rest" + (xbad ? " (" + xbad + ")" : ""));
+  }
 
   // medicines view after the full night
   tab("medicine").listeners.click[0]();
   $("p-time").value = "720";
   $("p-time").listeners.input[0]();
   ok($("s-items").innerHTML.includes("Amoxicillin") && $("s-items").innerHTML.includes("earliest expiry"), "store lists medicines with their earliest expiry");
-  ok($("s-items").innerHTML.includes("Pack not recognised") && $("s-items").innerHTML.includes("Do not dispense"), "the trader's pack raises an alarm card");
+  ok($("s-items").innerHTML.includes("Batch not recognised - do not dispense") && /med alarm"/.test($("s-items").innerHTML), "the trader's pack raises a red alarm card");
+  {
+    const oxy = $("s-items").innerHTML.split('<article').find((a) => a.includes("Oxytocin"));
+    ok(/of 30</.test(oxy) && /width:13%/.test(oxy), "Oxytocin bar: 4 doses against a full level of 30, not full at 6");
+  }
   ok($("s-items").innerHTML.includes("9731970"), "the alarm card shows the failed pack's code from the simulation");
   ok($("s-scans").innerHTML.includes("not on any delivery note") && $("s-scans").innerHTML.includes("genuine"), "scan list shows failed and genuine packs");
   ok($("s-scan-sum").textContent.includes("5 packs scanned"), "scan counts shown");
@@ -452,8 +501,14 @@ async function smoke() {
   ok($("c-inrange").innerHTML.includes("of 720 hours"), "in-range hours counted from the record");
   ok($("c-qr").innerHTML.includes("<svg") && $("c-qr").innerHTML.includes("verify.html?r=" + PROOF.record_id), "QR code drawn, link opens the check page for this record");
   ok(!/sign(ed|ature) by (a |the )?(nurse|pharmacist|officer)/i.test($("c-seal").innerHTML) && $("c-seal").innerHTML.includes("not signed by a person"), "no signatures: sealed by the guardian, not a person");
-  ok($("c-chart").innerHTML.includes("30 Dec") && $("c-chart").innerHTML.includes("02:24"), "chart callout uses the record's real date and time");
-  ok($("c-period").innerHTML.includes("14 Dec 2026"), "record period from the simulation's calendar");
+  {
+    const SL = SEAL, ex = SL.readRecord(PROOF).excursions[0];
+    ok($("c-chart").innerHTML.includes(SL.recordDate(PROOF, ex.left)) && $("c-chart").innerHTML.includes("02:24"), "chart callout uses the record's real date and time");
+    ok($("c-period").innerHTML.includes(SL.recordDate(PROOF, 0, true)), "record period from the record's own calendar");
+    ok(PROOF.end_date < PROOF.sealed_date && PROOF.sealed_date === PROOF.made_utc.slice(0, 10) && PROOF.days === 30, "the 30-day record ends before the day it was sealed");
+    ok(SL.recordDate(PROOF, PROOF.days * 1440 - 1, true) === SL.niceDate(PROOF.end_date), "the last reading falls on the record's end date");
+    ok(/secret key/.test($("c-seal").innerHTML) && /published/.test($("c-seal").innerHTML), "seal wording: HMAC needs a secret key, the demo key is published");
+  }
   ok($("c-clinic").innerHTML.includes("(simulated)"), "proof clinic marked simulated");
   {
     // the QR really encodes that link: rebuild it with the same library and compare the modules

@@ -306,6 +306,8 @@
           if (dv.sensor_ok === false) { reading = "sensor fault"; bad = true; }
         }
         var state = l.on ? (prio ? "protected" : "on") : l.coasting ? "resting" : "cut";
+        var fa = window.CGCore && st.alarms ? window.CGCore.fridgeAlert(st, l.id) : null;
+        if (fa) { state = fa.warm ? "too warm" : "too cold"; bad = true; }
         setText(lb.val, reading ? reading + " · " + state : state.toUpperCase());
         setCls(lb.el, "prio", prio); setCls(lb.el, "bad", bad);
         setCls(lb.el, "cut", !l.on && !l.coasting); setCls(lb.el, "coast", !l.on && l.coasting);

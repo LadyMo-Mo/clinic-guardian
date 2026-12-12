@@ -91,7 +91,8 @@ static const sim_event night_events[] = {
     { 720, SE_END, -1, "06:00 - morning. The day staff arrive to a full record of the night." },
 };
 
-/* Thirty days of one vaccine fridge, 14 Dec - 12 Jan: load-shedding,
+/* Thirty days of one vaccine fridge (make proof dates them as the 30 days
+ * before the day it is sealed): load-shedding,
  * an open door and one stuck thermostat. Source of the Cold Chain Proof. */
 static const sim_event month_events[] = {
     { 2520, SE_GRID_DOWN, -1, "Day 2: load-shedding, the grid goes off at 18:00." },

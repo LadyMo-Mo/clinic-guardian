@@ -62,6 +62,7 @@ typedef struct {
     int         no_alarmd;
     const char *record_path;
     unsigned    record_every;
+    const char *start_date;
     int         exit_when_done;
 } options;
 
@@ -626,6 +627,7 @@ static void usage(const char *argv0)
            "      --record-every N  record a frame at least every N sim minutes (default 5)\n"
            "      --exit-when-done  with --http: stop when the scenario ends (default: keep serving)\n"
            "      --seed N          random seed for sensor noise (default 7)\n"
+           "      --start-date D    calendar date of day 1, YYYY-MM-DD (default 2026-12-14)\n"
            "      --no-color        plain output\n"
            "  -q, --quiet           alarms only, no hourly status or info notices\n"
            "      --list            list scenarios\n"
@@ -714,6 +716,14 @@ static int parse(int argc, char **argv, options *o)
             o->record_every = (unsigned)strtoul(argv[++i], NULL, 10);
             if (o->record_every == 0)
                 o->record_every = 1;
+        } else if (!strcmp(a, "--start-date")) {
+            int y, mo, d;
+            if (!need_arg(i, argc, a)) return -1;
+            o->start_date = argv[++i];
+            if (sscanf(o->start_date, "%d-%d-%d", &y, &mo, &d) != 3 || y < 2000 || mo < 1 || mo > 12 || d < 1 || d > 31) {
+                fprintf(stderr, "--start-date wants YYYY-MM-DD\n");
+                return -1;
+            }
         } else if (!strcmp(a, "--exit-when-done")) {
             o->exit_when_done = 1;
         } else if (!strcmp(a, "--no-color")) {
@@ -786,6 +796,11 @@ int main(int argc, char **argv)
     ap.t_boot = cg_now_ns();
     cg_sim_set_action_hook(ap.sim, on_action, &ap);
     cg_meds_init_demo(&ap.meds);
+    if (ap.opt.start_date) {
+        int y, mo, d;
+        sscanf(ap.opt.start_date, "%d-%d-%d", &y, &mo, &d);
+        cg_meds_set_base_date(&ap.meds, y, mo, d);
+    }
     cg_meds_set_calendar(&ap.meds, ap.start_of_day);
     cg_evlog_init(&ap.evlog);
     pthread_mutex_init(&ap.snap_lock, NULL);

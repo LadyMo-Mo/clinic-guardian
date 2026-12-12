@@ -123,12 +123,15 @@ restart: $(OUT)/cg-restart $(OUT)/cg-alarmd
 
 # The 30-day cold chain record (SIMULATED fridge, real HMAC-sealed ledger)
 # for the Cold Chain Proof page and its QR code.
+# The record is the 30 days before the day it is made, so it ends before it
+# is sealed. PROOF_START=YYYY-MM-DD picks another start.
+PROOF_START ?= $(shell date -u -d '30 days ago' +%Y-%m-%d 2>/dev/null || date -u -v-30d +%Y-%m-%d)
 proof: all
 	mkdir -p $(OUT)/proof results
 	rm -f $(OUT)/proof/month.log $(OUT)/proof/month-feed.log $(OUT)/proof/month.raw.js
 	$(OUT)/clinic-guardian -s cold-chain-month -t 0 -q --no-color --seed 7 --clinic-id hornbill \
-	  --clinic-name "Hornbill Health Post" --record-every 1440 --record $(OUT)/proof/month.raw.js \
+	  --clinic-name "Hornbill Health Post" --start-date $(PROOF_START) --record-every 1440 --record $(OUT)/proof/month.raw.js \
 	  -l $(OUT)/proof/month.log --alarm-feed $(OUT)/proof/month-feed.log > $(OUT)/proof/month.txt
 	$(OUT)/cg-verify $(OUT)/proof/month.log
 	python3 tools/coldchain_proof.py $(OUT)/proof/month.log $(OUT)/proof/month.raw.js \
-	  --json results/coldchain.json --js dashboard/data/proof.js
+	  --start $(PROOF_START) --json results/coldchain.json --js dashboard/data/proof.js

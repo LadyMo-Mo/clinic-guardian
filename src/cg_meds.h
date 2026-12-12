@@ -62,6 +62,7 @@ typedef struct {
     int    pack_size;        /* units in one scanned pack                */
     int    stock;            /* usable units on hand (sum of the lots)   */
     int    reorder_at;       /* warn at or below this                    */
+    int    full_at;          /* the clinic's full (maximum) stock level  */
     int    store;            /* cg_device_id of its fridge, or -1        */
     int    freeze_sensitive; /* destroyed by freezing                    */
     int    heat_sensitive;   /* damaged by heat                          */
@@ -112,6 +113,8 @@ typedef struct cg_meds {
  * cg_meds_set_calendar. */
 void cg_meds_init_demo(cg_meds *m);
 void cg_meds_set_calendar(cg_meds *m, uint32_t start_of_day);
+/* Move day 1 of the calendar (default CG_MEDS_BASE_*). Call before set_calendar. */
+void cg_meds_set_base_date(cg_meds *m, int y, int mo, int d);
 void cg_meds_set_hook(cg_meds *m, cg_meds_move_fn fn, void *ctx);
 
 /* Day number for a scenario minute. */

@@ -107,6 +107,11 @@ static void check_temperature(cg_brain *b, int dev, const cg_frame *f, int expec
     if (out_hi || out_lo) {
         uint32_t mins = elapsed(tr->excursion_start, m);
         int crit = mins >= ru->crit_after_min || t >= ru->crit_hi_c || t <= ru->crit_lo_c;
+        /* A too-warm vaccine fridge is always critical, from its first
+         * minute out of range: heat damage to vaccines and oxytocin cannot be
+         * undone, so every screen shows it red with the same words. */
+        if (out_hi && dev == DEV_VACCINE_FRIDGE)
+            crit = 1;
         if (mins == 0)
             cg_alarm_set(a, m, ts, src, out_hi ? "TEMP_HIGH" : "TEMP_LOW",
                          crit ? SEV_CRITICAL : SEV_WARNING,

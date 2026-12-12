@@ -7,16 +7,21 @@ writes one bundle with every ledger line unchanged. The dashboard and the
 verification page (verify.html) recompute every seal in the browser from
 these lines, so nothing in the bundle has to be taken on trust.
 
-The data is SIMULATED (a simulated fridge); the seals are real HMAC-SHA256,
-made with the public demo key, which is why anyone can check them.
+The data is SIMULATED (a simulated fridge). The seals are real HMAC-SHA256.
+HMAC uses a secret key; for this demo the key is published, so anyone can
+re-check every seal.
 
-usage: coldchain_proof.py LEDGER.log RECORD.raw.js --json OUT.json --js OUT.js
+The record covers the 30 days before the day it is sealed (make proof passes
+--start, 30 days ago), so it always ends before its sealing date.
+
+usage: coldchain_proof.py LEDGER.log RECORD.raw.js [--start YYYY-MM-DD] --json OUT.json --js OUT.js
 """
+import datetime
 import json
 import sys
 
 DEMO_KEY = "clinic-guardian-demo-key-change-me"   # src/cg_ledger.h, public on purpose
-START_DATE = "2026-12-14"                          # CG_MEDS_BASE_* in src/cg_meds.h
+START_DATE = "2026-12-14"                          # CG_MEDS_BASE_* in src/cg_meds.h (default)
 
 
 def load_record(path):
@@ -32,6 +37,7 @@ def main(argv):
         return 2
     ledger_path, rec_path = argv[1], argv[2]
     out_json = out_js = None
+    start_date = START_DATE
     rest = argv[3:]
     while rest:
         opt = rest.pop(0)
@@ -39,6 +45,8 @@ def main(argv):
             out_json = rest.pop(0)
         elif opt == "--js" and rest:
             out_js = rest.pop(0)
+        elif opt == "--start" and rest:
+            start_date = rest.pop(0)
         else:
             print("unknown option", opt)
             return 2
@@ -59,7 +67,13 @@ def main(argv):
                              "freeze_exposed": bool(m.get("freeze_exposed"))})
     days = round(int(lines[-1].split("|")[2]) / 1440) or 1
     readings = sum(1 for l in lines if l.split("|")[3] == "READING")
-    rid = "CG-%s-%s-%s" % (clinic["id"][:3].upper(), START_DATE.replace("-", ""), head[:8].upper())
+    start = datetime.date.fromisoformat(start_date)
+    end = start + datetime.timedelta(days=days - 1)
+    sealed = lines[-1].split("|")[1][:10]
+    if end.isoformat() >= sealed:
+        print("proof: the record (%s to %s) must end before it is sealed (%s)" % (start, end, sealed))
+        return 1
+    rid = "CG-%s-%s-%s" % (clinic["id"][:3].upper(), start_date.replace("-", ""), head[:8].upper())
     bundle = {
         "schema": "clinic-guardian.proof.v1",
         "simulated": True,
@@ -68,21 +82,24 @@ def main(argv):
         "fridge": {"id": "vaccine_fridge", "label": fridge["label"],
                    "safe_lo": fridge["safe_lo"], "safe_hi": fridge["safe_hi"]},
         "scenario": rec["meta"].get("scenario", last.get("scenario")),
-        "start_date": START_DATE,
+        "start_date": start_date,
+        "end_date": end.isoformat(),
+        "sealed_date": sealed,
         "start_of_day": last.get("start_of_day", 0),
         "days": days,
         "readings": readings,
         "guardian_version": last.get("version"),
         "made_utc": lines[0].split("|")[1],
-        "seal": "HMAC-SHA256 hash chain",
+        "seal": "HMAC-SHA256 hash chain (secret-key seal; demo key published)",
         "key": "demo",
         "demo_key": DEMO_KEY,
         "head": head,
         "entries": len(lines),
         "contents": contents,
-        "note": ("SIMULATED: a 30-day run of a simulated vaccine fridge at a fictional clinic. "
-                 "Dates are the simulation's calendar. Every line is sealed by the real guardian "
-                 "code (HMAC-SHA256 hash chain) with the public demo key, so anyone can re-check it."),
+        "note": ("SIMULATED: a 30-day run of a simulated vaccine fridge at a fictional clinic, "
+                 "dated as the 30 days before it was sealed. Every line is sealed by the real "
+                 "guardian code with HMAC-SHA256, a hash chain that needs a secret key. For this "
+                 "demo the key is published, so anyone can re-check every seal."),
         "ledger": lines,
     }
     text = json.dumps(bundle, separators=(",", ":"))

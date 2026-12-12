@@ -58,11 +58,7 @@
     Object.keys(reps).forEach(function (id) {
       var frames = C.expandReplay(reps[id]);
       if (!frames.length) return;
-      var maxStock = {};
-      frames.forEach(function (f) {
-        (f.medicine || []).forEach(function (m) { maxStock[m.name] = Math.max(maxStock[m.name] || 0, m.stock); });
-      });
-      S.clinics[id] = { meta: reps[id].meta, frames: frames, len: frames[frames.length - 1].sim_minute, maxStock: maxStock };
+      S.clinics[id] = { meta: reps[id].meta, frames: frames, len: frames[frames.length - 1].sim_minute };
     });
     S.order = Object.keys(S.clinics);
     if (!S.clinics[S.selected]) S.selected = S.order[0];
@@ -452,7 +448,11 @@
       var state = l.on ? "ON" : l.coasting ? "RESTING" : "CUT";
       var cls = l.on ? (prot && onBat ? "on prio" : "on") : l.coasting ? "coast" : "cut";
       var why = l.on ? (prot ? "protected - " + l.tier.replace("-", " ") : l.tier) : l.coasting ? "fridge holds its cold, power saved" : l.why;
-      return '<li class="' + cls + '"><span class="pn">' + (prot ? ++n : "×") + '</span><span class="pl"><b>' + esc(l.label) +
+      var fa = C.fridgeAlert(st, l.id);
+      if (fa) { cls += " alert " + fa.level; why = fa.message; state = fa.warm ? "TOO WARM" : "TOO COLD"; }
+      // an X only when triage has really cut it; other loads get a neutral dot
+      var mark = prot ? String(++n) : !l.on && !l.coasting ? "×" : '<i class="dot-n"></i>';
+      return '<li class="' + cls + '"><span class="pn">' + mark + '</span><span class="pl"><b>' + esc(l.label) +
         "</b><small>" + esc(why) + '</small></span><span class="ps">' + state + "</span></li>";
     }).join(""));
 
@@ -709,31 +709,41 @@
   function renderMedicine() {
     var st = currentStatus();
     if (!st) return;
-    var r = S.mode === "replay" ? S.clinics[S.selected] : null;
     setHtml("s-name", simName(st.clinic.name) + " · " + esc(st.clock));
     var meds = st.medicine || [];
     var store = st.store || { scans: 0, scans_failed: 0, notes: 0, recent_scans: [] };
     var bad = (store.recent_scans || []).filter(function (x) { return x.result !== "GENUINE"; });
     var cards = bad.slice(-2).reverse().map(function (x) {
-      return '<article class="med alarm"><div class="alarm-top">' + icon("alert") + "<b>Pack not recognised</b></div>" +
-        '<div class="alarm-msg">Possible falsified medicine. <b>Do not dispense.</b></div>' +
+      return '<article class="med alarm"><div class="alarm-top">' + icon("alert") + "<b>Batch not recognised - do not dispense</b></div>" +
+        '<div class="alarm-msg">Possible falsified medicine. Keep it aside for the pharmacist.</div>' +
         '<div class="alarm-meta">' + esc(x.item || "Unknown product") + (x.lot ? " · lot " + esc(x.lot) : "") + "<br>" +
         "Pack code " + esc(x.serial || "-") + " · " + esc(C.scanWord(x.result)) + "<br>Scanned " + esc(C.clockFromMinute(st.start_of_day || 0, x.minute)) + "</div>" +
         icon("scan", "alarm-scan") + "</article>";
     });
+    // a fridge out of range: the same level and sentence as Home and Power
+    ["vaccine_fridge", "blood_fridge"].forEach(function (id) {
+      var fa = C.fridgeAlert(st, id), d = devOf(st, id);
+      if (!fa) return;
+      cards.unshift('<article class="med alarm fridge ' + fa.level + '"><div class="alarm-top">' + icon("thermo") + "<b>" + esc(fa.message) + "</b></div>" +
+        '<div class="alarm-meta">' + (d && d.temp_c !== null ? d.temp_c.toFixed(1) + " °C now, safe " + d.safe_lo + "-" + d.safe_hi + " °C<br>" : "") +
+        "Out of range since " + esc(fa.since) + "</div></article>");
+    });
     meds.forEach(function (m) {
       var ex = medExpiry(m);
-      var max = r && r.maxStock[m.name] ? r.maxStock[m.name] : Math.max(m.stock, m.reorder_at * 2, 1);
+      var sh = C.stockShare(m);
       var stockLvl = m.stock === 0 ? "red" : m.stock <= m.reorder_at ? "amber" : "green";
       var stockTxt = m.stock === 0 ? "Out of stock" : m.stock <= m.reorder_at ? "Low - reorder at " + m.reorder_at : "Reorder at " + m.reorder_at;
-      var extra = m.freeze_exposed ? '<div class="med-warn">May have frozen - shake test before use</div>' :
+      var risk = C.medAtRisk(st, m);
+      var extra = (risk ? '<div class="med-risk ' + risk.level + '">' + esc(risk.text) + "</div>" : "") +
+        (m.freeze_exposed ? '<div class="med-warn">May have frozen - shake test before use</div>' :
         m.heat_exposed ? '<div class="med-warn">Got too warm - check before use</div>' :
-        m.failed_packs ? '<div class="med-warn">' + m.failed_packs + " suspect pack set aside</div>" : "";
-      cards.push('<article class="med' + (extra ? " red" : "") + '"><div class="med-top"><div><div class="med-name">' + esc(m.name) +
-        '</div><div class="med-use">' + esc(m.use) + " · " + (m.store === "shelf" ? "shelf" : "vaccine fridge") + '</div></div><span class="badge-d ' + ex.level + '">' +
-        esc(ex.badge) + '</span></div><div class="med-stock"><small>Stock</small><b>' + num(m.stock) + "</b> " + esc(m.unit || "") + "</div>" +
-        '<div class="bar"><i class="' + stockLvl + '" style="width:' + Math.round(Math.min(1, m.stock / max) * 100) + '%"></i></div>' +
-        '<div class="med-line ' + stockLvl + '">' + esc(stockTxt) + "</div>" +
+        m.failed_packs ? '<div class="med-warn">' + m.failed_packs + " suspect pack set aside</div>" : "");
+      cards.push('<article class="med' + (risk ? " risk " + risk.level : extra ? " red" : "") + '"><div class="med-top"><div><div class="med-name">' + esc(m.name) +
+        '</div><div class="med-use">' + esc(m.use) + " · " + (m.store === "shelf" ? "shelf" : m.store === "blood_fridge" ? "blood fridge" : "vaccine fridge") + '</div></div><span class="badge-d ' + ex.level + '">' +
+        esc(ex.badge) + '</span></div><div class="med-stock"><small>Stock</small><b>' + num(m.stock) + "</b> " + esc(m.unit || "") +
+        ' <span class="muted">of ' + num(sh.full) + "</span></div>" +
+        '<div class="bar" title="against a full level of ' + sh.full + '"><i class="' + stockLvl + '" style="width:' + Math.round(Math.max(sh.share > 0 ? 0.02 : 0, sh.share) * 100) + '%"></i></div>' +
+        '<div class="med-line ' + stockLvl + '"><span>' + esc(stockTxt) + '</span><span class="muted"> · </span><span class="muted">full at ' + num(sh.full) + "</span></div>" +
         '<div class="med-exp ' + ex.level + '">' + icon("thermo") + "<span>" + esc(ex.text) + "</span></div>" + extra + "</article>");
     });
     setHtml("s-items", cards.join(""));
@@ -743,8 +753,9 @@
       if (!d) return "";
       var t = d.temp_c, ok = t !== null && t >= d.safe_lo && t <= d.safe_hi;
       var word = t === null ? "no reading" : ok ? "OK" : t < d.safe_lo ? "Too cold" : "Too warm";
+      var fa = C.fridgeAlert(st, id);
       var inside = meds.filter(function (m) { return m.store === id; }).map(function (m) { return m.name.replace(" vaccine", ""); });
-      return '<div class="cold ' + (ok ? "green" : "red") + '">' + icon("snow") + '<div><div class="cold-name">' + esc(d.label) +
+      return '<div class="cold ' + (fa ? fa.level : ok ? "green" : "amber") + '">' + icon("snow") + '<div><div class="cold-name">' + esc(d.label) +
         '</div><div class="cold-val"><b>' + (t === null ? "-" : t.toFixed(1) + " °C") + "</b> " + word + ' <span class="muted">(safe ' + d.safe_lo + "-" + d.safe_hi + " °C)</span></div>" +
         (inside.length ? '<div class="muted small">' + esc(inside.join(", ")) + "</div>" : "") + "</div></div>";
     }).join(""));
@@ -833,7 +844,7 @@
       '</div><div class="muted">Chiweshe, Mazowe District, Zimbabwe</div><div class="muted small">' + esc(P.fridge.label) + ", safe " + P.fridge.safe_lo + "-" + P.fridge.safe_hi + " °C</div>");
     setHtml("c-period", '<div class="card-title">' + icon("proof") + 'Record period</div><div class="pc-big">' + SEAL.recordDate(P, 0, true) + " - " +
       SEAL.recordDate(P, P.days * 1440 - 1, true) + '</div><div class="muted">' + P.days + " days on the simulation's calendar · " + rec.hours + " hourly readings</div>" +
-      '<div class="muted small">Data source: Clinic Guardian ' + esc(P.guardian_version) + ". The whole month was simulated and sealed on " + esc(P.made_utc.slice(0, 10)) + ".</div>");
+      '<div class="muted small">Data source: Clinic Guardian ' + esc(P.guardian_version) + ". The 30 days end before the record was sealed on " + esc(SEAL.niceDate(P.made_utc.slice(0, 10))) + ".</div>");
     var qr = "";
     if (window.qrcode) {
       var q = window.qrcode(0, "M");
@@ -844,7 +855,7 @@
     setHtml("c-qr", '<div class="qr">' + qr + '</div><div><div class="card-title">' + icon("check") + "Scan to verify this record</div>" +
       '<div class="muted small">Opens a page that re-checks every sealed line on your phone.</div><div class="rec-id">' + esc(P.record_id) +
       '</div><a class="verify-link" href="' + esc(X.url) + '">Open the check page ›</a></div>');
-    setHtml("c-seal", icon("shield", "seal-logo") + "<span><b>Sealed by Clinic Guardian, not signed by a person.</b> Every line is chained with HMAC-SHA256. This demo uses a public key so anyone can re-check it; a real clinic keeps its key inside the device. SIMULATED data.</span>");
+    setHtml("c-seal", icon("shield", "seal-logo") + "<span><b>Sealed by Clinic Guardian, not signed by a person.</b> Every line is chained with HMAC-SHA256. HMAC uses a secret key; for this demo the key is published so anyone can re-check it. A real clinic keeps its key secret inside the device. SIMULATED data.</span>");
   }
 
   /* ---------------- 5 never crashes + the speed race ---------------- */

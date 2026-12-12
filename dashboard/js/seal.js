@@ -177,6 +177,11 @@
     var x = new Date(t);
     return x.getUTCDate() + " " + MONTHS[x.getUTCMonth()] + (withYear ? " " + x.getUTCFullYear() : "");
   }
+  /* "2026-12-12" -> "12 Dec 2026" */
+  function niceDate(iso) {
+    var d = String(iso || "").split("-").map(Number);
+    return d.length === 3 && d[1] ? d[2] + " " + MONTHS[d[1] - 1] + " " + d[0] : String(iso || "");
+  }
   function recordClock(P, minute) {
     var m = ((P.start_of_day || 0) + minute) % 1440;
     var h = Math.floor(m / 60), mm = m % 60;
@@ -184,7 +189,7 @@
   }
 
   var api = { sha256: function (s) { return hex(sha256(utf8(s))); }, hmacKey: hmacKey, hmac: hmac,
-              verifyLedger: verifyLedger, readRecord: readRecord, recordDate: recordDate, recordClock: recordClock };
+              verifyLedger: verifyLedger, readRecord: readRecord, recordDate: recordDate, recordClock: recordClock, niceDate: niceDate };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.CGSeal = api;
 })(this);

@@ -97,7 +97,7 @@ static cg_med *find_gtin(cg_meds *m, const char *gtin)
 }
 
 static cg_med *add(cg_meds *m, const char *name, const char *use, const char *unit,
-                   const char *gtin13, int pack, int reorder, int store, int freeze, int heat)
+                   const char *gtin13, int pack, int reorder, int full, int store, int freeze, int heat)
 {
     cg_med *x;
     if (m->n >= CG_MAX_MEDS)
@@ -110,6 +110,7 @@ static cg_med *add(cg_meds *m, const char *name, const char *use, const char *un
     snprintf(x->gtin, sizeof x->gtin, "%.13s%d", gtin13, cg_gtin_check_digit(gtin13));
     x->pack_size = pack;
     x->reorder_at = reorder;
+    x->full_at = full;
     x->store = store;
     x->freeze_sensitive = freeze;
     x->heat_sensitive = heat;
@@ -139,25 +140,34 @@ void cg_meds_init_demo(cg_meds *m)
     /* Product numbers use the GS1 "restricted circulation" range (02...),
      * so they cannot clash with a real product. WHO: Penta and HepB vaccines
      * are damaged by freezing (shake test); oxytocin and measles-rubella by
-     * heat. */
-    x = add(m, "Oxytocin", "stops bleeding after birth", "doses", "0290000100011", 10, 5,
+     * heat. full_at is the clinic's maximum stock level (SIMULATED): the
+ * stock bars are drawn against it. */
+    x = add(m, "Oxytocin", "stops bleeding after birth", "doses", "0290000100011", 10, 5, 30,
             DEV_VACCINE_FRIDGE, 0, 1);
     stock_lot(x, "OXY2603", 2027, 3, 31, 6);
-    x = add(m, "Penta vaccine", "childhood vaccine", "doses", "0290000100028", 10, 20,
+    x = add(m, "Penta vaccine", "childhood vaccine", "doses", "0290000100028", 10, 20, 80,
             DEV_VACCINE_FRIDGE, 1, 1);
     stock_lot(x, "PEN2709", 2027, 9, 30, 40);
-    x = add(m, "HepB vaccine", "birth-dose vaccine", "doses", "0290000100035", 10, 10,
+    x = add(m, "HepB vaccine", "birth-dose vaccine", "doses", "0290000100035", 10, 10, 40,
             DEV_VACCINE_FRIDGE, 1, 1);
     stock_lot(x, "HEB2707", 2027, 7, 31, 30);
-    x = add(m, "Measles-rubella vaccine", "childhood vaccine", "doses", "0290000100042", 10, 10,
+    x = add(m, "Measles-rubella vaccine", "childhood vaccine", "doses", "0290000100042", 10, 10, 40,
             DEV_VACCINE_FRIDGE, 0, 1);
     stock_lot(x, "MR2706", 2027, 6, 30, 20);
-    x = add(m, "Amoxicillin", "child pneumonia", "tablets", "0290000100059", 20, 40, -1, 0, 0);
+    x = add(m, "Amoxicillin", "child pneumonia", "tablets", "0290000100059", 20, 40, 240, -1, 0, 0);
     stock_lot(x, "AMX2704", 2027, 4, 30, 120);
     /* one ORS batch runs out of date tonight: the store catches it at midnight */
-    x = add(m, "ORS + zinc", "diarrhoea", "sachets", "0290000100066", 20, 30, -1, 0, 0);
+    x = add(m, "ORS + zinc", "diarrhoea", "sachets", "0290000100066", 20, 30, 120, -1, 0, 0);
     stock_lot(x, "ORS2612", 2026, 12, 14, 20);
     stock_lot(x, "ORS2706", 2027, 6, 30, 60);
+}
+
+void cg_meds_set_base_date(cg_meds *m, int y, int mo, int d)
+{
+    pthread_mutex_lock(&m->lock);
+    m->base_day = cg_day_from_date(y, mo, d);
+    m->today = m->base_day;
+    pthread_mutex_unlock(&m->lock);
 }
 
 void cg_meds_set_calendar(cg_meds *m, uint32_t start_of_day)
@@ -432,7 +442,10 @@ int cg_meds_sim_delivery(cg_meds *m, const char *item, int packs, int on_note,
                 if (isalpha((unsigned char)*s))
                     pre[k++] = (char)toupper((unsigned char)*s);
             cg_date_from_day(expiry, &y, &mo, &d);
-            snprintf(lot, sizeof lot, "%s%02d%02d", pre, y % 100, mo);
+            if (on_note)
+                snprintf(lot, sizeof lot, "%s%02d%02d", pre, y % 100, mo);
+            else    /* a seller's batch number: no supplier issued it */
+                snprintf(lot, sizeof lot, "%s%02dX%d", pre, y % 100, mo % 10);
         }
     }
     pthread_mutex_unlock(&m->lock);

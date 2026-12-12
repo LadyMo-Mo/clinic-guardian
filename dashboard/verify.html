@@ -56,7 +56,7 @@
   <div class="card how">
     <div class="card-title">How this check works</div>
     <p>Each line of the fridge record carries a seal: an HMAC-SHA256 of the line and of the seal before it. This page re-computes all of them, here on your phone, and compares the last one with the seal printed on the record. Change one reading, one date or one line, and the chain breaks at that line.</p>
-    <p>This demo uses a public key so anyone can re-check it. That also means anyone could re-seal a changed copy, so the demo proves the method, not who made the record. A real clinic keeps its key inside the device and the check runs where the key is kept.</p>
+    <p>HMAC uses a secret key. For this demo the key is published, so anyone can re-check every seal. That also means anyone could re-seal a changed copy, so the demo proves the method, not who made the record. A real clinic keeps its key secret inside the device, and the check runs where the key is kept.</p>
     <p>The fridge, the clinic and the month are SIMULATED. The sealing code is the real Clinic Guardian code. Sealed by the guardian, not signed by a person. Clinic Guardian is a hackathon prototype, not a certified medical device.</p>
   </div>
   <a class="back" href="index.html?view=proof">‹ Back to the dashboard</a>
@@ -108,7 +108,7 @@
     ["Caught", exc.length ? exc.join("; ") : "no readings outside the safe range"],
     ["Contents", P.contents.map(function (c) { return c.name + " lot " + c.lot + " (" + c.qty + " " + c.unit + ", exp " + c.expires + ")"; }).join("; ")],
     ["Last seal", P.head, true],
-    ["Sealed", P.made_utc.replace("T", " ").replace("Z", " UTC") + " by Clinic Guardian " + P.guardian_version + ", demo key"]
+    ["Sealed", P.made_utc.replace("T", " ").replace("Z", " UTC") + " by Clinic Guardian " + P.guardian_version + ", with the published demo key"]
   ]);
 })();
 </script>

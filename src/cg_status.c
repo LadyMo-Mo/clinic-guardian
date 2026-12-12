@@ -522,8 +522,8 @@ void cg_status_json(cg_sb *sb, const cg_status_in *in)
             cg_sb_add(sb, ",\"unit\":");
             cg_sb_json_str(sb, x->unit);
             cg_sb_printf(sb, ",\"gtin\":\"%s\",\"pack_size\":%d", x->gtin, x->pack_size);
-            cg_sb_printf(sb, ",\"stock\":%d,\"reorder_at\":%d,\"store\":\"%s\",\"freeze_exposed\":%s,\"heat_exposed\":%s",
-                         x->stock, x->reorder_at,
+            cg_sb_printf(sb, ",\"stock\":%d,\"reorder_at\":%d,\"full_at\":%d,\"store\":\"%s\",\"freeze_exposed\":%s,\"heat_exposed\":%s",
+                         x->stock, x->reorder_at, x->full_at,
                          x->store >= 0 ? cg_device_name((cg_device_id)x->store) : "shelf",
                          x->freeze_exposed ? "true" : "false",
                          x->heat_exposed ? "true" : "false");

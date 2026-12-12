@@ -249,6 +249,13 @@ i.red { background: var(--red); }
 .prio-list li.cut { opacity: 0.75; }
 .prio-list li.cut .ps { color: var(--red); background: rgba(255, 95, 95, 0.12); }
 .prio-list li.cut .pn { color: var(--red); }
+.pn .dot-n { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); }
+.prio-list li.alert { border-color: rgba(245, 165, 36, 0.55); }
+.prio-list li.alert small { color: var(--amber); }
+.prio-list li.alert .ps { color: #0f0a00; background: var(--amber); }
+.prio-list li.alert.red { border-color: rgba(255, 95, 95, 0.75); background: rgba(80, 18, 22, 0.45); }
+.prio-list li.alert.red small { color: var(--red); font-weight: 650; }
+.prio-list li.alert.red .ps { color: #fff; background: var(--red); }
 .battery-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
 .bb-left, .bb-right { display: flex; align-items: center; gap: 12px; }
 .bb-ic { width: 38px; height: 38px; } .bb-ic.green { color: var(--green); } .bb-ic.amber { color: var(--amber); } .bb-ic.red { color: var(--red); }
@@ -462,9 +469,17 @@ table.cover td.red { background: rgba(255, 95, 95, 0.18); color: var(--red); }
 .med-exp .ic { width: 15px; height: 15px; }
 .med-exp.amber { color: var(--amber); } .med-exp.red { color: var(--red); } .med-exp.green .ic { color: var(--green); }
 .med-warn { font-size: 0.76rem; color: var(--red); font-weight: 650; }
+.med.risk.red { border-color: rgba(255, 95, 95, 0.75); background: linear-gradient(180deg, rgba(80, 18, 22, 0.45), rgba(30, 10, 14, 0.6)); }
+.med.risk.amber { border-color: rgba(245, 165, 36, 0.6); }
+.med-risk { margin-top: 6px; padding: 5px 8px; border-radius: 8px; font-size: 0.76rem; font-weight: 800; letter-spacing: 0.02em; }
+.med-risk.red { color: #fff; background: var(--red); }
+.med-risk.amber { color: #0f0a00; background: var(--amber); }
+.med.alarm.fridge.amber { border-color: rgba(245, 165, 36, 0.7); background: linear-gradient(180deg, rgba(70, 45, 8, 0.7), rgba(30, 20, 6, 0.85)); }
+.med.alarm.fridge.amber .alarm-top { color: var(--amber); }
 .cold { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border-radius: 12px; border: 1px solid var(--line); margin-bottom: 8px; }
 .cold .ic { color: var(--green); width: 22px; height: 22px; }
 .cold.red { border-color: rgba(255, 95, 95, 0.55); } .cold.red .ic { color: var(--red); }
+.cold.amber { border-color: rgba(245, 165, 36, 0.55); } .cold.amber .ic { color: var(--amber); }
 .cold-name { font-weight: 700; font-size: 0.86rem; }
 .cold-val { font-size: 0.84rem; }
 .scans { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }

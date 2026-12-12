@@ -444,9 +444,14 @@ never from the pictures.
    recorded clinic. A day-by-day player runs the simulated month.
 4. **Medicine:** a card per medicine with stock, reorder level and a badge
    for the days to its earliest expiry (red 30 days or less, amber 90 or
-   less) - badge and sentence come from the same number. A pack that fails
-   its check gets a red "Do not dispense" card. Cold storage and the night's
-   pack checks beside it.
+   less) - badge and sentence come from the same number. Each stock bar is
+   drawn against the clinic's full stock level (simulated, `full_at`), so
+   4 doses of oxytocin show as 4 of 30, not a full bar. A pack that fails its
+   check gets a red "Batch not recognised - do not dispense" card (the full
+   night has one: a trader's pack at 19:10). When a fridge is too warm, its
+   medicines show "AT RISK - fridge too warm since HH:MM", the time the
+   guardian's alarm started. Cold storage and the night's pack checks beside
+   it.
 5. **Proof - Never crashes:** the kill test (`results/restart.json`): the
    service killed and restarted, clock times to the millisecond, 0 alarms
    lost. Then the speed race: real-time vs normal priority, worst case from
@@ -456,14 +461,18 @@ never from the pictures.
 6. **Proof - Cold Chain Proof:** a 30-day record of the simulated vaccine
    fridge at Hornbill Health Post (simulated): 720 hourly readings and every
    fridge event, sealed line by line by the real guardian code (`make
-   proof`, `tools/coldchain_proof.py`, `data/proof.js`). The page re-checks
-   all 817 seals in the browser (`js/seal.js`), charts each day's range and
-   marks the one freeze risk it caught (49 minutes below 2 C, simulated
-   30 Dec 2026). No signatures - it is sealed by the guardian, not signed by a
-   person. The QR code opens `verify.html?r=<record>`, which re-checks the
-   record on the phone that scanned it. It uses a public demo key, so it
-   proves the method, not who made the record; a real clinic keeps its key in
-   the device.
+   proof`, `tools/coldchain_proof.py`, `data/proof.js`). The record is the
+   30 days before the day it is made (12 Nov - 11 Dec 2026, sealed 12 Dec), so
+   it always ends before its sealing date. The page re-checks all 815 seals
+   in the browser (`js/seal.js`), charts each day's range and marks the one
+   freeze risk it caught (49 minutes below 2 C, simulated 28 Nov 2026). No
+   signatures - it is sealed by the guardian, not signed by a person. The QR
+   code opens `verify.html?r=<record>`, which re-checks the record on the
+   phone that scanned it. HMAC uses a secret key; for this demo the key is
+   published, so anyone can re-check it. That proves the method, not who made
+   the record; a real clinic keeps its key secret in the device. A public-key
+   signature (Ed25519) would let anyone check it without the secret - that is
+   on the list below.
 7. **Wide screens** get the overview layout from the seventh picture:
    sidebar, a stat row, the eye, the clinic in real time, alerts, battery
    trend, levels and an insight line. No patient data and no patient counts
@@ -573,7 +582,7 @@ scripts/            demo helpers
   delivery notes, every pack verdict, earliest-expiry-first, the midnight
   expiry, movement records, forged notes, the outbreak rule, the planner,
   network vs alone, determinism), the ledger tamper test, a status server test
-  over real HTTP, and 198 dashboard checks in node (replay files, the full
+  over real HTTP, and 210 dashboard checks in node (replay files, the full
   night story, the triage cut, headline / eye / tiles always agreeing,
   medicine badges matching their days left on every recorded frame, the
   district month, the kill test, the sealed record and its tamper check, the
@@ -598,7 +607,9 @@ scripts/            demo helpers
 The core is built so each of these can be added without changing what is
 already there:
 
-- public-key signed delivery notes, and a real barcode scanner on the device
+- Ed25519 signatures on the cold chain record and the delivery notes, so a
+  public key checks them and the secret key never leaves the device
+- a real barcode scanner on the device
 - the district network over real links, with each guardian sending its daily
   stock and use (it is one program simulating five clinics today)
 - QNX resource manager (`/dev/guardian`) and `name_attach` so dashboards and other processes connect over message passing
