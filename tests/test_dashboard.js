@@ -383,7 +383,10 @@ async function smoke() {
   ok(($("d-tonight").innerHTML.match(/night-card/g) || []).length === 5, "tonight's state of the five recorded clinics");
   const D = app.sandbox.CG_DISTRICT;
   ok(/Chiweshe, Mazowe District/.test(D.area) && /fictional/.test(D.note), "district is a fictional network in Chiweshe, Mazowe District");
-  ok(D.clinics.every((c) => c.lat < -16.7 && c.lat > -17.1 && c.lon > 30.9 && c.lon < 31.35), "every clinic site sits in the Chiweshe area");
+  // Nzvimbo, the growth point in the middle of Chiweshe communal land, is at about 17.08 S, 31.05 E
+  ok(D.clinics.every((c) => c.lat < -16.95 && c.lat > -17.22 && c.lon > 30.95 && c.lon < 31.2), "every clinic site sits in the Chiweshe area");
+  ok(D.clinics.every((c) => Math.hypot((c.lat + 17.0804) * 110.6, (c.lon - 31.0475) * 106.4) < 15), "every clinic site is within 15 km of Nzvimbo");
+  ok($("d-list").innerHTML.includes("° S, ") && $("d-list").innerHTML.includes("° E"), "district cards show each site's coordinates");
   {
     const real = /Domboshava|Ruwa|Mabvuku|Seke|Howard|Concession|Glendale|Mvurwi|Parirenyatwa|Harare Central|Hospital/i;
     const names = D.clinics.map((c) => c.name).concat(Object.keys(allReplays).map((id) => allReplays[id].meta.clinic_name || ""));

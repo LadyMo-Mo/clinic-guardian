@@ -20,9 +20,27 @@
       "(Contains modified Copernicus Sentinel data 2025) · CC BY-NC-SA 4.0"
   };
   // the area the five fictional clinics sit in
-  var CENTER = [31.11, -16.915];
-  var BOUNDS = [[30.98, -17.02], [31.23, -16.81]];
+  // (around Nzvimbo, the growth point in the middle of Chiweshe communal land)
+  var CENTER = [31.07, -17.09];
+  var BOUNDS = [[30.955, -17.215], [31.19, -16.965]];
   var PAD = { top: 22, bottom: 58, left: 46, right: 46 };
+
+  /* 17.0252° S, 31.1300° E */
+  function fmtCoord(lat, lon) {
+    return Math.abs(lat).toFixed(4) + "° " + (lat < 0 ? "S" : "N") + ", " + Math.abs(lon).toFixed(4) + "° " + (lon < 0 ? "W" : "E");
+  }
+  // a small panel in the map's top-left corner: the map centre, or the point last tapped
+  function coordBox(container) {
+    var box = el("div", "sm-coords");
+    box.setAttribute("aria-live", "polite");
+    box.appendChild(el("span", "sm-c-k"));
+    box.appendChild(el("span", "sm-c-v"));
+    container.appendChild(box);
+    return function (kind, lat, lon) {
+      box.firstChild.textContent = kind;
+      box.lastChild.textContent = fmtCoord(lat, lon);
+    };
+  }
 
   function webglOk() {
     try {
@@ -60,7 +78,11 @@
     tag.appendChild(el("span", "sm-name"));
     tag.appendChild(el("span", "sm-sub"));
     box.appendChild(tag);
-    box.addEventListener("click", function () { if (opts.onClinic) opts.onClinic(c.id); });
+    box.addEventListener("click", function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (opts.showCoord) opts.showCoord(c);
+      if (opts.onClinic) opts.onClinic(c.id);
+    });
     return box;
   }
   function setPin(box, c, opts) {
@@ -74,7 +96,7 @@
 
   /* make(container, {onClinic(id)}) -> map handle or null */
   function make(container, opts) {
-    opts = opts || {};
+    opts = Object.assign({}, opts || {});
     var ml = root.maplibregl;
     if (!ml) { api.why = "the map library did not load"; return null; }
     if (!container) { api.why = "no place for the map"; return null; }
@@ -108,6 +130,15 @@
     }
 
     var H = { map: map, ready: false, markers: {}, moveMarkers: [], pending: null };
+
+    var show = coordBox(container), tapped = false;
+    var centre = function () { var c = map.getCenter(); show("Map centre", c.lat, c.lng); };
+    centre();
+    map.on("move", function () { if (!tapped) centre(); });
+    map.on("movestart", function (e) { if (e && e.originalEvent) tapped = false; });
+    map.on("click", function (e) { tapped = true; show("Tapped point", e.lngLat.lat, e.lngLat.lng); });
+    H.showClinic = function (c) { tapped = true; show(c.name, c.lat, c.lon); };
+    opts.showCoord = H.showClinic;
 
     map.on("error", function (e) {
       if (e && e.error && /tile|image|fetch|load/i.test(String(e.error.message || ""))) H.tileError = true;
@@ -177,7 +208,7 @@
   var SVGNS = "http://www.w3.org/2000/svg";
 
   function makeStill(container, opts) {
-    opts = opts || {};
+    opts = Object.assign({}, opts || {});
     if (!container || !container.appendChild || typeof document === "undefined" || !document.createElementNS) return null;
     container.classList.add("still");
     container.innerHTML = "";
@@ -186,6 +217,16 @@
     var credit = el("div", "st-credit");
     credit.innerHTML = IMAGERY.attribution;
     container.appendChild(tiles); container.appendChild(pins); container.appendChild(over); container.appendChild(credit);
+    var show = coordBox(container);
+    opts.showCoord = function (c) { show(c.name, c.lat, c.lon); };
+    // a tap on the picture: turn the screen point back into latitude and longitude
+    container.addEventListener("click", function (ev) {
+      if (!H.w || (ev.target && ev.target.closest && ev.target.closest(".sm-pin, a"))) return;
+      var r = container.getBoundingClientRect(), n = TILE * Math.pow(2, STILL_Z);
+      var X = (ev.clientX - r.left - H.ox) / H.scale, Y = (ev.clientY - r.top - H.oy) / H.scale;
+      var lon = X / n * 360 - 180, lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * Y / n))) * 180 / Math.PI;
+      show("Tapped point", lat, lon);
+    });
 
     var x0 = wx(BOUNDS[0][0], STILL_Z), x1 = wx(BOUNDS[1][0], STILL_Z);
     var y0 = wy(BOUNDS[1][1], STILL_Z), y1 = wy(BOUNDS[0][1], STILL_Z);
@@ -213,6 +254,7 @@
         tiles.appendChild(im);
       }
       over.setAttribute("viewBox", "0 0 " + W + " " + Hh);
+      if (!H.shown) { H.shown = true; show("Map centre", CENTER[1], CENTER[0]); }
       if (H.last) { var d = H.last; H.last = null; H.update(d); }
     }
     function px(ll) { return [wx(ll[0], STILL_Z) * H.scale + H.ox, wy(ll[1], STILL_Z) * H.scale + H.oy]; }
@@ -247,6 +289,6 @@
     return H;
   }
 
-  var api = { make: make, makeStill: makeStill, imagery: IMAGERY, why: "" };
+  var api = { make: make, makeStill: makeStill, imagery: IMAGERY, fmtCoord: fmtCoord, why: "" };
   root.CGSatMap = api;
 })(typeof window !== "undefined" ? window : this);

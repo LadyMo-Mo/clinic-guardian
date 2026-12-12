@@ -521,6 +521,10 @@
       D.items[c.item].name + " " + (c.cover >= 99 ? "99+" : c.cover.toFixed(c.cover < 10 ? 1 : 0)) + " days";
   }
 
+  function coordTxt(lat, lon) {
+    return Math.abs(lat).toFixed(4) + "° " + (lat < 0 ? "S" : "N") + ", " + Math.abs(lon).toFixed(4) + "° " + (lon < 0 ? "W" : "E");
+  }
+
   function renderDistrict() {
     var D = window.CG_DISTRICT;
     if (!D) {
@@ -558,7 +562,8 @@
       var c = D.clinics[x.r.clinic];
       return '<button class="clinic-card ' + x.r.level + '" data-clinic="' + esc(c.id) + '"><span class="rank">' + (i + 1) + "</span>" +
         '<span class="cc-main"><span class="cc-name">' + simName(c.name) + '</span><span class="cc-sub">Warnings: ' + x.alerts +
-        " · Lowest: " + esc(coverTxt(D, x.low)) + '</span></span><span class="cc-right"><span class="risk ' + x.r.level + '">' + RISK[x.r.level] + "</span>" +
+        " · Lowest: " + esc(coverTxt(D, x.low)) + '</span><span class="cc-geo">' + esc(coordTxt(c.lat, c.lon)) +
+        '</span></span><span class="cc-right"><span class="risk ' + x.r.level + '">' + RISK[x.r.level] + "</span>" +
         spark(x.series, x.r.level, 70, 22) + "</span></button>";
     }).join(""));
 

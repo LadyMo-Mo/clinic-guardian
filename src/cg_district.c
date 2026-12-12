@@ -27,8 +27,12 @@ static const char *const item_signal[CG_D_ITEMS] = {
 /* Made-up map positions in Chiweshe, Mazowe District, Zimbabwe, chosen so
  * the straight-line distances fit the made-up road distances below
  * (road = about 1.3 x straight line). Fictional sites, not real clinics. */
-static const double clinic_lat[CG_D_CLINICS] = { -16.8314, -16.8764, -17.0029, -16.9111, -16.8282 };
-static const double clinic_lon[CG_D_CLINICS] = {  31.2065,  31.0782,  31.1700,  31.1994,  30.9960 };
+/* Invented sites, placed around Nzvimbo, the growth point at the heart of
+ * Chiweshe communal land (about 17.08 S, 31.05 E), all within 14 km of it,
+ * spaced so the straight line x 1.3 matches the road km below. Not real
+ * facilities, and none sits on Nzvimbo itself. */
+static const double clinic_lat[CG_D_CLINICS] = { -17.0470, -17.0517, -17.1993, -17.1207, -16.9814 };
+static const double clinic_lon[CG_D_CLINICS] = {  31.1716,  31.0351,  31.0818,  31.1392,  30.9724 };
 
 /* road distance in km */
 static const int km_tab[CG_D_CLINICS][CG_D_CLINICS] = {
