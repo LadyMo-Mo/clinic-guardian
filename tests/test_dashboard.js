@@ -362,11 +362,14 @@ async function smoke() {
   {
     const SC = app.sandbox.CGScene, sc = SC.make(app.dom.document.createElement("div"));
     const night = C.expandReplay(allReplays.hornbill);
-    const late = night.find((f) => f.power.source === "battery" && f.loads.some((l) => l.id === "delivery_lights" && !l.on));
+    const late = night.find((f) => f.power.source === "battery" && f.loads.some((l) => l.id === "cooling" && !l.on));
+    ok(late && late.clock === "22:41", "full night: the grid goes at 22:41");
     sc.update(late, {});
     const dark = (r) => sc.rooms[r].classList.contains("dark");
-    ok(dark("incubator_room") && dark("waiting") && dark("ward") && dark("office"), "scene: rooms go dark once triage has cut everything in them");
-    ok(sc.mach.incubator.shield.classList.contains("show") && sc.mach.oxygen.glow.classList.contains("show") && !sc.mach.office.shield.classList.contains("show"), "scene: shields and glow only on protected machines");
+    const on = (id) => late.loads.find((l) => l.id === id).on;
+    ok(dark("waiting") && dark("ward") && dark("oxygen_room") && dark("cold_room"), "scene: rooms go dark once triage has cut everything in them");
+    ok(dark("incubator_room") === !on("delivery_lights") && dark("office") === !(on("office") || on("sterilizer")), "scene: a room stays lit while a cuttable load in it is on");
+    ok(sc.mach.incubator.shield.classList.contains("show") && sc.mach.oxygen.glow.classList.contains("show") && !sc.mach.cooling.shield.classList.contains("show"), "scene: shields and glow only on protected machines");
     ok(sc.lines.incubator.classList.contains("live") && !sc.lines.solar.classList.contains("live"), "scene: battery lines flow, solar line idle at night (0 W)");
     const inc = late.devices.find((d) => d.id === "incubator");
     ok(sc.labels.incubator.val.textContent === inc.temp_c.toFixed(1) + " °C · protected" && sc.labels.sterilizer.val.textContent === "CUT", "scene: labels read the simulation");

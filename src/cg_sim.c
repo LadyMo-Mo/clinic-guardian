@@ -73,7 +73,6 @@ static const sim_event fridge_events[] = {
 
 /* The video scenario: one night, everything that can go wrong. */
 static const sim_event night_events[] = {
-    {  20, SE_GRID_DOWN, -1, "Load-shedding: the grid goes off for the night. The clinic runs on its battery." },
     {  60, SE_ACTION, CG_ACT_DELIVERY, "The district courier delivers 4 packs of Amoxicillin with a signed delivery note. The nurse scans each pack.", "Amoxicillin", 4 },
     {  70, SE_ACTION, CG_ACT_TRADER_PACKS, "A trader at the gate offers a cheap pack of Amoxicillin. The nurse scans it before it goes on the shelf.", "Amoxicillin", 1 },
     {  85, SE_ACTION, CG_ACT_FAILED_HANDED_OVER, "The nurse seals the suspect pack in a bag for the district pharmacist." },
@@ -81,6 +80,7 @@ static const sim_event night_events[] = {
     { 150, SE_THERMO_STUCK, DEV_VACCINE_FRIDGE, "The vaccine fridge thermostat sticks: the compressor runs non-stop and the fridge starts to freeze." },
     { 205, SE_THERMO_FIX, DEV_VACCINE_FRIDGE, "The nurse resets the vaccine fridge thermostat. The fridge slowly warms back up." },
     { 250, SE_ACTION, CG_ACT_MEDS_CHECKED, "The nurse does the shake test on the Penta and HepB vials: they passed and are safe to use.", NULL, DEV_VACCINE_FRIDGE },
+    { 281, SE_GRID_DOWN, -1, "22:41 - load-shedding: the grid goes off. The clinic runs on its battery." },
     { 360, SE_GRID_UP, -1, "Midnight: the grid comes back..." },
     { 360, SE_SURGE_START, -1, "...with a surge: 290 V hits the clinic's power intake." },
     { 367, SE_SURGE_END, -1, "The grid settles back to a normal 230 V." },
