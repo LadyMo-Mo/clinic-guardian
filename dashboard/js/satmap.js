@@ -52,7 +52,9 @@
   function make(container, opts) {
     opts = opts || {};
     var ml = root.maplibregl;
-    if (!ml || !container || !webglOk()) return null;
+    if (!ml) { api.why = "the map library did not load"; return null; }
+    if (!container) { api.why = "no place for the map"; return null; }
+    if (!webglOk()) { api.why = "this browser has no WebGL"; return null; }
     var map;
     try {
       map = new ml.Map({
@@ -77,11 +79,15 @@
       map.touchZoomRotate.disableRotation();
       map.fitBounds(BOUNDS, { padding: 24, duration: 0 });
     } catch (e) {
+      api.why = "the map could not start (" + (e && e.message ? e.message : e) + ")";
       return null;
     }
 
     var H = { map: map, ready: false, markers: {}, moveMarkers: [], pending: null };
 
+    map.on("error", function (e) {
+      if (e && e.error && /tile|image|fetch|load/i.test(String(e.error.message || ""))) H.tileError = true;
+    });
     map.on("load", function () {
       map.addSource("moves", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer({ id: "moves-halo", type: "line", source: "moves",
@@ -145,5 +151,6 @@
     return H;
   }
 
-  root.CGSatMap = { make: make, imagery: IMAGERY };
+  var api = { make: make, imagery: IMAGERY, why: "" };
+  root.CGSatMap = api;
 })(typeof window !== "undefined" ? window : this);

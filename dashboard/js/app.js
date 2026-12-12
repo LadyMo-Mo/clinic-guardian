@@ -300,7 +300,15 @@
       if (S.mode === "replay") selectClinic(id, false);
       showView("nurse");
     });
-    if (!m) { if (SAT.d === null) panel.hidden = true; return; }
+    if (!m) {
+      if (SAT.d === null) {
+        panel.hidden = false;
+        $("d-sat").hidden = true;
+        setHtml("d-sat-why", window.CGSatMap && window.CGSatMap.why ? "Satellite map not shown here: " + esc(window.CGSatMap.why) + "." : "");
+        if (!window.CGSatMap || !window.CGSatMap.why) panel.hidden = true;
+      }
+      return;
+    }
     var pins = [];
     districtList().forEach(function (c) {
       var site = siteOf(c.id);
