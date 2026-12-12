@@ -309,8 +309,10 @@
       if (!site) return;
       var worst = "green";
       (c.status.lifelines || []).forEach(function (l) { if (C.levelRank(l.level) > C.levelRank(worst)) worst = l.level; });
-      pins.push({ id: c.id, name: c.status.clinic.name, lat: site.lat, lon: site.lon, level: worst,
-                  label: worst === "green" ? "all normal" : C.topProblem(c.status) });
+      var hit = (c.status.lifelines || []).filter(function (l) { return l.level !== "green"; })
+        .map(function (l) { return l.label.replace(" & newborn", ""); });
+      pins.push({ id: c.id, name: site.short, lat: site.lat, lon: site.lon, level: worst,
+                  label: hit.length ? hit.join(", ") : "normal" });
     });
     m.update({ clinics: pins, moves: [] });
   }

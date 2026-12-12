@@ -114,10 +114,12 @@
           box.appendChild(el("span", "sm-name"));
           box.appendChild(el("span", "sm-sub"));
           box.addEventListener("click", function () { if (opts.onClinic) opts.onClinic(c.id); });
-          m = { el: box, marker: new ml.Marker({ element: box, anchor: "left", offset: [-9, 0] }).setLngLat([c.lon, c.lat]).addTo(map) };
+          var east = c.lon > CENTER[0] + 0.03;
+          m = { el: box, east: east,
+                marker: new ml.Marker({ element: box, anchor: east ? "right" : "left", offset: [east ? 9 : -9, 0] }).setLngLat([c.lon, c.lat]).addTo(map) };
           H.markers[c.id] = m;
         }
-        var cls = "sm-pin " + (c.level || "green") + (opts.onClinic ? " link" : "");
+        var cls = "sm-pin " + (c.level || "green") + (opts.onClinic ? " link" : "") + (m.east ? " flip" : "");
         if (m.el.className !== cls) m.el.className = cls;
         if (m.el.children[1].textContent !== c.name) m.el.children[1].textContent = c.name;
         var sub = c.label || "";
@@ -212,12 +214,13 @@
       pins.innerHTML = "";
       (data.clinics || []).forEach(function (c) {
         var p = px([c.lon, c.lat]);
-        var b = el("button", "sm-pin " + (c.level || "green") + (opts.onClinic ? " link" : ""));
+        var flip = p[0] > H.w * 0.55;
+        var b = el("button", "sm-pin " + (c.level || "green") + (opts.onClinic ? " link" : "") + (flip ? " flip" : ""));
         b.type = "button";
         b.appendChild(el("span", "sm-dot")); b.appendChild(el("span", "sm-name", c.name));
         b.appendChild(el("span", "sm-sub", c.label || ""));
         b.setAttribute("aria-label", c.name + (c.label ? ", " + c.label : ""));
-        b.style.left = (p[0] - 9).toFixed(1) + "px"; b.style.top = p[1].toFixed(1) + "px";
+        b.style.left = (flip ? p[0] + 9 : p[0] - 9).toFixed(1) + "px"; b.style.top = p[1].toFixed(1) + "px";
         b.addEventListener("click", function () { if (opts.onClinic) opts.onClinic(c.id); });
         pins.appendChild(b);
       });
