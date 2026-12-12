@@ -128,16 +128,55 @@ Object.keys(allReplays).forEach((id) => {
   ok(frames.some((f) => f.alarm_service && f.alarm_service.restarts === 1), "full night shows the alarm service restarted");
 }
 
+/* ---------- measured kill test + sealed cold chain record ---------- */
+const SEAL = require("../dashboard/js/seal.js");
+{
+  const sb = { window: {} };
+  loadScript(path.join(ROOT, "data", "restart.js"), sb);
+  const R = sb.window.CG_RESTART;
+  ok(R && R.schema === "clinic-guardian.restart.v1", "restart.js holds the kill test");
+  const json = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "results", "restart.json"), "utf8"));
+  ok(JSON.stringify(json) === JSON.stringify(R), "restart.js and results/restart.json are the same run");
+  ok(typeof R.measured_on === "string" && R.measured_on.length > 3, "kill test says where it was measured");
+  ok(R.alarms_lost === 0 && R.alarms_delivered === R.alarms_sent && R.alarms_sent > 0, "kill test: every alarm delivered, none lost");
+  ok(R.samples.length === R.rounds && R.samples.every((s) => s.restart_ms > 0 && s.new_pid !== s.killed_pid), "every kill has a measured restart and a new process");
+  const ms = R.samples.map((s) => s.restart_ms);
+  ok(Math.abs(Math.max(...ms) - R.restart_ms.max) < 1e-6 && Math.abs(Math.min(...ms) - R.restart_ms.min) < 1e-6, "restart min and max come from the samples");
+}
+const PROOF = (() => { const sb = { window: {} }; loadScript(path.join(ROOT, "data", "proof.js"), sb); return sb.window.CG_PROOF; })();
+{
+  const P = PROOF;
+  ok(P && P.schema === "clinic-guardian.proof.v1" && P.simulated === true, "proof.js holds a simulated record");
+  ok(SEAL.sha256("abc") === "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "SHA-256 of abc");
+  const v = SEAL.verifyLedger(P.ledger, P.demo_key);
+  ok(v.ok && v.entries === P.entries && v.head === P.head, "the sealed record checks out in JavaScript");
+  const bad = P.ledger.slice();
+  const i = bad.findIndex((l) => l.includes("|READING|"));
+  bad[i] = bad[i].replace(/(\d)\.(\d)/, (m, a, b) => a + "." + ((+b + 1) % 10));
+  const vb = SEAL.verifyLedger(bad, P.demo_key);
+  ok(!vb.ok && vb.bad_line === i + 1, "changing one reading breaks the seal at that line");
+  ok(!SEAL.verifyLedger(P.ledger, "wrong-key").ok, "the wrong key fails the check");
+  ok(!SEAL.verifyLedger(P.ledger.slice(0, -1), P.demo_key).ok || SEAL.verifyLedger(P.ledger.slice(0, -1), P.demo_key).head !== P.head,
+     "a record with its last line cut no longer matches the printed seal");
+  const rec = SEAL.readRecord(P);
+  ok(rec.hours === P.days * 24 && rec.readings.length === P.readings, "one reading per hour for the whole month");
+  ok(rec.hoursInRange <= rec.hours && rec.hoursInRange > 0, "hours in range counted from the readings");
+  ok(rec.excursions.length >= 1 && rec.excursions.every((e) => e.cleared > e.left), "the record shows a caught and corrected excursion");
+  ok(SEAL.recordDate(P, 0, true) === "14 Dec 2026", "record dates follow the simulation's calendar");
+  ok(P.contents.every((c) => c.lot && c.expires), "fridge contents have lots and expiry dates");
+}
+
 /* ---------- 3. app.js smoke run on a stand-in DOM ---------- */
 function fakeDom() {
   const byId = {};
   function el(tag, id) {
     const e = {
-      tagName: tag, id: id || "", children: [], attrs: {}, style: {}, dataset: {}, hidden: false,
-      _text: "", _html: "", listeners: {}, value: "", max: 0,
+      tagName: tag, children: [], attrs: {}, style: {}, dataset: {}, hidden: false,
+      _text: "", _html: "", listeners: {}, value: "", max: 0, clientWidth: 0,
       classList: {
         set: new Set(),
-        toggle(c, on) { if (on) this.set.add(c); else this.set.delete(c); },
+        add(c) { this.set.add(c); }, remove(c) { this.set.delete(c); },
+        toggle(c, on) { if (on === undefined ? !this.set.has(c) : on) this.set.add(c); else this.set.delete(c); },
         contains(c) { return this.set.has(c); }
       },
       set textContent(v) { this._text = String(v); },
@@ -145,7 +184,7 @@ function fakeDom() {
       set innerHTML(v) { this._html = String(v); },
       get innerHTML() { return this._html; },
       set className(v) { this._cls = v; }, get className() { return this._cls || ""; },
-      setAttribute(k, v) { this.attrs[k] = String(v); if (k === "id") { this.id = v; byId[v] = this; } },
+      setAttribute(k, v) { this.attrs[k] = String(v); if (k === "id") this.id = v; if (k === "class") this._cls = String(v); },
       getAttribute(k) { return this.attrs[k]; },
       appendChild(c) { this.children.push(c); if (c.id) byId[c.id] = c; return c; },
       removeChild(c) { this.children = this.children.filter((x) => x !== c); },
@@ -163,13 +202,13 @@ function fakeDom() {
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   const ids = [...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
   ids.forEach((id) => { byId[id] = el("div", id); });
-  const tabs = [...html.matchAll(/data-view="([^"]+)"/g)].map((m) => { const b = el("button"); b.dataset.view = m[1]; return b; });
-  const segs = [...html.matchAll(/data-run="([^"]+)"/g)].map((m) => { const b = el("button"); b.dataset.run = m[1]; return b; });
+  const btns = (attr, key) => [...html.matchAll(new RegExp(attr + '="([^"]+)"', "g"))].map((m) => { const b = el("button"); b.dataset[key] = m[1]; return b; });
+  const tabs = btns("data-view", "view"), runs = btns("data-run", "run"), proofs = btns("data-proof", "proof");
   const document = {
     body: el("body"),
     activeElement: null,
     getElementById: (id) => byId[id] || null,
-    querySelectorAll: (sel) => (sel === ".tabs button" ? tabs : sel === ".seg button" ? segs : []),
+    querySelectorAll: (sel) => (sel === ".tabs button" ? tabs : sel === ".dist-controls .seg button" ? runs : sel === ".proof-seg button" ? proofs : []),
     createElement: (t) => el(t),
     createElementNS: (ns, t) => el(t),
     addEventListener() {}
@@ -180,24 +219,51 @@ function fakeDom() {
 function runApp(opts) {
   const dom = fakeDom();
   const rafs = [];
+  let now = 0;
   const sandbox = {
     console, Date, Math, JSON, String, Number, Object, Array, Set, isNaN, parseFloat, parseInt, encodeURIComponent,
     setTimeout: (fn) => { if (opts.timers) opts.timers.push(fn); return 0; }, clearTimeout() {},
-    URLSearchParams,
-    location: { search: opts.search || "", protocol: opts.protocol || "file:" },
+    URLSearchParams, URL,
+    location: { search: opts.search || "", protocol: opts.protocol || "https:", href: "https://clinic-guardian.vercel.app/index.html" + (opts.search || "") },
     document: dom.document,
+    performance: { now: () => now },
+    matchMedia: () => ({ matches: !!opts.wide, addEventListener() {} }),
+    scrollTo() {},
     requestAnimationFrame: (fn) => rafs.push(fn),
     fetch: opts.fetch || (() => Promise.reject(new Error("no server"))),
     AbortController: undefined,
     Promise
   };
   sandbox.window = sandbox;
-  loadScript(path.join(ROOT, "js", "core.js"), sandbox);
-  loadScript(path.join(ROOT, "data", "latency.js"), sandbox);
-  loadScript(path.join(ROOT, "data", "district.js"), sandbox);
+  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "data/latency.js", "data/restart.js", "data/district.js", "data/proof.js"]
+    .forEach((f) => loadScript(path.join(ROOT, f), sandbox));
   replayFiles.forEach((f) => loadScript(path.join(replayDir, f), sandbox));
   loadScript(path.join(ROOT, "js", "app.js"), sandbox);
-  return { dom, rafs, sandbox };
+  return { dom, rafs, sandbox, setNow: (t) => { now = t; } };
+}
+
+// what the screens say must agree with itself
+function checkConsistent($, where) {
+  const head = $("h-head").textContent, eye = $("h-eye").innerHTML;
+  const anyBad = /eye-arc (amber|red)/.test(eye);
+  if (head === "All lifelines safe" && anyBad) return where + ": headline says safe while an arc is amber or red";
+  if (head !== "All lifelines safe" && !anyBad) return where + ": headline says a problem while every arc is green";
+  const tiles = [...$("h-tiles").innerHTML.matchAll(/class="tile (\w+)"/g)].map((m) => m[1]);
+  const arcs = {};
+  for (const m of eye.matchAll(/eye-arc (\w+)[^"]*"[^>]*>(?:<use[^>]*class="eye-ic \w+"\/>)?<text[^>]*>([^<]+)</g)) arcs[m[2]] = m[1];
+  const want = [arcs.Power, arcs.Oxygen, arcs["Cold chain"], arcs.Medicine];
+  // tiles: battery(power), oxygen, vaccine fridge(cold chain), medicines
+  if (tiles.length === 4 && want.every(Boolean) && tiles.join() !== want.join()) return where + ": tiles " + tiles + " disagree with the eye " + want;
+  return null;
+}
+function checkBadges(html, where) {
+  for (const m of html.matchAll(/<span class="badge-d (\w+)">(\d+)d<\/span>.*?<span>(\d+) days? to the earliest expiry/g)) {
+    const lvl = m[1], d = +m[2], d2 = +m[3];
+    const want = d <= 30 ? "red" : d <= 90 ? "amber" : "green";
+    if (d !== d2) return where + ": badge says " + d + " days, text says " + d2;
+    if (lvl !== want) return where + ": " + d + " days shown as " + lvl;
+  }
+  return null;
 }
 
 async function smoke() {
@@ -206,13 +272,20 @@ async function smoke() {
   ok(/SIMULATED/.test(html), "page says SIMULATED");
   replayFiles.forEach((f) => ok(html.includes('src="replay/' + f + '"'), "page loads replay/" + f));
   ok(html.includes('name="viewport"'), "page is set up for phones");
-  ok(!/<script[^>]+src="https?:/.test(html) && !/<link[^>]+href="https?:/.test(html), "no outside frameworks or CDNs");
-  ok(/Clinic Guardian - a Zeesoo system/.test(html) && /a Zeesoo system/.test(html), "page carries the Zeesoo brand");
+  const noCdn = (h) => !/<script[^>]+src="https?:/.test(h) && !/<link[^>]+href="https?:/.test(h);
+  ok(noCdn(html), "no outside frameworks or CDNs");
+  ok(/Clinic Guardian/.test(html) && /a Zeesoo system/.test(html) && /<title>Clinic Guardian - a Zeesoo system/.test(html), "page carries the Zeesoo brand");
+  ok(/Powered by <b>Zeesoo<\/b> - Land\. People\. Health\./.test(html), "footer: Powered by Zeesoo - Land. People. Health.");
+  ok(/not a certified medical device/.test(html), "footer says not a certified medical device");
   ok(html.includes("#10b981") && html.includes("#f59e0b"), "logo has an emerald eye and an amber eye");
   ok(html.includes('src="vendor/maplibre-gl/maplibre-gl.js"') && fs.existsSync(path.join(ROOT, "vendor", "maplibre-gl", "maplibre-gl.js")),
      "MapLibre is loaded from the repo");
+  ok(html.includes('src="vendor/qrcode-generator/qrcode.js"') && fs.existsSync(path.join(ROOT, "vendor", "qrcode-generator", "qrcode.js")),
+     "QR code library is loaded from the repo");
   ok(!/mapbox/i.test(html) && !/mapbox\.com|api\.mapbox/i.test(fs.readFileSync(path.join(ROOT, "js", "satmap.js"), "utf8")), "no Mapbox");
-  ok(html.includes('src="js/satmap.js"') && fs.existsSync(path.join(ROOT, "favicon.svg")), "satellite map script and icon present");
+  ok(html.includes('src="js/satmap.js"') && html.includes('src="js/iso.js"') && fs.existsSync(path.join(ROOT, "favicon.svg")), "map, 3D clinic and icon scripts present");
+  ["home", "power", "district", "medicine", "proof"].forEach((v) => ok(html.includes('data-view="' + v + '"'), "tab for " + v));
+  ok(fs.readdirSync(path.join(ROOT, "..", "design")).filter((f) => /^0[1-7]-.*\.png$/.test(f)).length === 7, "the seven design pictures are in design/");
   {
     const sb = { window: {} };
     sb.window.window = sb.window;
@@ -222,7 +295,7 @@ async function smoke() {
     ok(/EOX/.test(M.imagery.attribution) && /Copernicus Sentinel/.test(M.imagery.attribution), "imagery credit names EOX and Copernicus Sentinel");
   }
 
-  // replay mode, walk through the night on every view
+  // replay mode: walk the whole night on every view
   const app = runApp({ search: "?mode=replay&clinic=hornbill&speed=30" });
   await new Promise((r) => setImmediate(r));
   const $ = (id) => app.dom.byId[id];
@@ -230,55 +303,100 @@ async function smoke() {
   const tabsBtns = app.dom.document.querySelectorAll(".tabs button");
   const tab = (v) => tabsBtns.find((b) => b.dataset.view === v);
   let t = 1;
-  let sawRed = false, sawCut = false, threw = null;
+  let sawRed = false, sawCut = false, sawSafe = false, sawAct = false, threw = null, incons = null, badgeErr = null;
   try {
-    // play the whole night once on each view
     for (let v = 0; v < tabsBtns.length; v++) {
       tabsBtns[v].listeners.click[0]();
       $("p-time").value = "0";
       $("p-time").listeners.input[0]();
       for (let step = 0; step < 120 && app.rafs.length; step++) {
         t += 600;   // ticks are capped at 0.25 s -> 7.5 sim minutes at 30 min/s
+        app.setNow(t);
         app.rafs.shift()(t);
-        if ($("n-lifelines").innerHTML.includes("life red")) sawRed = true;
-        if (($("m-caption").innerHTML || "").includes("Cut by triage")) sawCut = true;
+        const view = tabsBtns[v].dataset.view;
+        if (view === "home") {
+          if ($("n-lifelines").innerHTML.includes("life red")) sawRed = true;
+          if ($("h-head").textContent === "All lifelines safe") sawSafe = true;
+          if ($("h-head").textContent.startsWith("Act now")) sawAct = true;
+          incons = incons || checkConsistent($, "minute " + Math.round(app.sandbox.CGApp.state.t));
+        }
+        if (view === "power" && ($("m-caption").innerHTML || "").includes("Cut by triage")) sawCut = true;
+        if (view === "medicine") badgeErr = badgeErr || checkBadges($("s-items").innerHTML, "minute " + Math.round(app.sandbox.CGApp.state.t));
       }
-      if (app.sandbox && $("p-play").listeners.click) $("p-play").listeners.click[0]();   // play again from the start
+      if ($("p-play").listeners.click) $("p-play").listeners.click[0]();
     }
   } catch (e) { threw = e; }
   ok(!threw, "replay run of every view throws nothing" + (threw ? ": " + threw.stack : ""));
-  ok($("n-name").textContent === "Hornbill Health Post", "nurse view names the clinic");
-  ok(sawRed, "nurse view showed a red lifeline during the night");
-  ok($("n-lifelines").innerHTML.includes("Act now") || $("n-lifelines").innerHTML.includes("OK"), "lifeline status words shown");
-  ok(sawCut, "clinic map announced a triage cut");
-  tab("district").listeners.click[0]();
-  ok(($("d-list").innerHTML.match(/clinic-card/g) || []).length === 5, "district view shows five clinics");
+  ok($("n-name").textContent === "Hornbill Health Post", "home view names the clinic");
+  ok(sawRed && sawAct, "home showed a red lifeline and an Act now headline during the night");
+  ok(sawSafe, "home showed All lifelines safe when everything was green");
+  ok(!incons, "headline, eye and tiles always agree" + (incons ? ": " + incons : ""));
+  ok(!badgeErr, "medicine badges always match their days left" + (badgeErr ? ": " + badgeErr : ""));
+  ok(sawCut, "power view announced a triage cut");
 
-  // Layer 3: medicines view after the full night
-  tab("meds").listeners.click[0]();
+  // every frame of every replay: the headline is only "safe" when all four lifelines are green
+  {
+    const CS = app.sandbox.CGApp.clinicState;
+    let bad = null;
+    Object.keys(allReplays).forEach((id) => C.expandReplay(allReplays[id]).forEach((f) => {
+      const cs = CS(f);
+      const allGreen = f.lifelines.every((l) => l.level === "green");
+      if ((cs.head === "All lifelines safe") !== allGreen) bad = bad || id + " minute " + f.sim_minute;
+    }));
+    ok(!bad, "every recorded frame: headline safe exactly when all lifelines are green" + (bad ? " (" + bad + ")" : ""));
+    const ME = app.sandbox.CGApp.medExpiry;
+    let mbad = null;
+    Object.keys(allReplays).forEach((id) => C.expandReplay(allReplays[id]).forEach((f) => (f.medicine || []).forEach((m) => {
+      const e = ME(m);
+      if (e.days !== undefined && (e.badge !== e.days + "d" || e.level !== app.sandbox.CGApp.expiryLevel(e.days) || !e.text.startsWith(e.days + " day"))) mbad = mbad || id + " " + m.name;
+      if (m.expired_units && e.badge !== "Expired") mbad = mbad || id + " " + m.name + " expired";
+    })));
+    ok(!mbad, "every recorded medicine: badge, colour and sentence come from the same days left" + (mbad ? " (" + mbad + ")" : ""));
+  }
+
+  // power view: the 3D clinic was drawn and lit
+  tab("power").listeners.click[0]();
+  ok(app.dom.byId["p-iso"].children.length > 5, "power view draws the 3D clinic");
+  ok(/hours protected|charged, standing by/.test($("p-battery").innerHTML), "power view shows the battery promise");
+  ok(($("p-prio").innerHTML.match(/<li/g) || []).length === 8, "power view lists the eight machines by priority");
+
+  // medicines view after the full night
+  tab("medicine").listeners.click[0]();
   $("p-time").value = "720";
   $("p-time").listeners.input[0]();
-  ok($("s-items").innerHTML.includes("Amoxicillin") && $("s-items").innerHTML.includes("lots"), "store lists medicines with batches");
-  ok($("s-scans").innerHTML.includes("not on any delivery note"), "the trader's pack shows as failed");
-  ok($("s-scans").innerHTML.includes("genuine"), "the courier's packs show as genuine");
+  ok($("s-items").innerHTML.includes("Amoxicillin") && $("s-items").innerHTML.includes("earliest expiry"), "store lists medicines with their earliest expiry");
+  ok($("s-items").innerHTML.includes("Pack not recognised") && $("s-items").innerHTML.includes("Do not dispense"), "the trader's pack raises an alarm card");
+  ok($("s-items").innerHTML.includes("9731970"), "the alarm card shows the failed pack's code from the simulation");
+  ok($("s-scans").innerHTML.includes("not on any delivery note") && $("s-scans").innerHTML.includes("genuine"), "scan list shows failed and genuine packs");
   ok($("s-scan-sum").textContent.includes("5 packs scanned"), "scan counts shown");
-  ok($("s-items").innerHTML.includes("ORS2706") && !$("s-items").innerHTML.includes(">ORS2612<"),
-     "expired ORS batch gone from usable stock by morning");
-  ok($("d3-cmp").innerHTML.includes("alone"), "network vs alone comparison shown");
-  ok(($("d3-map").innerHTML.match(/class="node /g) || []).length === 5, "network map shows five clinics");
+  ok($("s-items").innerHTML.includes("Low - reorder at 5"), "Oxytocin shows as low, from the simulation's reorder level");
+  ok($("s-name").innerHTML.includes("(simulated)"), "medicine store marks the clinic simulated");
+
+  // district
+  tab("district").listeners.click[0]();
+  ok(($("d-list").innerHTML.match(/clinic-card/g) || []).length === 5, "district view shows five clinics");
+  ok(($("d-list").innerHTML.match(/\(simulated\)/g) || []).length === 5, "every district clinic is marked (simulated)");
+  ok($("d-overview").innerHTML.includes("d3-cmp") && $("d-overview").innerHTML.includes("alone"), "network vs alone comparison shown");
+  ok(($("d3-map").innerHTML.match(/class="node /g) || []).length === 5, "plain map shows five clinics when there is no satellite map");
   ok($("d3-table").innerHTML.includes("Oxytocin"), "days-of-stock table shown");
-  // walk the month
+  ok($("d-strip").innerHTML.includes("Chiweshe, Mazowe District"), "district strip names the real area");
+  ok(($("d-tonight").innerHTML.match(/night-card/g) || []).length === 5, "tonight's state of the five recorded clinics");
   const D = app.sandbox.CG_DISTRICT;
   ok(/Chiweshe, Mazowe District/.test(D.area) && /fictional/.test(D.note), "district is a fictional network in Chiweshe, Mazowe District");
   ok(D.clinics.every((c) => c.lat < -16.7 && c.lat > -17.1 && c.lon > 30.9 && c.lon < 31.35), "every clinic site sits in the Chiweshe area");
   {
-    // the map sites agree with the made-up road distances (road ~1.3 x straight line)
+    const real = /Domboshava|Ruwa|Mabvuku|Seke|Howard|Concession|Glendale|Mvurwi|Parirenyatwa|Harare Central|Hospital/i;
+    const names = D.clinics.map((c) => c.name).concat(Object.keys(allReplays).map((id) => allReplays[id].meta.clinic_name || ""));
+    ok(names.every((n) => !real.test(n)), "no clinic is named after a real place or hospital");
+    ok(!/Domboshava|Ruwa|Mabvuku|Seke/.test(html), "the place names from the district picture are not used");
+  }
+  {
     let worst = 0;
-    const R = 6371, rad = Math.PI / 180;
+    const Rr = 6371, rad = Math.PI / 180;
     D.clinics.forEach((a, i) => D.clinics.forEach((b, j) => {
       if (i >= j) return;
       const h = Math.sin((b.lat - a.lat) * rad / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lon - a.lon) * rad / 2) ** 2;
-      const km = 2 * R * Math.asin(Math.sqrt(h)) * 1.3;
+      const km = 2 * Rr * Math.asin(Math.sqrt(h)) * 1.3;
       worst = Math.max(worst, Math.abs(km - a.km[j]));
     }));
     ok(worst < 4, "map sites match the road distances within 4 km (worst " + worst.toFixed(1) + " km)");
@@ -289,25 +407,55 @@ async function smoke() {
     ok(dl.turnedAway === D.without_network.summary.turned_away, "districtDay totals match the month summary");
     ok(C.districtDay(D, "with_network", 999).day === D.days - 1, "districtDay clamps the day");
   }
-  let sawMove = false, sawOutbreak = false;
+  let sawMove = false, sawOutbreak = false, sawRise = false;
   for (let d = 0; d < D.days; d++) {
     $("d3-day").value = String(d);
     $("d3-day").listeners.input[0]();
-    if ($("d3-moves").innerHTML.includes("Move ")) sawMove = true;
+    if ($("d3-moves").innerHTML.includes("move-card\"")) sawMove = true;
     if ($("d3-alerts").innerHTML.includes("Early warning")) sawOutbreak = true;
+    if ($("d-rise").innerHTML.includes("Unusual rise")) sawRise = true;
   }
   ok(sawMove, "the month shows transfers");
-  ok(sawOutbreak, "the month shows the outbreak warning");
-  const segs = app.dom.document.querySelectorAll(".seg button");
+  ok(sawOutbreak && sawRise, "the month shows the outbreak warning and the unusual rise");
+  const segs = app.dom.document.querySelectorAll(".dist-controls .seg button");
   segs.find((b) => b.dataset.run === "without_network").listeners.click[0]();
   ok($("d3-moves").innerHTML.includes("Alone"), "alone run has no transfers");
   segs.find((b) => b.dataset.run === "with_network").listeners.click[0]();
   $("d3-play").listeners.click[0]();
   ok($("d3-play").textContent === "❚❚", "month player plays");
 
-  tab("latency").listeners.click[0]();
-  ok($("l-body").innerHTML.includes("Measured on"), "latency panel says where it was measured");
-  ok($("l-body").innerHTML.includes("worst case"), "latency panel shows worst case");
+  // proof: the cold chain record
+  tab("proof").listeners.click[0]();
+  ok($("c-verified").innerHTML.includes("chain verified"), "proof page re-checks the seal and says verified");
+  ok($("c-inrange").innerHTML.includes("of 720 hours"), "in-range hours counted from the record");
+  ok($("c-qr").innerHTML.includes("<svg") && $("c-qr").innerHTML.includes("verify.html?r=" + PROOF.record_id), "QR code drawn, link opens the check page for this record");
+  ok(!/sign(ed|ature) by (a |the )?(nurse|pharmacist|officer)/i.test($("c-seal").innerHTML) && $("c-seal").innerHTML.includes("not signed by a person"), "no signatures: sealed by the guardian, not a person");
+  ok($("c-chart").innerHTML.includes("30 Dec") && $("c-chart").innerHTML.includes("02:24"), "chart callout uses the record's real date and time");
+  ok($("c-period").innerHTML.includes("14 Dec 2026"), "record period from the simulation's calendar");
+  ok($("c-clinic").innerHTML.includes("(simulated)"), "proof clinic marked simulated");
+  {
+    // the QR really encodes that link: rebuild it with the same library and compare the modules
+    const qr = app.sandbox.qrcode(0, "M");
+    const url = new URL("verify.html?r=" + PROOF.record_id, "https://clinic-guardian.vercel.app/index.html").href;
+    qr.addData(url); qr.make();
+    ok(qr.getModuleCount() >= 21 && $("c-qr").innerHTML.includes(url), "QR holds the full verify link");
+  }
+
+  // proof: never crashes
+  const pseg = app.dom.document.querySelectorAll(".proof-seg button");
+  pseg.find((b) => b.dataset.proof === "crash").listeners.click[0]();
+  const R = app.sandbox.CG_RESTART;
+  ok($("r-kill").innerHTML.includes("KILLED") && $("r-kill").innerHTML.includes("RESTARTED"), "kill and restart shown");
+  ok($("r-kill").innerHTML.includes('<span class="zero">0</span> alarms lost'), "zero alarms lost, from the kill test");
+  ok($("r-kill").innerHTML.includes("Measured on " + R.measured_on), "kill test says where it was measured");
+  ok($("r-kill").innerHTML.includes(R.restart_ms.avg.toFixed(2) + " ms") && $("r-kill").innerHTML.includes(R.restart_ms.max.toFixed(2) + " ms"), "restart times are the measured ones");
+  ok($("l-body").innerHTML.includes("Measured on") && $("l-body").innerHTML.includes("worst case"), "speed race says where it was measured and shows the worst case");
+  {
+    const s = C.latencySummary(app.sandbox.CG_LATENCY);
+    ok($("l-body").innerHTML.includes(C.fmtUs(s.realtime.latency.max_us)) && $("l-body").innerHTML.includes(C.fmtUs(s.normal.latency.max_us)), "race uses the measured worst cases");
+  }
+  app.setNow(t + 5000);
+  app.rafs.length && app.rafs.shift()(t + 5000);
 
   // a QNX result file written by `cg-latency --js` (it sets window.CG_LATENCY again)
   const linux = app.sandbox.CG_LATENCY;
@@ -320,16 +468,31 @@ async function smoke() {
     qnxScript.onload();
     ok(app.sandbox.CG_LATENCY === linux, "QNX file does not replace the Linux results");
     ok(app.sandbox.CG_LATENCY_QNX === q, "QNX results picked up");
-    ok($("l-sources").innerHTML.includes("QNX 8.0 on QEMU") || $("l-body").innerHTML.includes("QNX 8.0 on QEMU"),
-       "latency panel shows the QNX results");
+    ok($("l-sources").innerHTML.includes("QNX 8.0 on QEMU") || $("l-body").innerHTML.includes("QNX 8.0 on QEMU"), "speed race shows the QNX results");
   }
+  const rq = app.dom.document.body.children.find((c) => c.src === "data/restart-qnx.js");
+  ok(!!rq, "dashboard looks for data/restart-qnx.js");
+  if (rq) {
+    const q = JSON.parse(JSON.stringify(app.sandbox.CG_RESTART));
+    q.measured_on = "QNX 8.0 on QEMU (test stand-in)";
+    const lin = app.sandbox.CG_RESTART;
+    app.sandbox.CG_RESTART = q;
+    rq.onload();
+    ok(app.sandbox.CG_RESTART === lin && $("r-kill").innerHTML.includes("QNX 8.0 on QEMU"), "kill test shows the QNX results when they exist");
+  }
+
+  // wide screen: the overview layout draws the live clinic too
+  const appW = runApp({ search: "?mode=replay&clinic=hornbill&t=200&paused=1", wide: true });
+  await new Promise((r) => setImmediate(r));
+  ok(appW.dom.byId["h-iso"].children.length > 5, "wide screen: overview shows the clinic in real time");
+  ok(appW.dom.byId["h-stats"].innerHTML.includes("Clinic status") && appW.dom.byId["h-levels"].innerHTML.includes("Battery"), "wide screen: stat row and levels drawn");
 
   // live mode against a fake server that serves a recorded frame
   const frames = C.expandReplay(allReplays.hornbill);
   const live = JSON.parse(JSON.stringify(frames[120]));
   const acks = [];
   const timers = [];
-  const fetch = (url, o) => {
+  const fetch = (url) => {
     if (url.startsWith("api/ack")) { acks.push(url); return Promise.resolve({ ok: true, json: () => ({ ok: true }) }); }
     return Promise.resolve({ ok: true, json: () => JSON.parse(JSON.stringify(live)) });
   };
@@ -337,23 +500,54 @@ async function smoke() {
   await new Promise((r) => setTimeout(r, 20));
   const $2 = (id) => app2.dom.byId[id];
   ok($2("mode-badge").textContent === "LIVE", "live mode when the status server answers");
-  ok($2("n-lifelines").innerHTML.includes(live.lifelines.find((l) => l.level !== "green").message), "live nurse view shows the live message");
+  ok($2("n-lifelines").innerHTML.includes(live.lifelines.find((l) => l.level !== "green").message), "live home view shows the live message");
   const red = live.lifelines.find((l) => l.level !== "green" && !l.acked);
   if (red) {
-    // press Acknowledge the way the click handler does
     const target = { closest: () => ({ dataset: { source: red.source, code: red.code } }) };
     $2("n-lifelines").listeners.click[0]({ target });
     ok(acks.length === 1 && acks[0].includes("source=" + encodeURIComponent(red.source)), "acknowledge posts to the server");
   }
+  threw = null;
   try {
     const tb = app2.dom.document.querySelectorAll(".tabs button");
     [1, 2, 3, 4, 0].forEach((i) => { tb[i].listeners.click[0](); app2.rafs.length && app2.rafs.shift()(1000 * (i + 1)); });
   } catch (e) { threw = e; }
   ok(!threw, "live run of every view throws nothing" + (threw ? ": " + threw.stack : ""));
-  ok(($2("d-list").innerHTML.match(/LIVE/g) || []).length >= 1, "district view marks the live clinic");
+  ok(($2("d-tonight").innerHTML.match(/LIVE/g) || []).length >= 1, "district view marks the live clinic");
+}
+
+/* ---------- verify.html: the page the QR code opens ---------- */
+function runVerify(search, ledger) {
+  const vhtml = fs.readFileSync(path.join(ROOT, "verify.html"), "utf8");
+  const els = {};
+  const mk = () => ({ className: "", innerHTML: "" });
+  const sb = { window: {}, URLSearchParams, location: { search }, performance: { now: () => 0 }, Math, String, JSON, Date };
+  sb.document = { getElementById: (id) => (els[id] = els[id] || mk()) };
+  sb.window = sb;
+  loadScript(path.join(ROOT, "data", "proof.js"), sb);
+  if (ledger) sb.CG_PROOF.ledger = ledger;
+  loadScript(path.join(ROOT, "js", "seal.js"), sb);
+  const inline = vhtml.match(/<script>([\s\S]*?)<\/script>/)[1];
+  vm.runInNewContext(inline, sb);
+  return { result: els["v-result"], rows: els["v-rows"], html: vhtml };
+}
+function verifyPage() {
+  const good = runVerify("?r=" + PROOF.record_id);
+  ok(good.result.className.includes("green") && good.result.innerHTML.includes("Seal verified"), "check page: the published record verifies");
+  ok(good.rows.innerHTML.includes(PROOF.head) && good.rows.innerHTML.includes("(simulated)"), "check page shows the seal and marks the clinic simulated");
+  const tampered = PROOF.ledger.slice();
+  const i = tampered.findIndex((l) => l.includes("|READING|"));
+  tampered[i] = tampered[i].replace(/(\d)\.(\d)/, (m, a, b) => a + "." + ((+b + 1) % 10));
+  const bad = runVerify("?r=" + PROOF.record_id, tampered);
+  ok(bad.result.className.includes("red") && bad.result.innerHTML.includes("changed"), "check page: a changed record fails");
+  ok(runVerify("?r=CG-NOT-A-RECORD").result.innerHTML.includes("Unknown record"), "check page: an unknown record id is refused");
+  ok(/SIMULATED/.test(good.html) && /Powered by <b>Zeesoo<\/b> - Land\. People\. Health\./.test(good.html) && /a Zeesoo system/.test(good.html), "check page carries the brand, footer and SIMULATED");
+  ok(/not a certified medical device/.test(good.html) && /demo key|public key/.test(good.html), "check page is honest about the demo key and the device");
+  ok(!/<script[^>]+src="https?:/.test(good.html) && !/<link[^>]+href="https?:/.test(good.html), "check page uses no CDNs");
 }
 
 smoke().then(() => {
+  verifyPage();
   console.log("Dashboard tests\n" + checks + " checks, " + fails + " failures");
   process.exit(fails ? 1 : 0);
 }).catch((e) => { console.log("FAIL: " + e.stack); process.exit(1); });

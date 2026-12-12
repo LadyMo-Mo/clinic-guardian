@@ -69,28 +69,45 @@ target, into one folder.
       them as if they were from real hardware, and never edit them by hand.
 - [ ] Optional: run it a second time with `-n 20000` for a steadier worst case.
 
+## 3b. Alarm-service kill test on QNX (the "Never crashes" numbers)
+
+- [ ] `./cg-restart --rounds 50 --alarmd ./cg-alarmd --feed restart-feed.log --label "QNX 8.0 on QEMU" --json restart-qnx.json --js restart-qnx.js`
+      (on the PC the same run is `make restart`; with a QNX shell that has
+      make, `make restart LABEL="QNX 8.0 on QEMU"`).
+- [ ] It must say 0 alarms lost and 0 written twice. Note the average and
+      worst restart time.
+- [ ] Copy `restart-qnx.js` to `dashboard/data/restart-qnx.js` - the Never
+      crashes screen then shows QNX first, labelled. Save the JSON as
+      `results/restart-qnx.json` (do not overwrite the Linux
+      `results/restart.json`). Never edit the numbers by hand.
+
 ## 4. Status server and dashboard
 
 - [ ] `./clinic-guardian --scenario full-night --http 8080 --tick-ms 200`
 - [ ] From the PC, open the dashboard (see WINDOWS_SETUP.md step 9). The badge
       at the top should say LIVE, not REPLAY.
-- [ ] Nurse view: cards change colour through the night; acknowledging an
-      alarm works and shows in the events list.
-- [ ] Map: lines to the sterilizer, office computer and fans go dark at the
-      power cut; the grid line turns red during the surge.
-- [ ] Medicines: after 19:10 the trader's pack shows "not on any delivery
-      note"; after midnight the ORS batch ORS2612 is gone from the list.
-- [ ] District and Medicines: the satellite map of Chiweshe shows the five
-      fictional clinics (needs internet for the imagery; offline it falls
-      back to the plain drawing, which is fine).
+- [ ] Clinic (Guardian Eye): arcs change colour through the night and the
+      headline always matches them; acknowledging an alarm works and shows
+      in the events list.
+- [ ] Power: in the 3D clinic the lines to the sterilizer, office computer
+      and fans go dark at the power cut; the grid line turns red during the
+      surge.
+- [ ] Medicine: after 19:10 the trader's pack shows a red "Do not dispense"
+      card; after midnight the ORS batch ORS2612 is gone.
+- [ ] District: the satellite map of Chiweshe shows the five fictional
+      clinics (needs internet for the imagery; offline it falls back to the
+      plain drawing, which is fine).
+- [ ] Proof: the cold chain record says "chain verified", and the QR code
+      opens verify.html on a phone.
 - [ ] Ctrl-C stops it; `pidin | grep cg-alarmd` shows no service left behind.
 
 ## 5. Before filming
 
 - [ ] Pick the run speed: `--tick-ms 200` gives a 2.4-minute night.
-- [ ] Dashboard links for set views: `?view=map`, `?view=nurse`,
-      `?view=district`, `?view=meds`, `?view=latency`; `&speed=10` in replay
-      mode; `?view=meds&day=12` opens the district month on the outbreak day.
+- [ ] Dashboard links for set views: `?view=home`, `?view=power`,
+      `?view=district`, `?view=medicine`, `?view=proof&proof=chain` or
+      `&proof=crash`; `&speed=10` in replay mode; `?view=district&day=12`
+      opens the district month on the outbreak day.
 - [ ] Everything on screen says SIMULATED, and the header reads
       "Clinic Guardian - a Zeesoo system".
 - [ ] Update the README's testing status with what was actually seen on QNX.

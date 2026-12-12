@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050b10">
+<meta name="description" content="Clinic Guardian - a Zeesoo system. Check a sealed cold chain record. SIMULATED demo data.">
+<title>Check a cold chain record · Clinic Guardian - a Zeesoo system · SIMULATED</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body { padding-bottom: 0; }
+  .vmain { max-width: 640px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+  .vbig { display: flex; gap: 14px; align-items: center; padding: 18px; border-radius: 18px; }
+  .vbig svg { width: 44px; height: 44px; flex: none; }
+  .vbig b { font-size: 1.2rem; display: block; }
+  .vbig small { color: var(--muted); }
+  .vbig.green { border: 1px solid rgba(46, 230, 176, 0.5); background: rgba(16, 185, 129, 0.12); color: var(--green); box-shadow: 0 0 30px rgba(46, 230, 176, 0.15); }
+  .vbig.red { border: 1px solid rgba(255, 95, 95, 0.6); background: rgba(255, 95, 95, 0.1); color: var(--red); }
+  .vbig.wait { border: 1px solid var(--line); color: var(--muted); }
+  .vrows { display: grid; gap: 10px; margin: 0; }
+  .vrows div { display: grid; grid-template-columns: 120px 1fr; gap: 10px; font-size: 0.88rem; }
+  .vrows dt { color: var(--muted); }
+  .vrows dd { margin: 0; word-break: break-word; }
+  .mono { font-family: var(--mono); font-size: 0.8rem; }
+  .how { font-size: 0.84rem; color: var(--muted); line-height: 1.5; }
+  .how p { margin: 0 0 8px; }
+  .back { color: var(--green); font-weight: 700; text-decoration: none; }
+  .vtop { position: static; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-shield" viewBox="0 0 64 64"><path d="M32 4 8 13v16c0 15.5 10.2 27.6 24 31 13.8-3.4 24-15.5 24-31V13L32 4Z" fill="#0b151c" stroke="#dfe9ef" stroke-width="3.5" stroke-linejoin="round"/><path d="M12.5 30.5Q21.5 21.5 30.5 30.5 21.5 39.5 12.5 30.5Z" fill="none" stroke="#10b981" stroke-width="2.8" stroke-linejoin="round"/><circle cx="21.5" cy="30.5" r="3.8" fill="#10b981"/><path d="M33.5 30.5Q42.5 21.5 51.5 30.5 42.5 39.5 33.5 30.5Z" fill="none" stroke="#f59e0b" stroke-width="2.8" stroke-linejoin="round"/><circle cx="42.5" cy="30.5" r="3.8" fill="#f59e0b"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m7.5 12.3 3 3 6-6.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<header class="top vtop">
+  <div class="brand">
+    <svg class="logo" role="img" aria-label="Clinic Guardian shield with two eyes: emerald for safe, amber for risk"><use href="#i-shield"/></svg>
+    <span class="brand-text"><span class="brand-name">Clinic Guardian</span><span class="brand-sub">a Zeesoo system</span></span>
+  </div>
+  <div class="top-right"><span class="badge sim">SIMULATED</span></div>
+</header>
+
+<main class="vmain">
+  <h1>Check a cold chain record</h1>
+  <div class="vbig wait" id="v-result"><svg><use href="#i-check"/></svg><span><b>Checking…</b><small>Re-computing every seal on this phone.</small></span></div>
+  <div class="card">
+    <div class="card-title">The record</div>
+    <dl class="vrows" id="v-rows"></dl>
+  </div>
+  <div class="card how">
+    <div class="card-title">How this check works</div>
+    <p>Each line of the fridge record carries a seal: an HMAC-SHA256 of the line and of the seal before it. This page re-computes all of them, here on your phone, and compares the last one with the seal printed on the record. Change one reading, one date or one line, and the chain breaks at that line.</p>
+    <p>This demo uses a public key so anyone can re-check it. That also means anyone could re-seal a changed copy, so the demo proves the method, not who made the record. A real clinic keeps its key inside the device and the check runs where the key is kept.</p>
+    <p>The fridge, the clinic and the month are SIMULATED. The sealing code is the real Clinic Guardian code. Sealed by the guardian, not signed by a person. Clinic Guardian is a hackathon prototype, not a certified medical device.</p>
+  </div>
+  <a class="back" href="index.html?view=proof">‹ Back to the dashboard</a>
+</main>
+
+<footer class="foot">
+  <div class="zeesoo">Powered by <b>Zeesoo</b> - Land. People. Health.</div>
+  <div class="small">All clinic data is SIMULATED. Clinic names are invented and marked (simulated); the area, Chiweshe in Mazowe District, Zimbabwe, is real. Not a certified medical device.</div>
+</footer>
+
+<script src="data/proof.js"></script>
+<script src="js/seal.js"></script>
+<script>
+(function () {
+  "use strict";
+  var P = window.CG_PROOF, SEAL = window.CGSeal;
+  var want = new URLSearchParams(location.search).get("r");
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function result(ok, title, sub) {
+    var box = document.getElementById("v-result");
+    box.className = "vbig " + (ok ? "green" : "red");
+    box.innerHTML = '<svg><use href="#i-' + (ok ? "check" : "alert") + '"/></svg><span><b>' + esc(title) + "</b><small>" + esc(sub) + "</small></span>";
+  }
+  function rows(list) {
+    document.getElementById("v-rows").innerHTML = list.map(function (r) {
+      return "<div><dt>" + esc(r[0]) + "</dt><dd" + (r[2] ? ' class="mono"' : "") + ">" + esc(r[1]) + "</dd></div>";
+    }).join("");
+  }
+  if (!P || !SEAL) { result(false, "Record not found", "This page could not load the record."); return; }
+  if (!want) { result(false, "No record named", "Open this page from the QR code on the Cold Chain Proof page."); return; }
+  if (want !== P.record_id) { result(false, "Unknown record", "No record " + want + " is published here."); return; }
+  var t0 = performance.now();
+  var check = SEAL.verifyLedger(P.ledger, P.demo_key);
+  var ms = performance.now() - t0;
+  var ok = check.ok && check.head === P.head && check.entries === P.entries;
+  var rec = SEAL.readRecord(P);
+  var exc = rec.excursions.map(function (e) {
+    return (e.kind === "TEMP_LOW" ? "Too cold" : "Too warm") + " for " + e.minutes + " min on " + SEAL.recordDate(P, e.left, true) +
+      ", warning at " + SEAL.recordClock(P, e.warned !== null ? e.warned : e.left) + ", back in range at " + SEAL.recordClock(P, e.cleared);
+  });
+  if (ok) result(true, "Seal verified - the record is intact", check.entries + " sealed lines re-checked in " + Math.max(1, Math.round(ms)) + " ms.");
+  else result(false, "This record has been changed", check.reason || "The last seal does not match the one printed on the record.");
+  rows([
+    ["Record", P.record_id, true],
+    ["Clinic", P.clinic.name + " (simulated), Chiweshe, Mazowe District"],
+    ["Fridge", P.fridge.label + ", safe " + P.fridge.safe_lo + "-" + P.fridge.safe_hi + " °C"],
+    ["Period", SEAL.recordDate(P, 0, true) + " - " + SEAL.recordDate(P, P.days * 1440 - 1, true) + " (simulated calendar)"],
+    ["In range", rec.hoursInRange + " of " + rec.hours + " hours, lowest " + rec.lowest.toFixed(1) + " °C, highest " + rec.highest.toFixed(1) + " °C"],
+    ["Caught", exc.length ? exc.join("; ") : "no readings outside the safe range"],
+    ["Contents", P.contents.map(function (c) { return c.name + " lot " + c.lot + " (" + c.qty + " " + c.unit + ", exp " + c.expires + ")"; }).join("; ")],
+    ["Last seal", P.head, true],
+    ["Sealed", P.made_utc.replace("T", " ").replace("Z", " UTC") + " by Clinic Guardian " + P.guardian_version + ", demo key"]
+  ]);
+})();
+</script>
+</body>
+</html>

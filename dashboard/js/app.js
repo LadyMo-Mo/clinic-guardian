@@ -1,46 +1,55 @@
 /*
- * Clinic Guardian dashboard - views and data sources.
+ * Clinic Guardian dashboard - the seven screens.
  *
- * LIVE mode:   polls the guardian's status server (/api/status) once a second.
- * REPLAY mode: plays recorded runs (replay/*.js) with no backend at all, so
- *              the page also works as a public demo opened from disk.
+ *   Clinic   - the Guardian Eye: four lifelines, one headline (overview
+ *              layout on wide screens)
+ *   Power    - the clinic in 3D at night, what the guardian keeps on
+ *   District - five fictional clinics in Chiweshe over a simulated month
+ *   Medicine - the store: expiry, stock, pack checks, cold storage
+ *   Proof    - the sealed 30-day cold chain record (with a QR code that opens
+ *              verify.html) and the alarm-service kill test + speed race
  *
- * URL options: ?mode=live|replay  &view=nurse|district|meds|map|latency
- *              &day=N&run=alone (district month on the Medicines view)
- *              &clinic=hornbill  &speed=4  &t=0 (sim minute)  &paused=1
+ * LIVE mode polls the guardian's status server (/api/status). REPLAY mode
+ * plays recorded runs (replay/*.js) with no backend, so the page also works
+ * as a public demo.
  *
- * All data shown is SIMULATED.
+ * URL options: ?mode=live|replay &view=home|power|district|medicine|proof
+ *              &proof=chain|crash &clinic=hornbill &speed=4 &t=0 &paused=1
+ *              &day=N &run=alone
+ *
+ * Every clinic number comes from the simulation; every timing number from a
+ * real measurement, labelled with where it ran. Nothing is copied from the
+ * design pictures.
  * SPDX-License-Identifier: MIT
  */
 (function () {
   "use strict";
-  var C = window.CGCore;
+  var C = window.CGCore, SEAL = window.CGSeal;
   var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search);
+  var VIEWS = ["home", "power", "district", "medicine", "proof"];
+  var OLD = { nurse: "home", map: "power", meds: "medicine", latency: "proof" };
 
   var S = {
-    mode: null,             // "live" | "replay"
-    view: params.get("view") || "nurse",
-    clinics: {},            // id -> {meta, frames, len}
-    order: [],
+    mode: null,
+    view: params.get("view") || "home",
+    proofTab: params.get("proof") === "crash" || params.get("view") === "latency" ? "crash" : "chain",
+    clinics: {}, order: [],
     selected: params.get("clinic") || "hornbill",
     t: parseFloat(params.get("t") || "0") || 0,
     playing: params.get("paused") !== "1",
     speed: parseFloat(params.get("speed") || "4") || 4,
-    acked: {},              // replay-mode acknowledgements
-    live: null,             // latest live status
-    liveEvents: [],
-    liveFails: 0,
-    prevForMap: null,       // status the map last drew
-    mapClinic: null,
-    cutUntil: {},           // load id -> time the red "cut" flash ends
-    lastCaption: "",
-    latencySets: [],        // [{key,label,data}]
-    latencyKey: null,
-    dDay: parseFloat(params.get("day") || "0") || 0,   // district month: day
+    acked: {},
+    live: null, liveEvents: [], liveFails: 0, liveHist: [], liveGridLost: null,
+    prevPower: null, cutUntil: {}, lastCaption: "", captionAt: 0,
+    latencySets: [], latencyKey: null,
+    restartSets: [], restartKey: null,
+    dDay: parseFloat(params.get("day") || "0") || 0,
     dRun: params.get("run") === "alone" ? "without_network" : "with_network",
-    dPlaying: false
+    dPlaying: false,
+    proof: null
   };
+  if (OLD[S.view]) S.view = OLD[S.view];
 
   /* ---------------- data ---------------- */
 
@@ -49,7 +58,11 @@
     Object.keys(reps).forEach(function (id) {
       var frames = C.expandReplay(reps[id]);
       if (!frames.length) return;
-      S.clinics[id] = { meta: reps[id].meta, frames: frames, len: frames[frames.length - 1].sim_minute };
+      var maxStock = {};
+      frames.forEach(function (f) {
+        (f.medicine || []).forEach(function (m) { maxStock[m.name] = Math.max(maxStock[m.name] || 0, m.stock); });
+      });
+      S.clinics[id] = { meta: reps[id].meta, frames: frames, len: frames[frames.length - 1].sim_minute, maxStock: maxStock };
     });
     S.order = Object.keys(S.clinics);
     if (!S.clinics[S.selected]) S.selected = S.order[0];
@@ -67,6 +80,13 @@
     if (S.mode === "live") return S.live;
     var r = replayStatus(S.selected, S.t, false);
     return r ? r.status : null;
+  }
+
+  /* frames up to now, for sparklines and the battery chart */
+  function history() {
+    if (S.mode === "live") return S.liveHist;
+    var r = replayStatus(S.selected, S.t, false);
+    return r ? r.clinic.frames.slice(0, r.index + 1) : [];
   }
 
   function currentEvents() {
@@ -93,9 +113,14 @@
 
   function pollLive() {
     fetchJSON("api/status", 2500).then(function (st) {
+      if (S.live && S.live.power && S.live.power.source !== "battery" && st.power && st.power.source === "battery")
+        S.liveGridLost = st.clock;
+      if (st.power && st.power.source !== "battery") S.liveGridLost = null;
       S.live = st;
       S.liveFails = 0;
       S.liveEvents = C.mergeEvents(S.liveEvents, st.events, 200);
+      S.liveHist.push(st);
+      if (S.liveHist.length > 400) S.liveHist.shift();
       setModeBadge();
       render();
     }).catch(function () {
@@ -108,32 +133,31 @@
     var forced = params.get("mode");
     if (forced === "replay" || location.protocol === "file:") return Promise.resolve("replay");
     return fetchJSON("api/status", 1500).then(function (st) {
-      if (st && st.schema === "clinic-guardian.status.v1") { S.live = st; return "live"; }
+      if (st && st.schema === "clinic-guardian.status.v1") { S.live = st; S.liveHist.push(st); return "live"; }
       return "replay";
     }).catch(function () { return forced === "live" ? "live" : "replay"; });
   }
 
-  function loadLatency() {
-    var main = window.CG_LATENCY;
-    if (main) S.latencySets.push({ key: "a", label: main.measured_on, data: main });
-    // QNX results, if they have been added (dashboard/data/latency-qnx.js).
-    // That file is written by `cg-latency --js` on QNX, so it sets
-    // window.CG_LATENCY again; keep the first set and take the new one as QNX.
+  // measured results: the Linux set ships with the site; a QNX set is used
+  // when data/latency-qnx.js or data/restart-qnx.js has been added
+  function loadMeasured(globalName, qnxFile, setsKey, keyKey, onQnx) {
+    var main = window[globalName];
+    if (main) S[setsKey].push({ key: "a", label: main.measured_on, data: main });
+    S[keyKey] = S[setsKey].length ? "a" : null;
     var s = document.createElement("script");
-    s.src = "data/latency-qnx.js";
+    s.src = qnxFile;
     s.onload = function () {
-      var q = window.CG_LATENCY_QNX || (window.CG_LATENCY !== main ? window.CG_LATENCY : null);
-      window.CG_LATENCY = main;
+      var q = window[globalName + "_QNX"] || (window[globalName] !== main ? window[globalName] : null);
+      window[globalName] = main;
       if (q) {
-        window.CG_LATENCY_QNX = q;
-        S.latencySets.unshift({ key: "q", label: q.measured_on, data: q });
-        S.latencyKey = "q";
-        renderLatency();
+        window[globalName + "_QNX"] = q;
+        S[setsKey].unshift({ key: "q", label: q.measured_on, data: q });
+        S[keyKey] = "q";
+        onQnx();
       }
     };
     s.onerror = function () {};
     document.body.appendChild(s);
-    S.latencyKey = S.latencySets.length ? S.latencySets[0].key : null;
   }
 
   /* ---------------- helpers ---------------- */
@@ -143,6 +167,50 @@
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
   function pct(x) { return Math.round((x || 0) * 100) + "%"; }
+  function setHtml(id, html) {
+    var el = $(id);
+    if (el && el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+  }
+  function icon(id, cls) { return '<svg class="' + (cls || "ic") + '"><use href="#i-' + id + '"/></svg>'; }
+  function num(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  function simName(name) { return esc(name) + ' <span class="simtag">(simulated)</span>'; }
+  function devOf(st, id) { return (st.devices || []).filter(function (d) { return d.id === id; })[0] || null; }
+  function lifeline(st, key) { return (st.lifelines || []).filter(function (l) { return l.key === key; })[0] || { level: "green", label: key }; }
+
+  /* The one place a clinic's state is worked out. The eye, the headline,
+   * the tiles, the alerts and the district cards all read from this, so they
+   * can never disagree. */
+  function clinicState(st) {
+    var by = {}, worst = "green", bad = [];
+    (st.lifelines || []).forEach(function (l) {
+      by[l.key] = l;
+      if (C.levelRank(l.level) > C.levelRank(worst)) worst = l.level;
+      if (l.level !== "green") bad.push(l);
+    });
+    var head;
+    if (worst === "green") head = "All lifelines safe";
+    else {
+      var names = bad.filter(function (l) { return l.level === worst; })
+        .map(function (l) { return l.label.replace(" & newborn", ""); });
+      head = (worst === "red" ? "Act now: " : "Check: ") + names.join(", ").toLowerCase();
+    }
+    return { by: by, worst: worst, bad: bad, head: head };
+  }
+
+  function spark(values, level, w, h) {
+    w = w || 120; h = h || 34;
+    var v = values.filter(function (x) { return x !== null && x !== undefined && !isNaN(x); });
+    if (v.length < 2) return '<svg class="spark" viewBox="0 0 ' + w + " " + h + '"></svg>';
+    var lo = Math.min.apply(null, v), hi = Math.max.apply(null, v);
+    if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
+    var d = v.map(function (x, i) {
+      return (i ? "L" : "M") + (i / (v.length - 1) * w).toFixed(1) + " " + (h - 3 - (x - lo) / (hi - lo) * (h - 6)).toFixed(1);
+    }).join("");
+    return '<svg class="spark ' + level + '" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none"><path d="' + d +
+      " L" + w + " " + h + " L0 " + h + 'Z" class="spark-fill"/><path d="' + d + '" class="spark-line"/></svg>';
+  }
+
+  function lastN(arr, n) { return arr.slice(Math.max(0, arr.length - n)); }
 
   function setModeBadge() {
     var b = $("mode-badge");
@@ -156,26 +224,12 @@
     }
   }
 
-  function powerLine(st) {
-    var p = st.power || {};
-    var parts = [];
-    if (p.source === "grid") parts.push("Mains power");
-    else if (p.source === "battery") parts.push("On battery");
-    else parts.push("No power source");
-    parts.push("battery " + pct(p.battery_soc));
-    if (p.source === "battery" && p.runtime_h !== null && p.runtime_h !== undefined)
-      parts.push("about " + (p.runtime_h > 48 ? "48+" : p.runtime_h.toFixed(1)) + " h left");
-    if (p.solar_w > 1) parts.push("solar " + Math.round(p.solar_w) + " W");
-    return parts.join(" · ");
-  }
-
-  /* ---------------- nurse view ---------------- */
+  /* ---------------- 1 home: the Guardian Eye ---------------- */
 
   function ack(source, code) {
     var st = currentStatus();
     if (!st) return;
-    var key = C.alarmKey(st.clinic.id, source, code);
-    S.acked[key] = true;
+    S.acked[C.alarmKey(st.clinic.id, source, code)] = true;
     if (S.mode === "live") {
       fetch("api/ack?source=" + encodeURIComponent(source) + "&code=" + encodeURIComponent(code), { method: "POST" })
         .catch(function () {});
@@ -184,14 +238,93 @@
     render();
   }
 
-  function renderNurse() {
+  // arcs: top-left power, top-right oxygen, bottom-right medicine, bottom-left cold chain
+  var EYE = [
+    { key: "power", a0: 186, a1: 264, icon: "bolt", word: "Power", ix: 100, iy: 96 },
+    { key: "oxygen", a0: 276, a1: 354, icon: "o2", word: "Oxygen", ix: 220, iy: 96 },
+    { key: "medicine", a0: 6, a1: 84, icon: "pill", word: "Medicine", ix: 220, iy: 236 },
+    { key: "cold_chain", a0: 96, a1: 174, icon: "snow", word: "Cold chain", ix: 100, iy: 236 }
+  ];
+  function arcPath(cx, cy, r, a0, a1) {
+    var p = function (a) { var t = a * Math.PI / 180; return [cx + r * Math.cos(t), cy + r * Math.sin(t)]; };
+    var s = p(a0), e = p(a1);
+    return "M" + s[0].toFixed(1) + " " + s[1].toFixed(1) + "A" + r + " " + r + " 0 0 1 " + e[0].toFixed(1) + " " + e[1].toFixed(1);
+  }
+  function renderEye(cs) {
+    var svg = '<defs><filter id="eye-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5" result="b"/>' +
+      '<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>' +
+      '<circle cx="160" cy="160" r="150" class="eye-halo"/><circle cx="160" cy="160" r="114" class="eye-inner"/>' +
+      '<path d="M160 18V48M160 272V302M18 160H48M272 160H302" class="eye-tick"/>';
+    EYE.forEach(function (e) {
+      var l = cs.by[e.key] || { level: "green" };
+      svg += '<path d="' + arcPath(160, 160, 134, e.a0, e.a1) + '" class="eye-track"/>' +
+        '<path d="' + arcPath(160, 160, 134, e.a0, e.a1) + '" class="eye-arc ' + l.level + (l.acked ? " acked" : "") + '" filter="url(#eye-glow)"/>' +
+        '<use href="#i-' + e.icon + '" x="' + (e.ix - 11) + '" y="' + (e.iy - 24) + '" width="22" height="22" class="eye-ic ' + l.level + '"/>' +
+        '<text x="' + e.ix + '" y="' + (e.iy + 12) + '" text-anchor="middle" class="eye-word">' + e.word + "</text>";
+    });
+    setHtml("h-eye", svg);
+  }
+
+  function tile(icon_, label, value, unit, sub, level, sp) {
+    return '<article class="tile ' + level + '">' + icon(icon_, "tile-ic") +
+      '<div class="tile-txt"><div class="tile-lbl">' + esc(label) + '</div><div class="tile-val">' + value +
+      (unit ? '<span class="unit">' + esc(unit) + "</span>" : "") + '</div><div class="tile-sub">' + esc(sub) + "</div></div>" + sp + "</article>";
+  }
+
+  function homeTiles(st, cs, hist) {
+    var p = st.power || {};
+    var vf = devOf(st, "vaccine_fridge"), o2 = devOf(st, "oxygen");
+    var lp = cs.by.power || { level: "green" }, lo = cs.by.oxygen || { level: "green" };
+    var lc = cs.by.cold_chain || { level: "green" }, lm = cs.by.medicine || { level: "green" };
+    var flags = C.medicineFlags(st.medicine);
+    var h = lastN(hist, 90);
+    var batSub = p.source === "battery" ? (p.runtime_h !== null && p.runtime_h !== undefined ?
+      (p.runtime_h > 48 ? "48+" : p.runtime_h.toFixed(1)) + " h on battery" : "on battery") : p.source === "grid" ? "mains on" : "no power";
+    return [
+      tile("battery", "Battery", Math.round((p.battery_soc || 0) * 100), "%", batSub, lp.level,
+        spark(h.map(function (f) { return f.power ? f.power.battery_soc : null; }), lp.level)),
+      tile("o2", "Oxygen", o2 && o2.o2_purity !== null && o2.o2_purity !== undefined ? Math.round(o2.o2_purity) : "-", "%",
+        o2 && o2.running ? "purity, " + (o2.flow_lpm || 0) + " L/min" : "concentrator off", lo.level,
+        spark(h.map(function (f) { var d = devOf(f, "oxygen"); return d ? d.o2_purity : null; }), lo.level)),
+      tile("snow", "Vaccine fridge", vf && vf.temp_c !== null ? vf.temp_c.toFixed(1) : "-", "°C",
+        "safe " + (vf ? vf.safe_lo + "-" + vf.safe_hi : "2-8") + " °C", lc.level,
+        spark(h.map(function (f) { var d = devOf(f, "vaccine_fridge"); return d ? d.temp_c : null; }), lc.level)),
+      tile("pill", "Medicines", lm.level === "green" ? "OK" : String(Math.max(1, flags.length)), "",
+        lm.level === "green" ? (st.medicine || []).length + " checked, in date" : (flags.length === 1 ? "needs" : "need") + " attention", lm.level,
+        spark(h.map(function (f) { return (f.medicine || []).reduce(function (a, m) { return a + m.stock; }, 0); }), lm.level))
+    ].join("");
+  }
+
+  function renderHome() {
     var st = withAcks(currentStatus());
     if (!st) return;
+    var cs = clinicState(st), hist = history();
+    renderEye(cs);
+    var head = $("h-head");
+    if (head.textContent !== cs.head) head.textContent = cs.head;
+    head.className = "eye-head " + cs.worst;
     $("n-name").textContent = st.clinic.name;
-    $("n-sub").textContent = powerLine(st) + (st.finished ? " · scenario finished" : "");
     $("n-clock").textContent = st.clock;
+    setHtml("h-tiles", homeTiles(st, cs, hist));
 
-    var html = (st.lifelines || []).map(function (l) {
+    // wide screens: stat row, live clinic, trend, levels, insight
+    var p = st.power || {};
+    var alerts = (st.lifelines || []).filter(function (l) { return l.level !== "green" && !l.acked; }).length;
+    var vf = devOf(st, "vaccine_fridge");
+    var lc = cs.by.cold_chain || { level: "green" };
+    setHtml("h-stats",
+      '<article class="stat ' + cs.worst + '">' + icon("shield", "stat-ic") + '<div><div class="tile-lbl">Clinic status</div><div class="stat-val">' +
+        (cs.worst === "green" ? "Safe" : cs.worst === "red" ? "Act now" : "Check") + '</div><div class="tile-sub">' +
+        (cs.bad.length ? cs.bad.length + " of 4 lifelines need you" : "all four lifelines normal") + "</div></div></article>" +
+      '<article class="stat ' + (cs.by.power || {}).level + '">' + icon("bolt", "stat-ic") + '<div><div class="tile-lbl">Power</div><div class="stat-val">' +
+        (p.source === "battery" ? "Battery" : p.source === "grid" ? "Mains" : "None") + '</div><div class="tile-sub">battery ' + pct(p.battery_soc) + "</div></div></article>" +
+      '<article class="stat ' + (alerts ? cs.worst : "green") + '">' + icon("alert", "stat-ic") + '<div><div class="tile-lbl">Alerts</div><div class="stat-val">' +
+        alerts + '</div><div class="tile-sub">' + (alerts ? "not yet acknowledged" : "none waiting") + "</div></div></article>" +
+      '<article class="stat ' + lc.level + '">' + icon("thermo", "stat-ic") + '<div><div class="tile-lbl">Cold chain</div><div class="stat-val">' +
+        (vf && vf.temp_c !== null ? vf.temp_c.toFixed(1) + " °C" : "-") + '</div><div class="tile-sub">vaccine fridge, safe 2-8 °C</div></div></article>');
+
+    var lines = (st.lifelines || []).slice().sort(function (a, b) { return C.levelRank(b.level) - C.levelRank(a.level); });
+    setHtml("n-lifelines", lines.map(function (l) {
       var foot;
       if (l.level === "green") foot = "";
       else if (l.acked) foot = '<span class="acked-note">Acknowledged - still being watched</span>';
@@ -200,490 +333,149 @@
         '<div class="life-top"><span class="life-label">' + esc(l.label) + '</span>' +
         '<span class="chip ' + l.level + '">' + C.levelWord(l.level) + '</span></div>' +
         '<div class="life-msg">' + esc(l.message) + '</div>' +
-        (l.detail && l.level !== "green" ? '<div class="life-detail">' + esc(l.detail) + '</div>' : "") +
-        '<div class="life-foot">' + foot + (l.alarms > 1 ? '<span class="muted">+' + (l.alarms - 1) + ' more</span>' : "") + '</div>' +
-        '</article>';
-    }).join("");
-    var box = $("n-lifelines");
-    if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+        (l.detail && l.level !== "green" && l.detail !== l.message ? '<div class="life-detail">' + esc(l.detail) + '</div>' : "") +
+        (foot || l.alarms > 1 ? '<div class="life-foot">' + foot + (l.alarms > 1 ? '<span class="muted">+' + (l.alarms - 1) + ' more</span>' : "") + "</div>" : "") +
+        "</article>";
+    }).join(""));
 
-    var evs = currentEvents().slice(-9).reverse();
-    var eh = evs.map(function (e) {
+    var evs = currentEvents().slice(-8).reverse();
+    setHtml("n-events", evs.map(function (e) {
       return '<li class="k-' + esc(e.kind) + " s-" + esc(e.severity) + '"><time>' + esc(e.clock) + '</time><span class="dot"></span><span>' +
         esc(e.text) + "</span></li>";
-    }).join("") || '<li><span></span><span></span><span class="muted">Nothing yet.</span></li>';
-    var eb = $("n-events");
-    if (eb.dataset.html !== eh) { eb.innerHTML = eh; eb.dataset.html = eh; }
+    }).join("") || '<li><span></span><span></span><span class="muted">Nothing yet.</span></li>');
 
-    var svc = st.alarm_service || {};
-    var svcText = !svc.present ? "not running" :
-      (svc.alive ? "running (process " + svc.pid + ")" : "DOWN - restarting") +
-      (svc.restarts ? " · restarted " + svc.restarts + "×, back in " + (svc.last_restart_ms || 0).toFixed(1) + " ms" : "");
-    var lat = st.alarm_latency_us || {};
-    var facts = [
-      ["Alarm service", svcText],
-      ["Alarms delivered", svc.present ? (svc.delivered + (svc.pending ? " (" + svc.pending + " waiting)" : "")) : "-"],
-      ["Alarm response", lat.count ? C.fmtUs(lat.avg) + " average, worst " + C.fmtUs(lat.max) : "-"],
-      ["Evidence log", (st.ledger ? st.ledger.entries + " sealed entries" : "-")],
-      ["Safety brain", st.rt_brain ? "real-time priority" : "normal priority"],
-      ["Messaging", st.ipc]
-    ];
-    var fh = facts.map(function (f) { return "<dt>" + esc(f[0]) + "</dt><dd>" + esc(f[1]) + "</dd>"; }).join("");
-    var fb = $("n-facts");
-    if (fb.dataset.html !== fh) { fb.innerHTML = fh; fb.dataset.html = fh; }
-  }
-
-  /* ---------------- district view ---------------- */
-
-  function districtList() {
-    var list = [];
-    if (S.mode === "live" && S.live) list.push({ id: "live", status: S.live, live: true, place: "this guardian" });
-    S.order.forEach(function (id) {
-      var r;
-      if (S.mode === "live") r = replayStatus(id, S.districtT || 0, true);
-      else r = replayStatus(id, S.t, id !== S.selected);
-      if (!r) return;
-      list.push({ id: id, status: withAcks(r.status), live: false, place: r.clinic.meta.place || "" });
+    // battery through the night so far
+    var dur = st.duration_min || 720, tw = 400, th = 150, pad = 30, lvl = (cs.by.power || {}).level;
+    var pts = hist.filter(function (f) { return f.power; }).map(function (f) {
+      return [pad + f.sim_minute / dur * (tw - pad - 8), 10 + (1 - f.power.battery_soc) * (th - 34)];
     });
-    return C.sortClinics(list);
+    var tr = '<path d="M' + pad + " 10H" + (tw - 8) + "M" + pad + " " + (10 + (th - 34) / 2) + "H" + (tw - 8) + "M" + pad + " " + (th - 24) + "H" + (tw - 8) + '" class="grid-l"/>' +
+      '<text x="0" y="14" class="ax">100%</text><text x="6" y="' + (14 + (th - 34) / 2) + '" class="ax">50%</text><text x="12" y="' + (th - 20) + '" class="ax">0%</text>';
+    [0, 0.25, 0.5, 0.75, 1].forEach(function (f) {
+      tr += '<text x="' + (pad + f * (tw - pad - 8)).toFixed(0) + '" y="' + (th - 4) + '" class="ax" text-anchor="middle">' + C.clockFromMinute(st.start_of_day || 0, Math.round(f * dur)) + "</text>";
+    });
+    if (pts.length > 1) {
+      var d = pts.map(function (q, i) { return (i ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1); }).join("");
+      tr += '<path d="' + d + "L" + pts[pts.length - 1][0].toFixed(1) + " " + (th - 24) + "L" + pts[0][0].toFixed(1) + " " + (th - 24) + 'Z" class="trend-fill ' + lvl + '"/>' +
+        '<path d="' + d + '" class="trend-line ' + lvl + '"/>' +
+        '<circle cx="' + pts[pts.length - 1][0].toFixed(1) + '" cy="' + pts[pts.length - 1][1].toFixed(1) + '" r="4" class="trend-dot ' + lvl + '"/>';
+    }
+    setHtml("h-trend", tr);
+
+    var o2 = devOf(st, "oxygen");
+    var meds = st.medicine || [], okMeds = meds.filter(function (m) { return m.stock > m.reorder_at && !m.expired_units && !m.failed_packs; }).length;
+    var rows = [
+      ["bolt", "Battery", p.battery_soc || 0, pct(p.battery_soc), (cs.by.power || {}).level],
+      ["o2", "Oxygen purity", o2 && o2.o2_purity ? o2.o2_purity / 100 : 0, o2 && o2.o2_purity ? Math.round(o2.o2_purity) + "%" : "-", (cs.by.oxygen || {}).level],
+      ["pill", "Medicines above reorder level", meds.length ? okMeds / meds.length : 0, okMeds + " of " + meds.length, (cs.by.medicine || {}).level],
+      ["snow", "Cold chain", lc.level === "green" ? 1 : lc.level === "amber" ? 0.5 : 0.15, lc.level === "green" ? "in range" : C.levelWord(lc.level), lc.level]
+    ];
+    setHtml("h-levels", rows.map(function (r) {
+      return '<div class="lvl">' + icon(r[0]) + '<span class="lvl-name">' + esc(r[1]) + '</span><span class="lvl-bar"><i class="' + r[4] + '" style="width:' +
+        Math.round(Math.max(0.03, Math.min(1, r[2])) * 100) + '%"></i></span><b class="' + r[4] + '">' + esc(r[3]) + "</b></div>";
+    }).join(""));
+
+    var ins = cs.worst === "green" ? "All four lifelines are normal." +
+      (p.source === "battery" && p.runtime_h ? " The battery would carry the protected machines for about " + (p.runtime_h > 48 ? "48+" : p.runtime_h.toFixed(1)) + " hours." : "") :
+      C.topProblem(st) + ".";
+    setHtml("h-insight", icon("alert") + "<b>Insight:</b> <span>" + esc(ins) + "</span>");
+    $("h-live-sub").textContent = "· " + st.clock;
+    if (isWide()) drawIso("h", st, true);
   }
 
-  function renderDistrict() {
-    var html = districtList().map(function (c) {
-      var st = c.status, worst = "green";
-      (st.lifelines || []).forEach(function (l) { if (C.levelRank(l.level) > C.levelRank(worst)) worst = l.level; });
-      var lines = (st.lifelines || []).map(function (l) {
-        return '<span class="cc-line ' + l.level + '"><i></i>' + esc(l.label.replace(" & newborn", "")) + "</span>";
-      }).join("");
-      return '<button class="clinic-card ' + worst + '" data-clinic="' + esc(c.id) + '">' +
-        '<div class="cc-head"><div><div class="cc-name">' + esc(st.clinic.name) + '</div><div class="cc-place">' + esc(c.place) + '</div></div>' +
-        '<div class="cc-clock">' + esc(st.clock) + '<div class="cc-src' + (c.live ? " live" : "") + '">' + (c.live ? "LIVE" : "REPLAY") + "</div></div></div>" +
-        '<div class="cc-top">' + esc(C.topProblem(st)) + "</div>" +
-        '<div class="cc-lines">' + lines + "</div>" +
-        '<div class="cc-foot"><span>' + esc(powerLine(st)) + "</span></div>" +
-        "</button>";
-    }).join("");
-    var box = $("d-list");
-    if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
-    renderDistrictSat();
+  function isWide() { return window.matchMedia ? window.matchMedia("(min-width: 1100px)").matches : false; }
+
+  /* ---------------- 2 power cut: the clinic at night ---------------- */
+
+  var ISO = {};
+  function drawIso(key, st, compact) {
+    var svg = $(key + "-iso");
+    if (!svg || !window.CGIso) return;
+    if (!ISO[key]) ISO[key] = window.CGIso.make(svg, { compact: compact });
+    var now = Date.now(), cut = {};
+    Object.keys(S.cutUntil).forEach(function (id) { if (S.cutUntil[id] > now) cut[id] = true; });
+    ISO[key].update(st, { cut: cut });
   }
 
-  /* ---------------- satellite maps (MapLibre + EOxCloudless) ---------------- */
+  function gridLostClock() {
+    if (S.mode === "live") return S.liveGridLost;
+    var r = replayStatus(S.selected, S.t, false);
+    if (!r) return null;
+    var i = r.index;
+    while (i > 0 && r.clinic.frames[i - 1].power && r.clinic.frames[i - 1].power.source === "battery") i--;
+    return r.clinic.frames[i].clock;
+  }
 
-  var SAT = { d: undefined, d3: undefined };
+  function renderPower() {
+    var st = currentStatus();
+    if (!st) return;
+    var p = st.power || {}, now = Date.now();
+    var changes = C.loadChanges(S.prevPower, st);
+    changes.cut.forEach(function (id) { S.cutUntil[id] = now + 2400; });
+    changes.back.forEach(function (id) { delete S.cutUntil[id]; });
+    drawIso("p", st, false);
 
-  // a map is made the first time its view is on screen; null means no
-  // MapLibre/WebGL here, so the plain drawing stays
+    var onBat = p.source === "battery", surge = !!(p.isolated || (p.grid_v && p.grid_v > 260));
+    var banner;
+    if (surge) banner = '<b class="t">' + esc(st.clock) + '</b> - <span class="amber">Surge on the grid (' + Math.round(p.grid_v || 0) + ' V).</span> The guardian has cut the clinic off the grid and runs it on the battery.';
+    else if (onBat) banner = '<b class="t">' + esc(gridLostClock() || st.clock) + '</b> - <span class="green">Grid power lost.</span> Guardian protecting life-critical equipment.';
+    else if (p.source === "grid") banner = '<b class="t">' + esc(st.clock) + '</b> - Mains power on. Every machine is running and the battery is ' + ((p.battery_soc || 0) < 0.999 ? "charging." : "full.");
+    else banner = '<b class="t">' + esc(st.clock) + '</b> - <span class="red">No power source.</span>';
+    setHtml("p-banner", icon("shield", "banner-logo") + '<div class="banner-txt">' + banner + "</div>");
+
+    var loads = (st.loads || []).filter(function (l) { return l.id !== "guardian"; })
+      .slice().sort(function (a, b) { return a.tier_n - b.tier_n; });
+    var n = 0;
+    setHtml("p-prio", loads.map(function (l) {
+      var prot = l.tier === "life-support" || l.tier === "cold-chain";
+      var state = l.on ? "ON" : l.coasting ? "RESTING" : "CUT";
+      var cls = l.on ? (prot && onBat ? "on prio" : "on") : l.coasting ? "coast" : "cut";
+      var why = l.on ? (prot ? "protected - " + l.tier.replace("-", " ") : l.tier) : l.coasting ? "fridge holds its cold, power saved" : l.why;
+      return '<li class="' + cls + '"><span class="pn">' + (prot ? ++n : "×") + '</span><span class="pl"><b>' + esc(l.label) +
+        "</b><small>" + esc(why) + '</small></span><span class="ps">' + state + "</span></li>";
+    }).join(""));
+
+    var hrs = p.runtime_h !== null && p.runtime_h !== undefined ? (p.runtime_h > 48 ? "48+" : p.runtime_h.toFixed(1)) : null;
+    var main = onBat ? '<span class="big">' + (hrs || "-") + "</span> hours protected" :
+      p.source === "grid" ? '<span class="big">' + Math.round((p.battery_soc || 0) * 100) + "%</span> charged, standing by" : '<span class="big">0</span> hours';
+    var soc = p.battery_soc || 0;
+    setHtml("p-battery",
+      '<div class="bb-left">' + icon("battery", "bb-ic " + (soc < 0.25 ? "red" : soc < 0.5 ? "amber" : "green")) +
+      '<div><div class="tile-lbl">Battery ' + pct(soc) + (p.load_w ? " · " + Math.round(p.load_w) + " W in use" : "") +
+      (p.solar_w > 1 ? " · solar " + Math.round(p.solar_w) + " W" : "") + '</div><div class="bb-main">' + main + "</div></div></div>" +
+      '<div class="bb-right">' + icon("shield", "bb-logo") + '<div><b>Clinic Guardian</b><div class="green small">Keeping critical care online</div></div>' +
+      '<svg class="pulse" viewBox="0 0 120 30"><path d="M0 15H38L44 5L52 25L58 10L63 15H120"/></svg></div>');
+
+    var cap = "";
+    var MACH = window.CGIso ? window.CGIso.MACHINES : {};
+    var lbl = function (id) { return MACH[id] ? MACH[id].label : id; };
+    if (changes.cut.length) {
+      var why = (st.loads || []).filter(function (l) { return l.id === changes.cut[0]; })[0];
+      cap = "<b>Cut by triage:</b> " + esc(changes.cut.map(lbl).join(", ")) + (why && why.why ? " - " + esc(why.why) : "") + ". The power goes to oxygen, the incubator and the fridges.";
+    } else if (changes.back.length) {
+      cap = "<b>Power back:</b> " + esc(changes.back.map(lbl).join(", ")) + ".";
+    }
+    if (cap) { S.lastCaption = cap; S.captionAt = now; }
+    if (S.lastCaption && now - S.captionAt > 9000) S.lastCaption = "";
+    setHtml("m-caption", S.lastCaption || "");
+    S.prevPower = st;
+  }
+
+  /* ---------------- 3 district ---------------- */
+
+  var SAT = { d3: undefined };
   function satFor(key, boxId, onClinic) {
     if (SAT[key] !== undefined) return SAT[key];
     var box = $(boxId);
     if (!box || !window.CGSatMap || !window.CG_DISTRICT) { SAT[key] = null; return null; }
     box.hidden = false;
-    if (!box.clientWidth) { box.hidden = true; return null; }   // view not on screen yet
-    SAT[key] = window.CGSatMap.make(box, { onClinic: onClinic }) ||
-               window.CGSatMap.makeStill(box, { onClinic: onClinic });
+    if (!box.clientWidth) { box.hidden = true; return null; }
+    SAT[key] = window.CGSatMap.make(box, { onClinic: onClinic }) || window.CGSatMap.makeStill(box, { onClinic: onClinic });
     if (!SAT[key]) box.hidden = true;
     return SAT[key];
   }
 
-  function siteOf(id) {
-    var D = window.CG_DISTRICT;
-    if (!D) return null;
-    for (var i = 0; i < D.clinics.length; i++) if (D.clinics[i].id === id) return D.clinics[i];
-    return null;
-  }
-
-  function renderDistrictSat() {
-    var panel = $("d-sat-panel");
-    if (!panel) return;
-    if (SAT.d === undefined) panel.hidden = false;
-    var m = satFor("d", "d-sat", function (id) {
-      if (S.mode === "replay") selectClinic(id, false);
-      showView("nurse");
-    });
-    if (!m) { if (SAT.d === null) panel.hidden = true; return; }
-    setHtml("d-sat-why", m.still ? "Still picture: zoom and pan need a browser with WebGL." : "");
-    var pins = [];
-    districtList().forEach(function (c) {
-      var site = siteOf(c.id);
-      if (!site) return;
-      var worst = "green";
-      (c.status.lifelines || []).forEach(function (l) { if (C.levelRank(l.level) > C.levelRank(worst)) worst = l.level; });
-      var hit = (c.status.lifelines || []).filter(function (l) { return l.level !== "green"; })
-        .map(function (l) { return l.label.replace(" & newborn", ""); });
-      pins.push({ id: c.id, name: site.short, lat: site.lat, lon: site.lon, level: worst,
-                  label: hit.length ? hit.join(", ") : "normal" });
-    });
-    m.update({ clinics: pins, moves: [] });
-  }
-
-  function renderNetworkSat(D, v) {
-    var m = satFor("d3", "d3-sat", null);
-    if (!m) return false;
-    $("d3-map").style.display = "none";
-    m.update({
-      clinics: v.rows.map(function (r) {
-        var c = D.clinics[r.clinic], low = null;
-        r.cells.forEach(function (x) { if (!low || x.cover < low.cover) low = x; });
-        var label = !low ? "" : low.stock === 0 ? D.items[low.item].name + " out" :
-          D.items[low.item].name + " " + (low.cover >= 99 ? "99+" : low.cover.toFixed(low.cover < 10 ? 1 : 0)) + " days";
-        return { id: c.id, name: c.short, lat: c.lat, lon: c.lon, level: r.level, label: label };
-      }),
-      moves: v.transfers.map(function (t) {
-        var a = D.clinics[t.from], b = D.clinics[t.to];
-        return { from: [a.lon, a.lat], to: [b.lon, b.lat], qty: t.qty };
-      })
-    });
-    return true;
-  }
-
-  /* ---------------- clinic map ---------------- */
-
-  // where each load sits on the floor plan
-  var MACHINES = {
-    delivery_lights: { x: 548, y: 82, room: "Delivery room", label: "Delivery lights" },
-    incubator:       { x: 548, y: 142, room: "Delivery room", label: "Newborn incubator", dev: "incubator" },
-    oxygen:          { x: 788, y: 112, room: "Oxygen", label: "Oxygen concentrator", dev: "oxygen" },
-    vaccine_fridge:  { x: 548, y: 272, room: "Cold room", label: "Vaccine fridge", dev: "vaccine_fridge" },
-    blood_fridge:    { x: 548, y: 332, room: "Cold room", label: "Blood fridge", dev: "blood_fridge" },
-    sterilizer:      { x: 788, y: 302, room: "Sterilizing", label: "Sterilizer" },
-    office:          { x: 548, y: 492, room: "Office", label: "Office computer" },
-    cooling:         { x: 788, y: 492, room: "Ward", label: "Fans / cooling" }
-  };
-  var ROOMS = [
-    { name: "Delivery room", x: 520, y: 24, w: 222, h: 176 },
-    { name: "Oxygen", x: 758, y: 24, w: 222, h: 176 },
-    { name: "Cold room", x: 520, y: 214, w: 222, h: 176 },
-    { name: "Sterilizing", x: 758, y: 214, w: 222, h: 176 },
-    { name: "Office", x: 520, y: 404, w: 222, h: 172 },
-    { name: "Ward", x: 758, y: 404, w: 222, h: 172 }
-  ];
-  var CTRL = { x: 300, y: 262, w: 150, h: 76 };
-  var SRC = {
-    grid: { x: 40, y: 70, label: "Grid" },
-    solar: { x: 40, y: 262, label: "Solar panel" },
-    battery: { x: 40, y: 454, label: "Battery bank" }
-  };
-  var NODE_W = 170, NODE_H = 44, SRC_W = 170, SRC_H = 76;
-
-  function svgEl(tag, attrs, parent) {
-    var e = document.createElementNS("http://www.w3.org/2000/svg", tag);
-    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
-    if (parent) parent.appendChild(e);
-    return e;
-  }
-  function text(parent, x, y, str, cls) {
-    var t = svgEl("text", { x: x, y: y }, parent);
-    if (cls) t.setAttribute("class", cls);
-    t.textContent = str;
-    return t;
-  }
-  function wire(parent, id, d) {
-    var g = svgEl("g", { id: "w-" + id, "class": "w" }, parent);
-    svgEl("path", { d: d, "class": "wire" }, g);
-    svgEl("path", { d: d, "class": "flow" }, g);
-    return g;
-  }
-
-  function buildMap(st) {
-    var svg = $("map");
-    while (svg.firstChild) svg.removeChild(svg.firstChild);
-    var defs = svgEl("defs", {}, svg);
-    var f = svgEl("filter", { id: "glow", x: "-50%", y: "-50%", width: "200%", height: "200%" }, defs);
-    svgEl("feGaussianBlur", { stdDeviation: "2.5", result: "b" }, f);
-    var m = svgEl("feMerge", {}, f);
-    svgEl("feMergeNode", { "in": "b" }, m);
-    svgEl("feMergeNode", { "in": "SourceGraphic" }, m);
-
-    ROOMS.forEach(function (r) {
-      svgEl("rect", { x: r.x, y: r.y, width: r.w, height: r.h, rx: 10, "class": "room" }, svg);
-      text(svg, r.x + 14, r.y + 24, r.name, "room-title");
-    });
-    var wires = svgEl("g", {}, svg);
-    // sources -> controller
-    Object.keys(SRC).forEach(function (k) {
-      var s = SRC[k], x1 = s.x + SRC_W, y1 = s.y + SRC_H / 2, x2 = CTRL.x, y2 = CTRL.y + CTRL.h / 2;
-      wire(wires, "src-" + k, "M" + x1 + " " + y1 + " C " + (x1 + 60) + " " + y1 + ", " + (x2 - 60) + " " + y2 + ", " + x2 + " " + y2);
-    });
-    // controller -> machines: each wire runs down its own lane of the power
-    // bus, then along a corridor between the rooms, so no line crosses a machine
-    var CORRIDOR = { oxygen: 12, sterilizer: 207, cooling: 397 }, lane = 0, rlane = 0;
-    (st.loads || []).forEach(function (l) {
-      var mpos = MACHINES[l.id];
-      if (!mpos) return;
-      var x1 = CTRL.x + CTRL.w, y1 = CTRL.y + CTRL.h / 2, x2 = mpos.x, y2 = mpos.y + NODE_H / 2;
-      var trunk = 466 + 6 * lane++, d;
-      if (x2 > 700) {
-        var cx = 747 + 3 * rlane++, cy = CORRIDOR[l.id] !== undefined ? CORRIDOR[l.id] : y2;
-        d = "M" + x1 + " " + y1 + " H " + trunk + " V " + cy + " H " + cx + " V " + y2 + " H " + x2;
-      } else {
-        d = "M" + x1 + " " + y1 + " H " + trunk + " V " + y2 + " H " + x2;
-      }
-      wire(wires, l.id, d);
-    });
-    // source nodes
-    Object.keys(SRC).forEach(function (k) {
-      var s = SRC[k], g = svgEl("g", { id: "n-src-" + k, "class": "node src" }, svg);
-      svgEl("rect", { x: s.x, y: s.y, width: SRC_W, height: SRC_H, rx: 12 }, g);
-      text(g, s.x + 16, s.y + 28, s.label);
-      text(g, s.x + 16, s.y + 52, "-", "sub").id = "t-src-" + k;
-      if (k === "battery") {
-        svgEl("rect", { x: s.x + 16, y: s.y + 60, width: SRC_W - 32, height: 6, rx: 3, fill: "#1d2c36" }, g);
-        svgEl("rect", { x: s.x + 16, y: s.y + 60, width: 0, height: 6, rx: 3, "class": "bat-fill", id: "bat-fill" }, g);
-      }
-    });
-    // controller
-    var cg = svgEl("g", { "class": "node ctrl" }, svg);
-    svgEl("rect", { x: CTRL.x, y: CTRL.y, width: CTRL.w, height: CTRL.h, rx: 12 }, cg);
-    text(cg, CTRL.x + 16, CTRL.y + 30, "Guardian");
-    text(cg, CTRL.x + 16, CTRL.y + 52, "power triage", "sub").id = "t-ctrl";
-    // machines
-    (st.loads || []).forEach(function (l) {
-      var mpos = MACHINES[l.id];
-      if (!mpos) return;
-      var g = svgEl("g", { id: "n-" + l.id, "class": "node" }, svg);
-      svgEl("rect", { x: mpos.x, y: mpos.y, width: NODE_W, height: NODE_H, rx: 9 }, g);
-      text(g, mpos.x + 12, mpos.y + 19, mpos.label);
-      text(g, mpos.x + 12, mpos.y + 36, "", "sub").id = "t-" + l.id;
-    });
-    text(svg, CTRL.x, CTRL.y + CTRL.h + 22, "", "tag teal").id = "t-mode";
-    text(svg, SRC.grid.x, SRC.grid.y - 12, "", "tag red").id = "t-grid-tag";
-  }
-
-  function setClass(el, cls, on) { if (el) el.classList.toggle(cls, !!on); }
-
-  function deviceText(st, id) {
-    var dev = (st.devices || []).filter(function (d) { return d.id === id; })[0];
-    if (!dev) return null;
-    if (id === "oxygen") return { txt: (dev.o2_purity !== null ? Math.round(dev.o2_purity) + "% O₂" : "--") + " · " + (dev.flow_lpm || 0).toFixed(0) + " L/min", dev: dev,
-      bad: dev.o2_purity !== null && dev.o2_purity < 82, warn: dev.o2_purity !== null && dev.o2_purity < 87 };
-    if (dev.temp_c === null || !dev.sensor_ok) return { txt: "no reading", dev: dev, warn: true };
-    var out = dev.temp_c < dev.safe_lo || dev.temp_c > dev.safe_hi;
-    return { txt: dev.temp_c.toFixed(1) + " °C" + (dev.door_open ? " · door open" : ""), dev: dev, bad: out, warn: dev.door_open };
-  }
-
-  function renderMap() {
-    var st = currentStatus();
-    if (!st) return;
-    var clinicId = st.clinic.id;
-    if (S.mapClinic !== clinicId) { buildMap(st); S.mapClinic = clinicId; S.prevForMap = null; S.cutUntil = {}; }
-    $("m-name").textContent = st.clinic.name + " · " + st.clock;
-    var flows = C.powerFlows(st), p = st.power || {};
-    var now = Date.now();
-    var changes = C.loadChanges(S.prevForMap, st);
-    changes.cut.forEach(function (id) { S.cutUntil[id] = now + 2400; });
-    changes.back.forEach(function (id) { delete S.cutUntil[id]; });
-
-    // sources
-    var g = $("w-src-grid"), gn = $("n-src-grid");
-    setClass(g, "live", flows.grid); setClass(g, "surge", flows.surge);
-    setClass(gn, "live", flows.grid); setClass(gn, "surge", flows.surge);
-    $("t-src-grid").textContent = !p.grid_ok ? "off" : flows.surge ? Math.round(p.grid_v) + " V - isolated" :
-      (p.grid_connected ? Math.round(p.grid_v || 230) + " V" : "disconnected");
-    $("t-grid-tag").textContent = flows.surge ? "SURGE - GRID ISOLATED" : "";
-    var so = $("w-src-solar");
-    setClass(so, "live", flows.solar); setClass($("n-src-solar"), "live", flows.solar);
-    $("t-src-solar").textContent = p.solar_w > 1 ? Math.round(p.solar_w) + " W" : "night - 0 W";
-    var b = $("w-src-battery");
-    setClass(b, "live", flows.battery); setClass(b, "prio", flows.battery); setClass($("n-src-battery"), "live", flows.battery);
-    $("t-src-battery").textContent = pct(p.battery_soc) + (flows.battery ? " · supplying" : flows.charging ? " · charging" : " · standby");
-    var fill = $("bat-fill");
-    if (fill) {
-      fill.setAttribute("width", Math.max(0, Math.min(1, p.battery_soc || 0)) * (SRC_W - 32));
-      fill.style.fill = (p.battery_soc || 0) < 0.25 ? "var(--red)" : (p.battery_soc || 0) < 0.5 ? "var(--amber)" : "var(--teal)";
-    }
-    var onBattery = p.source === "battery";
-    $("t-ctrl").textContent = onBattery ? "on battery - triage on" : p.source === "grid" ? "grid - all loads on" : "no power";
-    $("t-mode").textContent = onBattery ? "LIFE-CRITICAL FIRST" : "";
-
-    // machines
-    (st.loads || []).forEach(function (l) {
-      var w = $("w-" + l.id), n = $("n-" + l.id), t = $("t-" + l.id);
-      if (!w || !n) return;
-      var cutting = S.cutUntil[l.id] && S.cutUntil[l.id] > now;
-      var priority = l.on && onBattery && (l.tier === "life-support" || l.tier === "cold-chain");
-      setClass(w, "live", l.on);
-      setClass(w, "prio", priority);
-      setClass(w, "coast", !l.on && l.coasting);
-      setClass(w, "cut", !l.on && cutting);
-      setClass(n, "off", !l.on && !l.coasting);
-      var info = MACHINES[l.id].dev ? deviceText(st, MACHINES[l.id].dev) : null;
-      setClass(n, "bad", info && info.bad);
-      setClass(n, "warn", info && !info.bad && info.warn);
-      var sub;
-      if (!l.on) sub = l.coasting ? "resting - holding its cold" : "OFF - cut by triage";
-      else sub = info ? info.txt : (l.watts ? Math.round(l.watts) + " W" : "on");
-      if (l.on && info && l.coasting === false && info.txt) sub = info.txt;
-      t.textContent = sub;
-    });
-
-    // caption: what just happened
-    var cap = "";
-    if (changes.cut.length) {
-      var names = changes.cut.map(function (id) { return MACHINES[id] ? MACHINES[id].label : id; });
-      var why = (st.loads || []).filter(function (l) { return l.id === changes.cut[0]; })[0];
-      cap = "<b>Cut by triage:</b> " + esc(names.join(", ")) + (why && why.why ? " - " + esc(why.why) : "") + ". Power goes to oxygen, the incubator and the fridges.";
-    } else if (changes.back.length) {
-      cap = "<b>Power back:</b> " + esc(changes.back.map(function (id) { return MACHINES[id] ? MACHINES[id].label : id; }).join(", ")) + ".";
-    } else if (flows.surge) {
-      cap = "<b>Surge on the grid (" + Math.round(p.grid_v) + " V).</b> The guardian has isolated the grid and runs the clinic from the battery.";
-    }
-    if (cap) { S.lastCaption = cap; S.captionAt = now; }
-    if (S.lastCaption && now - (S.captionAt || 0) > 9000 && !flows.surge) S.lastCaption = "";
-    var cb = $("m-caption");
-    if (cb.dataset.html !== (S.lastCaption || "")) { cb.innerHTML = S.lastCaption || ""; cb.dataset.html = S.lastCaption || ""; }
-    S.prevForMap = st;
-  }
-
-  /* ---------------- latency panel ---------------- */
-
-  function histHtml(stats) {
-    return '<div class="hist">' + C.histogramBars(stats).map(function (r) {
-      return '<div class="row"><span class="lbl">' + esc(r.label) + '</span><span><i class="bar" style="display:block;width:' +
-        (r.width * 100).toFixed(1) + '%"></i></span><span class="n">' + r.count + "</span></div>";
-    }).join("") + "</div>";
-  }
-
-  function runCard(run, cls) {
-    if (!run) return "";
-    var l = run.latency;
-    return '<div class="panel lat-card ' + cls + '"><h3>' + esc(run.title) + '</h3>' +
-      '<div class="pol">' + esc(run.policy) + ", priority " + run.priority + " · " + l.count + " alarms</div>" +
-      (run.rt_requested && !run.rt_granted ? '<div class="warn-box">Real-time priority was refused on this machine, so this run used normal priority.</div>' : "") +
-      '<div class="big"><div class="worst"><b>' + C.fmtUs(l.max_us) + '</b><span>worst case</span></div>' +
-      '<div><b>' + C.fmtUs(l.avg_us) + '</b><span>average</span></div>' +
-      '<div><b>' + C.fmtUs(l.p99_us) + '</b><span>99% within</span></div>' +
-      '<div><b>' + C.fmtUs(l.min_us) + '</b><span>best</span></div></div>' +
-      histHtml(l) + "</div>";
-  }
-
-  function renderLatency() {
-    var src = $("l-sources"), body = $("l-body");
-    if (!S.latencySets.length) {
-      src.innerHTML = "";
-      body.innerHTML = '<div class="panel">No latency results yet. Run <code>cg-latency --js dashboard/data/latency.js</code>.</div>';
-      return;
-    }
-    src.innerHTML = S.latencySets.length > 1 ? S.latencySets.map(function (s) {
-      return '<button data-lat="' + s.key + '" aria-pressed="' + (s.key === S.latencyKey) + '">' + esc(s.label) + "</button>";
-    }).join("") : "";
-    var set = S.latencySets.filter(function (s) { return s.key === S.latencyKey; })[0] || S.latencySets[0];
-    var sum = C.latencySummary(set.data);
-    var n = sum.normal, rt = sum.realtime;
-    var maxW = Math.max(n ? n.latency.max_us : 0, rt ? rt.latency.max_us : 0, 1);
-    var logw = function (v) { return Math.max(2, Math.log10(1 + v) / Math.log10(1 + maxW) * 100); };
-    var cmp = (n && rt) ? '<div class="panel compare"><h2>Worst case, side by side</h2>' +
-      '<div class="row"><span>Normal priority</span><span><i class="bar normal" style="display:block;width:' + logw(n.latency.max_us).toFixed(1) + '%"></i></span><span class="v">' + C.fmtUs(n.latency.max_us) + "</span></div>" +
-      '<div class="row"><span>Real-time priority</span><span><i class="bar realtime" style="display:block;width:' + logw(rt.latency.max_us).toFixed(1) + '%"></i></span><span class="v">' + C.fmtUs(rt.latency.max_us) + "</span></div>" +
-      (sum.ratio ? '<div class="note">With real-time priority the slowest alarm was <b>' + sum.ratio.toFixed(0) + "×</b> faster. Bar lengths use a log scale.</div>" : "") +
-      "</div>" : "";
-    body.innerHTML = '<div class="measured">Measured on: <b>' + esc(sum.measuredOn) + "</b></div>" +
-      '<div class="lat-grid">' + runCard(n, "normal") + runCard(rt, "realtime") + "</div>" + cmp +
-      '<div class="note">' + sum.samples + " alarms per run, one sensor reading every " + set.data.period_us + " µs" +
-      (sum.noise ? ", with " + sum.noiseThreads + " low-priority tasks keeping every CPU busy" : ", no CPU flood") +
-      ". Clock: CLOCK_MONOTONIC. Messaging: " + esc(sum.ipc) + ". Recorded " + esc(sum.when) +
-      ". These are measured numbers, not estimates; the sensors are simulated but the timing is real. Results from one machine are not a promise for another.</div>";
-  }
-
-  /* ---------------- player ---------------- */
-
-  function selectedLen() { var c = S.clinics[S.selected]; return c ? c.len : 0; }
-
-  function syncPlayer() {
-    var st = currentStatus();
-    $("p-play").textContent = S.playing ? "❚❚" : "▶";
-    $("p-play").setAttribute("aria-label", S.playing ? "Pause" : "Play");
-    var slider = $("p-time");
-    slider.max = selectedLen();
-    if (document.activeElement !== slider) slider.value = Math.floor(S.t);
-    $("p-clock").textContent = st ? st.clock : "--:--";
-    var c = S.clinics[S.selected];
-    $("p-scen").textContent = c ? c.meta.scenario + " · replay of a recorded run" : "";
-  }
-
-  function setupPlayer() {
-    var sel = $("p-clinic");
-    sel.innerHTML = S.order.map(function (id) {
-      var c = S.clinics[id];
-      return '<option value="' + esc(id) + '">' + esc((c.meta.clinic_name || id) + " - " + c.meta.scenario) + "</option>";
-    }).join("");
-    sel.value = S.selected;
-    sel.addEventListener("change", function () { selectClinic(sel.value, true); });
-    $("p-speed").value = String(S.speed);
-    if ($("p-speed").value !== String(S.speed)) {
-      var o = document.createElement("option"); o.value = S.speed; o.textContent = S.speed + " min/s";
-      $("p-speed").appendChild(o); $("p-speed").value = String(S.speed);
-    }
-    $("p-speed").addEventListener("change", function () { S.speed = parseFloat($("p-speed").value) || 4; });
-    $("p-play").addEventListener("click", togglePlay);
-    $("p-time").addEventListener("input", function () { S.t = parseFloat($("p-time").value) || 0; S.prevForMap = null; render(); });
-    document.addEventListener("keydown", function (e) {
-      if (e.code === "Space" && e.target === document.body) { e.preventDefault(); togglePlay(); }
-    });
-  }
-
-  function togglePlay() {
-    if (!S.playing && S.t >= selectedLen()) { S.t = 0; S.acked = {}; S.prevForMap = null; }
-    S.playing = !S.playing;
-    syncPlayer();
-  }
-
-  function selectClinic(id, restart) {
-    if (!S.clinics[id]) return;
-    S.selected = id;
-    if (restart) { S.t = 0; S.acked = {}; S.playing = true; }
-    $("p-clinic").value = id;
-    S.prevForMap = null;
-    render();
-  }
-
-
-  /* ---------------- medicines view (Layer 3) ---------------- */
-
-  function setHtml(id, html) {
-    var el = $(id);
-    if (el && el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
-  }
-
-  function renderStore() {
-    var st = currentStatus();
-    if (!st) return;
-    $("s-name").textContent = "Medicine store · " + st.clinic.name + " · " + st.clock;
-    var meds = st.medicine || [];
-    var flags = C.medicineFlags(meds);
-    setHtml("s-flags", flags.map(function (f) {
-      return '<li class="' + f.level + '"><b>' + esc(f.name) + "</b>: " + esc(f.text) + "</li>";
-    }).join("") || '<li class="green">All medicines in date, in stock and checked.</li>');
-
-    var store = st.store || { scans: 0, scans_failed: 0, notes: 0, recent_scans: [] };
-    $("s-scan-sum").textContent = store.scans + " packs scanned tonight, " + store.scans_failed + " failed · " +
-      store.notes + " signed delivery note" + (store.notes === 1 ? "" : "s") + (store.date ? " · " + store.date : "");
-    setHtml("s-scans", (store.recent_scans || []).slice().reverse().map(function (x) {
-      var good = x.result === "GENUINE";
-      return "<li><time>" + esc(C.clockFromMinute(st.start_of_day || 0, x.minute)) + "</time><span>" +
-        esc(x.item || "unknown product") + (x.lot ? ' <span class="muted">lot ' + esc(x.lot) + "</span>" : "") +
-        '</span><span class="tag ' + (good ? "ok" : "bad") + '">' + esc(C.scanWord(x.result)) + "</span></li>";
-    }).join("") || '<li><span></span><span class="muted">No deliveries scanned yet.</span><span></span></li>');
-
-    setHtml("s-items", meds.map(function (m) {
-      var lvl = (m.failed_packs || m.freeze_exposed || m.heat_exposed || m.stock === 0) ? "red" :
-        (m.stock <= m.reorder_at || m.expired_units) ? "amber" : "";
-      var lots = (m.lots || []).map(function (l) {
-        return '<tr class="' + (l.days_left <= 30 ? "soon" : "") + '"><td>' + esc(l.lot) + "</td><td>" + l.qty +
-          "</td><td>" + esc(C.lotWord(l.days_left)) + "</td></tr>";
-      }).join("");
-      if (m.expired_units)
-        lots += '<tr class="gone"><td>' + esc(m.expired_lot || "expired") + "</td><td>" + m.expired_units + "</td><td>expired</td></tr>";
-      return '<article class="med ' + lvl + '"><div class="med-top"><span class="med-name">' + esc(m.name) +
-        '</span><span class="med-stock">' + m.stock + ' <span class="muted small">' + esc(m.unit || "") + "</span></span></div>" +
-        '<div class="med-use">' + esc(m.use) + " · " + esc(m.store === "shelf" ? "shelf" : "vaccine fridge") +
-        " · reorder at " + m.reorder_at + "</div>" +
-        (lots ? '<table class="lots">' + lots + "</table>" : "") + "</article>";
-    }).join(""));
-  }
-
   var NET_POS = [[130, 70], [270, 55], [150, 205], [70, 140], [345, 150]];
-  // the plain drawing uses the same fictional sites as the satellite map
   (function () {
     var D = window.CG_DISTRICT;
     if (!D || !D.clinics.every(function (c) { return typeof c.lat === "number"; })) return;
@@ -695,110 +487,518 @@
     });
   })();
 
-  function renderNetwork() {
+  function openClinic(id) {
+    if (!S.clinics[id]) return;
+    if (S.mode === "replay") selectClinic(id, false);
+    showView("home");
+  }
+
+  // tonight's state of every recorded clinic (the replays)
+  function tonightList() {
+    var list = [];
+    if (S.mode === "live" && S.live) list.push({ id: "live", status: S.live, live: true });
+    S.order.forEach(function (id) {
+      var r = S.mode === "live" ? replayStatus(id, S.districtT || 0, true) : replayStatus(id, S.t, id !== S.selected);
+      if (r) list.push({ id: id, status: withAcks(r.status), live: false });
+    });
+    return C.sortClinics(list);
+  }
+
+  var RISK = { red: "HIGH", amber: "MEDIUM", green: "LOW" };
+  function coverTxt(D, c) {
+    return c.stock === 0 ? D.items[c.item].name + " out" :
+      D.items[c.item].name + " " + (c.cover >= 99 ? "99+" : c.cover.toFixed(c.cover < 10 ? 1 : 0)) + " days";
+  }
+
+  function renderDistrict() {
     var D = window.CG_DISTRICT;
     if (!D) {
-      setHtml("d3-cmp", '<div class="panel muted">No district month found (dashboard/data/district.js). Run <code>make district</code>.</div>');
+      setHtml("d-list", '<div class="muted">No district month found (dashboard/data/district.js). Run <code>make district</code>.</div>');
       return;
     }
     var day = Math.max(0, Math.min(D.days - 1, Math.floor(S.dDay)));
+    var R = D[S.dRun];
     var v = C.districtDay(D, S.dRun, day);
-    var w = C.districtDay(D, "with_network", day), a = C.districtDay(D, "without_network", day);
     $("d3-day").max = D.days - 1;
     if (String($("d3-day").value) !== String(day)) $("d3-day").value = day;
-    $("d3-date").textContent = v.date;
+    $("d3-date").textContent = v.date + " (simulated)";
     $("d3-daynum").textContent = "day " + (day + 1) + " of " + D.days;
     $("d3-play").textContent = S.dPlaying ? "❚❚" : "▶";
-    document.querySelectorAll(".seg button").forEach(function (b) {
+    document.querySelectorAll(".dist-controls .seg button").forEach(function (b) {
       b.setAttribute("aria-pressed", b.dataset.run === S.dRun ? "true" : "false");
     });
 
+    // clinics by risk
+    var rows = v.rows.map(function (r) {
+      var low = null;
+      r.cells.forEach(function (c) { if (!low || c.cover < low.cover) low = c; });
+      var alerts = R.alerts.filter(function (a) { return a.day <= day && a.clinic === r.clinic; }).length;
+      var series = [];
+      for (var d = 0; d <= day; d++) {
+        var m = Infinity;
+        for (var ii = 0; ii < D.items.length; ii++) m = Math.min(m, R.cover10[d][r.clinic][ii] / 10);
+        series.push(Math.min(m, 30));
+      }
+      return { r: r, low: low, alerts: alerts, series: series };
+    }).sort(function (a, b) {
+      return C.levelRank(b.r.level) - C.levelRank(a.r.level) || a.low.cover - b.low.cover;
+    });
+    setHtml("d-list", rows.map(function (x, i) {
+      var c = D.clinics[x.r.clinic];
+      return '<button class="clinic-card ' + x.r.level + '" data-clinic="' + esc(c.id) + '"><span class="rank">' + (i + 1) + "</span>" +
+        '<span class="cc-main"><span class="cc-name">' + simName(c.name) + '</span><span class="cc-sub">Warnings: ' + x.alerts +
+        " · Lowest: " + esc(coverTxt(D, x.low)) + '</span></span><span class="cc-right"><span class="risk ' + x.r.level + '">' + RISK[x.r.level] + "</span>" +
+        spark(x.series, x.r.level, 70, 22) + "</span></button>";
+    }).join(""));
+
+    // map: satellite where the browser can draw it, else the plain drawing
+    var m = satFor("d3", "d3-sat", function (id) { openClinic(id); });
+    if (m) {
+      $("d3-map").style.display = "none";
+      setHtml("d3-sat-why", m.still ? "Still picture: zoom and pan need a browser with WebGL." : "");
+      m.update({
+        clinics: v.rows.map(function (r) {
+          var c = D.clinics[r.clinic], low = null;
+          r.cells.forEach(function (x) { if (!low || x.cover < low.cover) low = x; });
+          return { id: c.id, name: c.short + " (sim.)", lat: c.lat, lon: c.lon, level: r.level, label: low ? coverTxt(D, low) : "" };
+        }),
+        moves: v.transfers.map(function (t) {
+          var a = D.clinics[t.from], b = D.clinics[t.to];
+          return { from: [a.lon, a.lat], to: [b.lon, b.lat], qty: t.qty };
+        })
+      });
+    } else {
+      var svg = '<defs><marker id="d3-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
+        '<path d="M0 0L10 5L0 10z" fill="#2ee6b0"/></marker></defs>', i, j;
+      for (i = 0; i < D.clinics.length; i++)
+        for (j = i + 1; j < D.clinics.length; j++)
+          if (D.clinics[i].km[j] <= 22)
+            svg += '<line class="road" x1="' + NET_POS[i][0] + '" y1="' + NET_POS[i][1] + '" x2="' + NET_POS[j][0] + '" y2="' + NET_POS[j][1] + '"/>';
+      v.transfers.forEach(function (t) {
+        var f = NET_POS[t.from], to = NET_POS[t.to];
+        var dx = to[0] - f[0], dy = to[1] - f[1], len = Math.sqrt(dx * dx + dy * dy) || 1;
+        var x1 = f[0] + dx / len * 16, y1 = f[1] + dy / len * 16, x2 = to[0] - dx / len * 18, y2 = to[1] - dy / len * 18;
+        var mx = (x1 + x2) / 2 - dy / len * 14, my = (y1 + y2) / 2 + dx / len * 14;
+        svg += '<path class="move" marker-end="url(#d3-arrow)" d="M' + x1.toFixed(1) + " " + y1.toFixed(1) + "Q" + mx.toFixed(1) + " " + my.toFixed(1) +
+          " " + x2.toFixed(1) + " " + y2.toFixed(1) + '"/><text class="qty" x="' + mx.toFixed(1) + '" y="' + my.toFixed(1) + '" text-anchor="middle">' + t.qty + "</text>";
+      });
+      v.rows.forEach(function (r) {
+        var q = NET_POS[r.clinic];
+        svg += '<circle class="node ' + r.level + '" cx="' + q[0] + '" cy="' + q[1] + '" r="11"/>' +
+          '<text x="' + q[0] + '" y="' + (q[1] + 27) + '" text-anchor="middle">' + esc(r.name) + "</text>";
+      });
+      setHtml("d3-map", svg);
+    }
+    setHtml("d3-moves", v.transfers.map(function (t) {
+      return '<div class="move-card">' + icon("truck") + "<span><b>" + t.qty + " " + esc(D.items[t.item].unit) + " of " + esc(D.items[t.item].name) +
+        "</b> - " + esc(D.clinics[t.from].short) + " to " + esc(D.clinics[t.to].short) + "<small>" + esc(t.reason) + "</small></span></div>";
+    }).join("") || '<div class="move-card quiet">' + icon("truck") + "<span>" + (S.dRun === "without_network" ?
+      "Alone: no clinic knows what the others have." : "No transfers needed tonight.") + "</span></div>");
+
+    // unusual rise: the outbreak signal, from the simulated daily use
+    var ob = null;
+    R.alerts.forEach(function (a) { if (a.kind === "OUTBREAK" && !ob) ob = a; });
+    if (!ob) D.with_network.alerts.forEach(function (a) { if (a.kind === "OUTBREAK" && !ob) ob = { clinic: a.clinic, item: a.item, day: 99 }; });
+    var ocl = ob ? ob.clinic : 0, oit = ob ? ob.item : 0;
+    var normal = D.clinics[ocl].normal[oit] || 1;
+    var ratios = [];
+    for (var dd = 0; dd <= day; dd++) ratios.push(D.demand[dd][ocl][oit] / normal);
+    var seen = ob && ob.day <= day;
+    var cw = 260, ch = 96, maxR = Math.max(3, Math.max.apply(null, ratios.concat([1])));
+    var ry = function (r) { return (ch - 14 - r / maxR * (ch - 24)).toFixed(1); };
+    var line = ratios.map(function (r, i) {
+      return (i ? "L" : "M") + (10 + i / (D.days - 1) * (cw - 20)).toFixed(1) + " " + ry(r);
+    }).join("");
+    var last = ratios[ratios.length - 1];
+    setHtml("d-rise",
+      '<div class="rise-head ' + (seen ? "amber" : "") + '">' + icon("alert") + "<b>" + (seen ? "Unusual rise" : "Watching for unusual rises") + "</b></div>" +
+      '<div class="rise-txt">' + (seen ? esc(ob.text) : esc(D.items[oit].name) + " use at " + esc(D.clinics[ocl].short) + " (simulated) today: " + last.toFixed(1) + "x its normal level.") + "</div>" +
+      '<svg viewBox="0 0 ' + cw + " " + ch + '" class="rise-chart"><path d="M10 ' + ry(1) + "H" + (cw - 10) + '" class="grid-l"/><path d="M10 ' + ry(2) + "H" + (cw - 10) + '" class="grid-l warn"/>' +
+      '<text x="' + (cw - 10) + '" y="' + (+ry(2) - 3) + '" text-anchor="end" class="ax">2x normal</text><text x="' + (cw - 10) + '" y="' + (+ry(1) - 3) + '" text-anchor="end" class="ax">normal</text>' +
+      '<path d="' + line + '" class="rise-line"/>' +
+      '<text x="10" y="' + (ch - 2) + '" class="ax">' + esc(D.dates[0]) + '</text><text x="' + (cw - 10) + '" y="' + (ch - 2) + '" text-anchor="end" class="ax">' + esc(D.dates[D.days - 1]) + "</text></svg>" +
+      '<div class="rise-badge">' + last.toFixed(1) + "x today</div>");
+
+    var w = C.districtDay(D, "with_network", day), a = C.districtDay(D, "without_network", day);
     var ws = D.with_network.summary, as = D.without_network.summary;
-    function kpi(k, net, alone) {
-      return '<div class="kpi"><div class="k">' + esc(k) + '</div><div class="v"><b>' + net + "</b><s>alone " + alone + "</s></div></div>";
-    }
-    setHtml("d3-cmp",
-      kpi("Doses, tablets, sachets not given (so far)", w.turnedAway, a.turnedAway) +
-      kpi("Clinic-medicine days out of stock (so far)", w.outDays, a.outDays) +
-      kpi("Units expired on a shelf (month)", ws.expired, as.expired) +
-      kpi("Outbreak spotted", ws.outbreak_day >= 0 ? D.dates[ws.outbreak_day] : "-",
-          as.outbreak_day >= 0 ? D.dates[as.outbreak_day] : "never"));
+    var warnSoFar = R.alerts.filter(function (x) { return x.day <= day; }).length;
+    setHtml("d-overview",
+      '<div class="card-title">District overview</div><div class="ovw" id="d3-cmp">' +
+      "<div><b>" + D.clinics.length + "</b><span>clinics (simulated)</span></div>" +
+      '<div><b class="' + (warnSoFar ? "amber" : "green") + '">' + warnSoFar + "</b><span>warnings so far</span></div>" +
+      '<div><b class="' + (v.outDays ? "red" : "green") + '">' + v.outDays + "</b><span>days a medicine ran out</span></div></div>" +
+      '<div class="cmp">Doses not given so far: <b>' + w.turnedAway + "</b> with the network, <b>" + a.turnedAway + "</b> alone. Units expired in the month: <b>" +
+      ws.expired + "</b> with the network, <b>" + as.expired + "</b> alone.</div>");
 
-    // map: satellite if this browser can draw it, else roads, clinics, tonight's transfers
-    var svg = "", i, j;
-    if (renderNetworkSat(D, v)) svg = null;
-    if (svg !== null) {
-    svg += '<defs><marker id="d3-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
-      '<path d="M0 0L10 5L0 10z" fill="#48c6dc"/></marker></defs>';
-    for (i = 0; i < D.clinics.length; i++)
-      for (j = i + 1; j < D.clinics.length; j++)
-        if (D.clinics[i].km[j] <= 22)
-          svg += '<line class="road" x1="' + NET_POS[i][0] + '" y1="' + NET_POS[i][1] + '" x2="' + NET_POS[j][0] + '" y2="' + NET_POS[j][1] + '"/>';
-    v.transfers.forEach(function (t) {
-      var f = NET_POS[t.from], to = NET_POS[t.to];
-      var dx = to[0] - f[0], dy = to[1] - f[1], len = Math.sqrt(dx * dx + dy * dy) || 1;
-      var x1 = f[0] + dx / len * 16, y1 = f[1] + dy / len * 16, x2 = to[0] - dx / len * 18, y2 = to[1] - dy / len * 18;
-      var mx = (x1 + x2) / 2 - dy / len * 14, my = (y1 + y2) / 2 + dx / len * 14;
-      svg += '<path class="move" marker-end="url(#d3-arrow)" d="M' + x1.toFixed(1) + " " + y1.toFixed(1) + "Q" + mx.toFixed(1) + " " + my.toFixed(1) +
-        " " + x2.toFixed(1) + " " + y2.toFixed(1) + '"/>';
-      svg += '<text class="qty" x="' + mx.toFixed(1) + '" y="' + my.toFixed(1) + '" text-anchor="middle">' + t.qty + "</text>";
-    });
-    v.rows.forEach(function (r) {
-      var p = NET_POS[r.clinic];
-      svg += '<circle class="node ' + r.level + '" cx="' + p[0] + '" cy="' + p[1] + '" r="11"/>' +
-        '<text x="' + p[0] + '" y="' + (p[1] + 27) + '" text-anchor="middle">' + esc(r.name) + "</text>";
-    });
-    }
-    if (svg !== null) setHtml("d3-map", svg);
+    // bottom strip
+    var totals = D.items.map(function (it, ii) {
+      var s = 0;
+      for (var ci = 0; ci < D.clinics.length; ci++) s += R.stock[day][ci][ii];
+      return "<span><b>" + num(s) + "</b> " + esc(it.unit) + " " + esc(it.name) + "</span>";
+    }).join("");
+    var tl = tonightList(), coldOk = tl.filter(function (c) { return lifeline(c.status, "cold_chain").level === "green"; }).length;
+    setHtml("d-strip",
+      '<div class="strip-cell">' + icon("shield", "strip-logo") + "<div><b>Zeesoo Health Command</b><small>Chiweshe, Mazowe District</small></div></div>" +
+      '<div class="strip-cell">' + icon("pill") + '<div><small>Medicine in the district</small><div class="totals">' + totals + "</div></div></div>" +
+      '<div class="strip-cell">' + icon("truck") + "<div><small>Transfers tonight</small><b>" + v.transfers.length + "</b></div></div>" +
+      '<div class="strip-cell">' + icon("thermo") + '<div><small>Cold chain tonight</small><b class="' + (coldOk === tl.length ? "green" : "amber") + '">' +
+        coldOk + " of " + tl.length + " clinics OK</b></div></div>");
 
-    // days of stock left per clinic and medicine
-    var th = "<tr><th>Days of stock</th>" + D.items.map(function (it) { return "<th>" + esc(it.name) + "</th>"; }).join("") + "</tr>";
+    setHtml("d-tonight", tl.map(function (c) {
+      var cs = clinicState(c.status);
+      return '<button class="night-card ' + cs.worst + '" data-clinic="' + esc(c.id) + '"><span class="nc-dot"></span><span class="nc-name">' +
+        simName(c.status.clinic.name) + '</span><span class="nc-top">' + esc(cs.worst === "green" ? cs.head : C.topProblem(c.status)) + '</span><span class="nc-clock">' + esc(c.status.clock) +
+        (c.live ? " · LIVE" : "") + "</span></button>";
+    }).join(""));
+
+    setHtml("d3-alerts", v.alerts.slice(0, 6).map(function (al) {
+      return '<li class="' + esc(al.kind) + '"><span class="when">' + esc(D.dates[al.day]) + "</span><b>" +
+        esc(al.kind === "OUTBREAK" ? "Early warning" : al.kind === "RAN_OUT" ? "Ran out" : "Emergency delivery") +
+        "</b> " + esc(al.text) + "</li>";
+    }).join("") || '<li class="muted">None yet.</li>');
+    var th = "<tr><th></th>" + D.items.map(function (it) { return "<th>" + esc(it.name) + "</th>"; }).join("") + "</tr>";
     setHtml("d3-table", th + v.rows.map(function (r) {
       return "<tr><th>" + esc(r.name) + "</th>" + r.cells.map(function (c) {
         var txt = c.stock === 0 ? "out" : c.cover >= 99 ? "99+" : c.cover.toFixed(c.cover < 10 ? 1 : 0);
         return '<td class="' + c.level + '" title="' + c.stock + " " + esc(D.items[c.item].unit) + ' on hand">' + txt + "</td>";
       }).join("") + "</tr>";
     }).join(""));
-
-    setHtml("d3-moves", v.transfers.map(function (t) {
-      return "<li><b>Move " + t.qty + " " + esc(D.items[t.item].unit) + " of " + esc(D.items[t.item].name) + "</b> " +
-        esc(D.clinics[t.from].short) + " → " + esc(D.clinics[t.to].short) + '. <span class="muted">' + esc(t.reason) + "</span></li>";
-    }).join("") || '<li class="muted">' + (S.dRun === "without_network" ? "Alone, no clinic knows what the others have." :
-      "No transfers needed tonight.") + "</li>");
-    setHtml("d3-alerts", v.alerts.slice(0, 6).map(function (al) {
-      return '<li class="' + esc(al.kind) + '"><span class="when">' + esc(D.dates[al.day]) + "</span><b>" +
-        esc(al.kind === "OUTBREAK" ? "Early warning" : al.kind === "RAN_OUT" ? "Ran out" : "Emergency delivery") +
-        "</b> " + esc(al.text) + "</li>";
-    }).join("") || '<li class="muted">None yet.</li>');
     $("d3-note").textContent = D.note + " Day 1 is " + D.dates[0] + ".";
   }
 
-  function renderMeds() {
-    renderStore();
-    renderNetwork();
+  /* ---------------- 4 medicine store ---------------- */
+
+  function expiryLevel(days) { return days <= 30 ? "red" : days <= 90 ? "amber" : "green"; }
+
+  /* the badge and the sentence under it come from the same number */
+  function medExpiry(m) {
+    if (m.expired_units) return { level: "red", badge: "Expired", text: m.expired_units + " " + (m.unit || "units") + " out of date - take off the shelf" };
+    var lots = (m.lots || []).filter(function (l) { return l.qty > 0; });
+    if (!lots.length) return { level: m.stock === 0 ? "red" : "green", badge: "-", text: "no batches in stock" };
+    var first = lots.slice().sort(function (a, b) { return a.days_left - b.days_left; })[0];
+    return { level: expiryLevel(first.days_left), badge: first.days_left + "d", days: first.days_left,
+             text: first.days_left + (first.days_left === 1 ? " day" : " days") + " to the earliest expiry (lot " + first.lot + ")" };
+  }
+
+  function renderMedicine() {
+    var st = currentStatus();
+    if (!st) return;
+    var r = S.mode === "replay" ? S.clinics[S.selected] : null;
+    setHtml("s-name", simName(st.clinic.name) + " · " + esc(st.clock));
+    var meds = st.medicine || [];
+    var store = st.store || { scans: 0, scans_failed: 0, notes: 0, recent_scans: [] };
+    var bad = (store.recent_scans || []).filter(function (x) { return x.result !== "GENUINE"; });
+    var cards = bad.slice(-2).reverse().map(function (x) {
+      return '<article class="med alarm"><div class="alarm-top">' + icon("alert") + "<b>Pack not recognised</b></div>" +
+        '<div class="alarm-msg">Possible falsified medicine. <b>Do not dispense.</b></div>' +
+        '<div class="alarm-meta">' + esc(x.item || "Unknown product") + (x.lot ? " · lot " + esc(x.lot) : "") + "<br>" +
+        "Pack code " + esc(x.serial || "-") + " · " + esc(C.scanWord(x.result)) + "<br>Scanned " + esc(C.clockFromMinute(st.start_of_day || 0, x.minute)) + "</div>" +
+        icon("scan", "alarm-scan") + "</article>";
+    });
+    meds.forEach(function (m) {
+      var ex = medExpiry(m);
+      var max = r && r.maxStock[m.name] ? r.maxStock[m.name] : Math.max(m.stock, m.reorder_at * 2, 1);
+      var stockLvl = m.stock === 0 ? "red" : m.stock <= m.reorder_at ? "amber" : "green";
+      var stockTxt = m.stock === 0 ? "Out of stock" : m.stock <= m.reorder_at ? "Low - reorder at " + m.reorder_at : "Reorder at " + m.reorder_at;
+      var extra = m.freeze_exposed ? '<div class="med-warn">May have frozen - shake test before use</div>' :
+        m.heat_exposed ? '<div class="med-warn">Got too warm - check before use</div>' :
+        m.failed_packs ? '<div class="med-warn">' + m.failed_packs + " suspect pack set aside</div>" : "";
+      cards.push('<article class="med' + (extra ? " red" : "") + '"><div class="med-top"><div><div class="med-name">' + esc(m.name) +
+        '</div><div class="med-use">' + esc(m.use) + " · " + (m.store === "shelf" ? "shelf" : "vaccine fridge") + '</div></div><span class="badge-d ' + ex.level + '">' +
+        esc(ex.badge) + '</span></div><div class="med-stock"><small>Stock</small><b>' + num(m.stock) + "</b> " + esc(m.unit || "") + "</div>" +
+        '<div class="bar"><i class="' + stockLvl + '" style="width:' + Math.round(Math.min(1, m.stock / max) * 100) + '%"></i></div>' +
+        '<div class="med-line ' + stockLvl + '">' + esc(stockTxt) + "</div>" +
+        '<div class="med-exp ' + ex.level + '">' + icon("thermo") + "<span>" + esc(ex.text) + "</span></div>" + extra + "</article>");
+    });
+    setHtml("s-items", cards.join(""));
+
+    setHtml("s-cold", ["vaccine_fridge", "blood_fridge"].map(function (id) {
+      var d = devOf(st, id);
+      if (!d) return "";
+      var t = d.temp_c, ok = t !== null && t >= d.safe_lo && t <= d.safe_hi;
+      var word = t === null ? "no reading" : ok ? "OK" : t < d.safe_lo ? "Too cold" : "Too warm";
+      var inside = meds.filter(function (m) { return m.store === id; }).map(function (m) { return m.name.replace(" vaccine", ""); });
+      return '<div class="cold ' + (ok ? "green" : "red") + '">' + icon("snow") + '<div><div class="cold-name">' + esc(d.label) +
+        '</div><div class="cold-val"><b>' + (t === null ? "-" : t.toFixed(1) + " °C") + "</b> " + word + ' <span class="muted">(safe ' + d.safe_lo + "-" + d.safe_hi + " °C)</span></div>" +
+        (inside.length ? '<div class="muted small">' + esc(inside.join(", ")) + "</div>" : "") + "</div></div>";
+    }).join(""));
+    $("s-scan-sum").textContent = store.scans + " packs scanned tonight, " + store.scans_failed + " failed · " +
+      store.notes + " signed delivery note" + (store.notes === 1 ? "" : "s");
+    setHtml("s-scans", (store.recent_scans || []).slice().reverse().map(function (x) {
+      var good = x.result === "GENUINE";
+      return "<li><time>" + esc(C.clockFromMinute(st.start_of_day || 0, x.minute)) + "</time><span>" +
+        esc(x.item || "unknown product") + (x.lot ? ' <span class="muted">lot ' + esc(x.lot) + "</span>" : "") +
+        '</span><span class="tag ' + (good ? "ok" : "bad") + '">' + esc(C.scanWord(x.result)) + "</span></li>";
+    }).join("") || '<li><span></span><span class="muted">No deliveries scanned yet.</span><span></span></li>');
+    var lg = st.ledger || {};
+    setHtml("s-trail", icon("shield", "trail-logo") + "<span><b>Tamper-proof record trail</b><small>" + (lg.entries || 0) +
+      " sealed entries tonight · last at " + esc(st.clock) + ' · sealed by the guardian, not signed by a person</small></span><span class="trail-go">Cold chain proof ›</span>');
+  }
+
+  /* ---------------- 6 cold chain proof ---------------- */
+
+  function prepareProof() {
+    var P = window.CG_PROOF;
+    if (!P || !SEAL) return null;
+    return { P: P, check: SEAL.verifyLedger(P.ledger, P.demo_key), rec: SEAL.readRecord(P),
+             url: new URL("verify.html?r=" + encodeURIComponent(P.record_id), location.href).href };
+  }
+
+  function renderProofChain() {
+    if (!S.proof) S.proof = prepareProof();
+    var X = S.proof;
+    if (!X) { setHtml("c-verified", '<span class="red">No cold chain record found (data/proof.js). Run <code>make proof</code>.</span>'); return; }
+    if ($("c-chart").dataset.done) return;
+    var P = X.P, rec = X.rec, ok = X.check.ok && X.check.head === P.head;
+    setHtml("c-verified", '<div class="vbadge ' + (ok ? "green" : "red") + '">' + icon(ok ? "check" : "alert") + "<span><b>" +
+      (ok ? "Tamper-proof record - chain verified" : "Record failed its check") + "</b><small>" +
+      (ok ? X.check.entries + " sealed lines re-checked in this browser just now" : esc(X.check.reason)) + "</small></span></div>");
+    var pctIn = rec.hours ? rec.hoursInRange / rec.hours * 100 : 0;
+    setHtml("c-inrange", icon("check") + "In range " + rec.hoursInRange + " of " + rec.hours + " hours (" + (Math.floor(pctIn * 10) / 10).toFixed(1) + "%)");
+
+    // chart: each day's lowest-to-highest band and its average, over the 2-8 °C band
+    var W = 900, H = 300, L = 50, Rr = 14, T = 16, Bt = 34, lo = 0, hi = 10;
+    var y = function (t) { return T + (hi - t) / (hi - lo) * (H - T - Bt); };
+    var x = function (minute) { return L + minute / (P.days * 1440) * (W - L - Rr); };
+    var svg = '<rect x="' + L + '" y="' + y(P.fridge.safe_hi) + '" width="' + (W - L - Rr) + '" height="' + (y(P.fridge.safe_lo) - y(P.fridge.safe_hi)) + '" class="safe-band"/>';
+    [0, 2, 4, 6, 8, 10].forEach(function (t) {
+      svg += '<path d="M' + L + " " + y(t) + "H" + (W - Rr) + '" class="grid-l"/><text x="' + (L - 8) + '" y="' + (y(t) + 4) + '" text-anchor="end" class="ax">' + t + " °C</text>";
+    });
+    var days = [];
+    for (var d = 0; d < P.days; d++) days.push({ lo: Infinity, hi: -Infinity, sum: 0, n: 0 });
+    rec.readings.forEach(function (r) {
+      if (r.low === null) return;
+      var k = Math.max(0, Math.min(P.days - 1, Math.floor((r.minute - 1) / 1440)));
+      var Dd = days[k];
+      Dd.lo = Math.min(Dd.lo, r.low); Dd.hi = Math.max(Dd.hi, r.high); Dd.sum += r.temp; Dd.n++;
+    });
+    var line = "", dots = "";
+    days.forEach(function (Dd, k) {
+      if (!Dd.n) return;
+      var cx = x(k * 1440 + 720), bad = Dd.lo < P.fridge.safe_lo || Dd.hi > P.fridge.safe_hi;
+      svg += '<rect x="' + (cx - 6).toFixed(1) + '" y="' + y(Dd.hi).toFixed(1) + '" width="12" height="' + Math.max(2, y(Dd.lo) - y(Dd.hi)).toFixed(1) + '" rx="4" class="day-band' + (bad ? " bad" : "") + '"/>';
+      line += (line ? "L" : "M") + cx.toFixed(1) + " " + y(Dd.sum / Dd.n).toFixed(1);
+      dots += '<circle cx="' + cx.toFixed(1) + '" cy="' + y(Dd.sum / Dd.n).toFixed(1) + '" r="' + (bad ? 5.5 : 3.5) + '" class="avg-dot' + (bad ? " bad" : "") + '"/>';
+    });
+    svg += '<path d="' + line + '" class="avg-line"/>' + dots;
+    [1, 5, 10, 15, 20, 25, 30].forEach(function (dn) {
+      svg += '<text x="' + x((dn - 1) * 1440 + 720).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" class="ax">' + SEAL.recordDate(P, (dn - 1) * 1440 + 720) + "</text>";
+    });
+    rec.excursions.forEach(function (e) {
+      var k = Math.floor(e.left / 1440), cx = x(k * 1440 + 720), cy = y(days[k].lo);
+      var bw = 330, bx = Math.max(L + 4, Math.min(W - Rr - bw - 4, cx - bw / 2)), by = H - Bt - 58;
+      svg += '<path d="M' + cx.toFixed(1) + " " + (cy + 7).toFixed(1) + "V" + by + '" class="callout-l"/>' +
+        '<rect x="' + bx.toFixed(1) + '" y="' + by + '" width="' + bw + '" height="46" rx="9" class="callout"/>' +
+        '<text x="' + (bx + bw / 2).toFixed(1) + '" y="' + (by + 19) + '" text-anchor="middle" class="callout-t">' +
+        (e.kind === "TEMP_LOW" ? "Freeze risk" : "Warming") + " caught: warning at " + SEAL.recordClock(P, e.warned !== null ? e.warned : e.left) + ", " + SEAL.recordDate(P, e.left) + "</text>" +
+        '<text x="' + (bx + bw / 2).toFixed(1) + '" y="' + (by + 36) + '" text-anchor="middle" class="callout-s">' + e.minutes + " min " +
+        (e.kind === "TEMP_LOW" ? "below " + P.fridge.safe_lo : "above " + P.fridge.safe_hi) + " °C, lowest " + rec.lowest.toFixed(1) + " °C, back in range at " + SEAL.recordClock(P, e.cleared) + "</text>";
+    });
+    $("c-chart").innerHTML = svg;
+    $("c-chart").dataset.done = "1";
+
+    var lots = (P.contents || []).map(function (c) {
+      return "<li><b>" + esc(c.name) + "</b><span>Lot " + esc(c.lot) + " · " + c.qty + " " + esc(c.unit) + " · expires " + esc(c.expires) +
+        (c.freeze_exposed ? ' · <span class="red">freeze-exposed</span>' : "") + "</span></li>";
+    }).join("");
+    setHtml("c-contents", '<div class="card-title">' + icon("snow") + 'In this fridge</div><ul class="lots">' + lots + "</ul>");
+    setHtml("c-clinic", '<div class="card-title">' + icon("home") + 'Clinic</div><div class="pc-big">' + simName(P.clinic.name) +
+      '</div><div class="muted">Chiweshe, Mazowe District, Zimbabwe</div><div class="muted small">' + esc(P.fridge.label) + ", safe " + P.fridge.safe_lo + "-" + P.fridge.safe_hi + " °C</div>");
+    setHtml("c-period", '<div class="card-title">' + icon("proof") + 'Record period</div><div class="pc-big">' + SEAL.recordDate(P, 0, true) + " - " +
+      SEAL.recordDate(P, P.days * 1440 - 1, true) + '</div><div class="muted">' + P.days + " days on the simulation's calendar · " + rec.hours + " hourly readings</div>" +
+      '<div class="muted small">Data source: Clinic Guardian ' + esc(P.guardian_version) + ". The whole month was simulated and sealed on " + esc(P.made_utc.slice(0, 10)) + ".</div>");
+    var qr = "";
+    if (window.qrcode) {
+      var q = window.qrcode(0, "M");
+      q.addData(X.url);
+      q.make();
+      qr = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true, alt: "QR code that opens the check page for record " + P.record_id });
+    }
+    setHtml("c-qr", '<div class="qr">' + qr + '</div><div><div class="card-title">' + icon("check") + "Scan to verify this record</div>" +
+      '<div class="muted small">Opens a page that re-checks every sealed line on your phone.</div><div class="rec-id">' + esc(P.record_id) +
+      '</div><a class="verify-link" href="' + esc(X.url) + '">Open the check page ›</a></div>');
+    setHtml("c-seal", icon("shield", "seal-logo") + "<span><b>Sealed by Clinic Guardian, not signed by a person.</b> Every line is chained with HMAC-SHA256. This demo uses a public key so anyone can re-check it; a real clinic keeps its key inside the device. SIMULATED data.</span>");
+  }
+
+  /* ---------------- 5 never crashes + the speed race ---------------- */
+
+  function utcTime(iso) { return iso ? iso.slice(11, 23) : "-"; }
+
+  function renderCrash() {
+    var set = S.restartSets.filter(function (s) { return s.key === S.restartKey; })[0] || S.restartSets[0];
+    var R = set ? set.data : null;
+    if (!R) setHtml("r-kill", '<div class="muted">No kill test found (data/restart.js). Run <code>make restart</code>.</div>');
+    else {
+      var sm = R.samples.slice().sort(function (a, b) { return Math.abs(a.restart_ms - R.restart_ms.p50) - Math.abs(b.restart_ms - R.restart_ms.p50); })[0];
+      var night = "";
+      var h = S.clinics.hornbill;
+      if (h) {
+        var f = h.frames[h.frames.length - 1];
+        var ev = C.eventsUpTo(h.frames, h.frames.length - 1).filter(function (e) { return /stopped by signal/.test(e.text); })[0];
+        if (f.alarm_service && f.alarm_service.restarts && ev)
+          night = '<div class="night-kill">In the full-night replay at ' + simName("Hornbill Health Post") + " the service is killed at " + esc(ev.clock) +
+            " and is back in " + f.alarm_service.last_restart_ms.toFixed(2) + " ms.</div>";
+      }
+      setHtml("r-kill",
+        '<div class="kill-row killed">' + icon("alert") + '<span class="svc">alarm-service</span><b>KILLED</b><time>' + utcTime(sm.killed_utc) + "</time></div>" +
+        '<div class="kill-arrow">↓</div>' +
+        '<div class="kill-row back">' + icon("check") + '<span class="svc">alarm-service</span><b>RESTARTED</b><time>' + utcTime(sm.ready_utc) + "<small>" + sm.restart_ms.toFixed(2) + " ms later</small></time></div>" +
+        '<div class="kill-line"><i class="k"></i><i class="r"></i></div>' +
+        '<div class="kill-sum">' + icon("shield", "ks-logo") + '<div><div><span class="zero">' + R.alarms_lost + "</span> alarms lost</div><small>" +
+          R.alarms_delivered + " of " + R.alarms_sent + " alarms delivered across " + R.rounds + " kills. " + R.alarms_resent + " were sent while the service was down and re-sent when it came back.</small></div></div>" +
+        '<div class="kill-stats"><div><b>' + R.restart_ms.avg.toFixed(2) + " ms</b><span>average restart</span></div><div><b>" + R.restart_ms.max.toFixed(2) +
+          " ms</b><span>worst of " + R.rounds + "</span></div></div>" +
+        '<div class="measured">Measured on ' + esc(R.measured_on) + ", " + esc(R.timestamp_utc.slice(0, 10)) + ". Clock times are UTC to the millisecond; the restart time comes from a finer clock." +
+          (/qnx/i.test(R.measured_on) ? "" : " QNX numbers come later, from the same test on QNX.") + "</div>" + night);
+    }
+    renderRace();
+  }
+
+  var RACE = { start: 0, key: "" };
+  function renderRace() {
+    setHtml("l-sources", S.latencySets.length > 1 ? S.latencySets.map(function (s) {
+      return '<button class="srcbtn' + (s.key === S.latencyKey ? " on" : "") + '" data-lat="' + s.key + '">' + esc(s.label) + "</button>";
+    }).join("") : "");
+    var set = S.latencySets.filter(function (s) { return s.key === S.latencyKey; })[0] || S.latencySets[0];
+    var sum = set ? C.latencySummary(set.data) : null;
+    if (!sum || !sum.normal || !sum.realtime) { setHtml("l-body", '<div class="muted">No latency results found (data/latency.js).</div>'); return; }
+    var n = sum.normal.latency, r = sum.realtime.latency;
+    var key = sum.measuredOn + n.max_us;
+    if (RACE.key === key) return;
+    RACE.key = key;
+    var isQnx = /qnx/i.test(sum.measuredOn || "");
+    var P = ["min_us", "p50_us", "p99_us", "p999_us", "max_us"], NAMES = ["fastest", "median", "99%", "99.9%", "worst"];
+    var W = 520, Hh = 220, L = 58, Rr = 16, T = 18, Bt = 30;
+    var lg = function (us) { return Math.log10(Math.max(1, us)); };
+    var lo = lg(10), hi = lg(Math.max(10000, n.max_us * 1.3));
+    var y = function (us) { return T + (hi - lg(us)) / (hi - lo) * (Hh - T - Bt); };
+    var x = function (i) { return L + i / (P.length - 1) * (W - L - Rr); };
+    var g = "";
+    [10, 100, 1000, 10000].forEach(function (us) {
+      g += '<path d="M' + L + " " + y(us).toFixed(1) + "H" + (W - Rr) + '" class="grid-l"/><text x="' + (L - 6) + '" y="' + (y(us) + 4).toFixed(1) + '" text-anchor="end" class="ax">' + C.fmtUs(us) + "</text>";
+    });
+    P.forEach(function (p, i) { g += '<text x="' + x(i).toFixed(1) + '" y="' + (Hh - 10) + '" text-anchor="middle" class="ax">' + NAMES[i] + "</text>"; });
+    var curve = function (st, cls) {
+      var d = P.map(function (p, i) { return (i ? "L" : "M") + x(i).toFixed(1) + " " + y(st[p]).toFixed(1); }).join("");
+      return '<path d="' + d + '" class="race-curve ' + cls + '"/>' + P.map(function (p, i) {
+        return '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(st[p]).toFixed(1) + '" r="3.5" class="race-pt ' + cls + '"/>';
+      }).join("") + '<text x="' + (x(4) - 8).toFixed(1) + '" y="' + (y(st.max_us) - 9).toFixed(1) + '" text-anchor="end" class="race-lbl ' + cls + '">' + C.fmtUs(st.max_us) + " worst case</text>";
+    };
+    var ratio = n.max_us / r.max_us;
+    setHtml("l-body",
+      '<div class="race">' +
+        '<div class="lane rt"><span class="lane-name">Real-time guardian</span><span class="track"><i id="race-rt"></i></span><b>' + C.fmtUs(r.max_us) + "</b></div>" +
+        '<div class="lane nm"><span class="lane-name">Normal priority</span><span class="track"><i id="race-nm"></i></span><b>' + C.fmtUs(n.max_us) + "</b></div>" +
+        '<div class="race-foot"><button class="again" id="race-again">Race again</button><span class="muted small">Worst case of ' + num(sum.samples) +
+        " alarms each, slowed down so you can see it.</span></div>" +
+      "</div>" +
+      '<svg viewBox="0 0 ' + W + " " + Hh + '" class="race-chart" role="img" aria-label="Time to raise the alarm, from fastest to worst">' + g + curve(n, "nm") + curve(r, "rt") + "</svg>" +
+      '<div class="race-sum"><div>' + icon("check") + '<span><b class="green">' + C.fmtUs(r.max_us) + "</b> worst case<small>real-time guardian (" + esc(sum.realtime.policy) +
+        ")</small></span></div><div>" + icon("alert") + '<span><b class="amber">' + C.fmtUs(n.max_us) + "</b> worst case<small>same code at normal priority</small></span></div></div>" +
+      '<div class="measured">Measured on ' + esc(sum.measuredOn) + ", " + esc((sum.when || "").slice(0, 10)) + ", with other work flooding every CPU. " +
+        (isQnx ? "" : "These are Linux numbers; the QNX numbers come later, from the same test on QNX. ") +
+        "Real-time was " + Math.round(ratio) + "x faster in the worst case.</div>");
+    RACE.start = performance.now();
+    RACE.n = n.max_us; RACE.r = r.max_us;
+  }
+  function animateRace(ts) {
+    var a = $("race-rt"), b = $("race-nm");
+    if (!a || !b || !RACE.n) return;
+    var el = (ts - RACE.start) / 1000, total = 3.2;   // the normal worst case takes 3.2 s on screen
+    a.style.width = (Math.min(1, el / (total * RACE.r / RACE.n)) * 100).toFixed(1) + "%";
+    b.style.width = (Math.min(1, el / total) * 100).toFixed(1) + "%";
+  }
+
+  function renderProof() {
+    document.querySelectorAll(".proof-seg button").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.dataset.proof === S.proofTab ? "true" : "false");
+    });
+    $("proof-chain").hidden = S.proofTab !== "chain";
+    $("proof-crash").hidden = S.proofTab !== "crash";
+    if (S.proofTab === "chain") renderProofChain();
+    else renderCrash();
+  }
+
+  /* ---------------- player ---------------- */
+
+  function selectedLen() { var c = S.clinics[S.selected]; return c ? c.len : 0; }
+
+  function syncPlayer() {
+    var st = currentStatus();
+    var len = selectedLen();
+    var range = $("p-time");
+    if (String(range.max) !== String(len)) range.max = len;
+    if (Math.abs(parseFloat(range.value) - S.t) > 0.5) range.value = Math.floor(S.t);
+    $("p-clock").textContent = st ? st.clock : "--:--";
+    $("p-scen").textContent = st ? st.scenario + " · replay" : "replay";
+    $("p-play").textContent = S.playing ? "❚❚" : "▶";
+    if ($("p-clinic").value !== S.selected) $("p-clinic").value = S.selected;
+  }
+
+  function setupPlayer() {
+    var sel = $("p-clinic");
+    sel.innerHTML = S.order.map(function (id) {
+      var m = S.clinics[id].meta;
+      return '<option value="' + esc(id) + '">' + esc((m.clinic_name || id) + " (simulated) · " + m.scenario) + "</option>";
+    }).join("");
+    sel.value = S.selected;
+    sel.addEventListener("change", function () { selectClinic(sel.value, true); });
+    $("p-speed").value = String(S.speed);
+    $("p-play").addEventListener("click", togglePlay);
+    $("p-speed").addEventListener("change", function () { S.speed = parseFloat($("p-speed").value) || 4; });
+    $("p-time").addEventListener("input", function () { S.t = parseFloat($("p-time").value) || 0; S.prevPower = null; render(); });
+    document.addEventListener("keydown", function (e) {
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
+      if (e.key === " ") { e.preventDefault(); togglePlay(); }
+    });
+  }
+
+  function togglePlay() {
+    if (!S.playing && S.t >= selectedLen()) { S.t = 0; S.acked = {}; S.prevPower = null; }
+    S.playing = !S.playing;
+    render();
+  }
+
+  function selectClinic(id, restart) {
+    if (!S.clinics[id]) return;
+    S.selected = id;
+    if (restart) { S.t = 0; S.acked = {}; S.playing = true; }
+    else S.t = Math.min(S.t, selectedLen());
+    S.prevPower = null;
+    S.cutUntil = {};
+    render();
   }
 
   /* ---------------- views + loop ---------------- */
 
   function showView(v) {
-    if (["nurse", "district", "meds", "map", "latency"].indexOf(v) < 0) v = "nurse";
+    if (OLD[v]) v = OLD[v];
+    if (VIEWS.indexOf(v) < 0) v = "home";
     S.view = v;
     document.querySelectorAll(".tabs button").forEach(function (b) {
       b.setAttribute("aria-selected", b.dataset.view === v ? "true" : "false");
     });
-    ["nurse", "district", "meds", "map", "latency"].forEach(function (k) { $("view-" + k).hidden = k !== v; });
-    if (v === "map") S.prevForMap = null;
+    VIEWS.forEach(function (k) { $("view-" + k).hidden = k !== v; });
+    document.body.dataset.view = v;
+    if (v === "power") S.prevPower = null;
     render();
-    ["d", "d3"].forEach(function (k) { if (SAT[k]) SAT[k].resize(); });
+    if (SAT.d3) SAT.d3.resize();
+    try { window.scrollTo(0, 0); } catch (e) { /* not in tests */ }
+  }
+
+  function renderTop() {
+    var st = currentStatus();
+    setHtml("top-clinic", st ? icon("pin") + "<span>" + simName(st.clinic.name) + ' <span class="muted">· Chiweshe</span></span><span class="top-clock">' + esc(st.clock) + "</span>" : "");
   }
 
   function render() {
     if (!S.mode) return;
-    if (S.view === "nurse") renderNurse();
+    renderTop();
+    if (S.view === "home") renderHome();
+    else if (S.view === "power") renderPower();
     else if (S.view === "district") renderDistrict();
-    else if (S.view === "meds") renderMeds();
-    else if (S.view === "map") renderMap();
-    else if (S.view === "latency") renderLatency();
+    else if (S.view === "medicine") renderMedicine();
+    else if (S.view === "proof") renderProof();
     if (S.mode === "replay") syncPlayer();
   }
 
@@ -812,17 +1012,18 @@
     }
     if (S.mode === "live") S.districtT = (S.districtT || 0) + dt * 2;
     if (S.dPlaying && window.CG_DISTRICT) {
-      S.dDay += dt * 1.5;   // 1.5 days a second
+      S.dDay += dt * 1.5;
       if (S.dDay >= window.CG_DISTRICT.days - 1) { S.dDay = window.CG_DISTRICT.days - 1; S.dPlaying = false; }
     }
-    if (ts - lastRender > 200 && (S.mode === "replay" || S.view === "district" || S.view === "meds")) {
+    if (S.view === "proof" && S.proofTab === "crash") animateRace(ts);
+    if (ts - lastRender > 200 && (S.mode === "replay" || S.view === "district")) {
       lastRender = ts;
       render();
     }
     requestAnimationFrame(tick);
   }
 
-  function wire_ui() {
+  function wireUi() {
     document.querySelectorAll(".tabs button").forEach(function (b) {
       b.addEventListener("click", function () { showView(b.dataset.view); });
     });
@@ -830,11 +1031,11 @@
       var btn = e.target.closest(".ack");
       if (btn) ack(btn.dataset.source, btn.dataset.code);
     });
-    $("d-list").addEventListener("click", function (e) {
-      var card = e.target.closest(".clinic-card");
-      if (!card) return;
-      if (card.dataset.clinic !== "live" && S.mode === "replay") selectClinic(card.dataset.clinic, false);
-      showView("nurse");
+    ["d-list", "d-tonight"].forEach(function (id) {
+      $(id).addEventListener("click", function (e) {
+        var card = e.target.closest("[data-clinic]");
+        if (card) openClinic(card.dataset.clinic);
+      });
     });
     $("d3-play").addEventListener("click", function () {
       var D = window.CG_DISTRICT;
@@ -848,28 +1049,39 @@
       S.dPlaying = false;
       render();
     });
-    document.querySelectorAll(".seg button").forEach(function (b) {
+    document.querySelectorAll(".dist-controls .seg button").forEach(function (b) {
       b.addEventListener("click", function () { S.dRun = b.dataset.run; render(); });
     });
-    $("l-sources").addEventListener("click", function (e) {
-      var b = e.target.closest("button[data-lat]");
-      if (b) { S.latencyKey = b.dataset.lat; renderLatency(); }
+    document.querySelectorAll(".proof-seg button").forEach(function (b) {
+      b.addEventListener("click", function () { S.proofTab = b.dataset.proof; RACE.key = ""; render(); });
     });
+    $("s-trail").addEventListener("click", function () { S.proofTab = "chain"; showView("proof"); });
+    $("view-proof").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-lat]");
+      if (b) { S.latencyKey = b.dataset.lat; RACE.key = ""; renderRace(); }
+      if (e.target.closest("#race-again")) RACE.start = performance.now();
+    });
+    if (window.matchMedia) {
+      var mq = window.matchMedia("(min-width: 1100px)");
+      if (mq.addEventListener) mq.addEventListener("change", function () { render(); });
+    }
   }
 
   function start() {
     loadReplays();
-    loadLatency();
-    wire_ui();
+    loadMeasured("CG_LATENCY", "data/latency-qnx.js", "latencySets", "latencyKey", function () { RACE.key = ""; render(); });
+    loadMeasured("CG_RESTART", "data/restart-qnx.js", "restartSets", "restartKey", function () { render(); });
+    wireUi();
     decideMode().then(function (mode) {
       S.mode = mode;
       setModeBadge();
       if (mode === "replay") {
         if (!S.order.length) {
-          $("view-nurse").innerHTML = '<div class="panel">No recorded scenarios found (dashboard/replay/*.js). Run <code>make replays</code>.</div>';
+          $("view-home").innerHTML = '<div class="card">No recorded scenarios found (dashboard/replay/*.js). Run <code>make replays</code>.</div>';
           return;
         }
         $("player").hidden = false;
+        document.body.classList.add("has-player");
         setupPlayer();
       } else {
         pollLive();
@@ -878,6 +1090,9 @@
       requestAnimationFrame(tick);
     });
   }
+
+  // for the tests: the parts that decide what the screens say
+  window.CGApp = { clinicState: clinicState, medExpiry: medExpiry, expiryLevel: expiryLevel, state: S };
 
   start();
 })();

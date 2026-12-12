@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a1014">
+<meta name="theme-color" content="#050b10">
 <meta name="description" content="Clinic Guardian - a Zeesoo system. Dashboard with SIMULATED data from fictional clinics in Chiweshe, Mazowe District, Zimbabwe">
 <title>Clinic Guardian - a Zeesoo system · SIMULATED</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -11,151 +11,217 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<header class="top">
-  <div class="brand">
-    <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="Clinic Guardian shield with two eyes: emerald for safe, amber for risk"><path d="M32 4 8 13v16c0 15.5 10.2 27.6 24 31 13.8-3.4 24-15.5 24-31V13L32 4Z" fill="#0f1a20" stroke="#e7eef3" stroke-width="3.5" stroke-linejoin="round"/><path d="M12.5 30.5Q21.5 21.5 30.5 30.5 21.5 39.5 12.5 30.5Z" fill="none" stroke="#10b981" stroke-width="2.8" stroke-linejoin="round"/><circle cx="21.5" cy="30.5" r="3.8" fill="#10b981"/><path d="M33.5 30.5Q42.5 21.5 51.5 30.5 42.5 39.5 33.5 30.5Z" fill="none" stroke="#f59e0b" stroke-width="2.8" stroke-linejoin="round"/><circle cx="42.5" cy="30.5" r="3.8" fill="#f59e0b"/></svg>
-    <span class="brand-text"><span class="brand-name">Clinic Guardian</span><span class="brand-sub">a Zeesoo system</span></span>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-shield" viewBox="0 0 64 64"><path d="M32 4 8 13v16c0 15.5 10.2 27.6 24 31 13.8-3.4 24-15.5 24-31V13L32 4Z" fill="#0b151c" stroke="#dfe9ef" stroke-width="3.5" stroke-linejoin="round"/><path d="M12.5 30.5Q21.5 21.5 30.5 30.5 21.5 39.5 12.5 30.5Z" fill="none" stroke="#10b981" stroke-width="2.8" stroke-linejoin="round"/><circle cx="21.5" cy="30.5" r="3.8" fill="#10b981"/><path d="M33.5 30.5Q42.5 21.5 51.5 30.5 42.5 39.5 33.5 30.5Z" fill="none" stroke="#f59e0b" stroke-width="2.8" stroke-linejoin="round"/><circle cx="42.5" cy="30.5" r="3.8" fill="#f59e0b"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-pill" viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><rect x="2.5" y="8" width="19" height="8" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v8" stroke="currentColor" stroke-width="1.8"/></g></symbol>
+    <symbol id="i-proof" viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m9.5 14 2.2 2.2 4.3-4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-o2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.7"/><text x="12" y="15.4" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor" font-family="system-ui,sans-serif">O₂</text></symbol>
+    <symbol id="i-battery" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 2h4" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 6h12v10H2zM14 10h4l3 3v3h-7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="1.8" fill="currentColor"/><circle cx="17.5" cy="17.5" r="1.8" fill="currentColor"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4.5M12 17.2v.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m7.5 12.3 3 3 6-6.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-thermo" viewBox="0 0 24 24"><path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="17.5" r="1.7" fill="currentColor"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4M7 8v8M10 8v8M13 8v8M16.5 8v8" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <aside class="side" aria-label="Main menu">
+    <div class="side-brand"><svg class="logo"><use href="#i-shield"/></svg><div><b>Clinic Guardian</b><span>a Zeesoo system</span></div></div>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" data-view="home" aria-selected="true"><svg><use href="#i-home"/></svg><span>Clinic</span></button>
+      <button role="tab" data-view="power" aria-selected="false"><svg><use href="#i-bolt"/></svg><span>Power</span></button>
+      <button role="tab" data-view="district" aria-selected="false"><svg><use href="#i-pin"/></svg><span>District</span></button>
+      <button role="tab" data-view="medicine" aria-selected="false"><svg><use href="#i-pill"/></svg><span>Medicine</span></button>
+      <button role="tab" data-view="proof" aria-selected="false"><svg><use href="#i-proof"/></svg><span>Proof</span></button>
+    </nav>
+    <div class="side-zeesoo">Powered by <b>Zeesoo</b><span>Land. People. Health.</span></div>
+  </aside>
+
+  <div class="main-col">
+    <header class="top">
+      <div class="brand">
+        <svg class="logo" role="img" aria-label="Clinic Guardian shield with two eyes: emerald for safe, amber for risk"><use href="#i-shield"/></svg>
+        <span class="brand-text"><span class="brand-name">Clinic Guardian</span><span class="brand-sub">a Zeesoo system</span></span>
+      </div>
+      <div class="top-mid" id="top-clinic"></div>
+      <div class="top-right">
+        <span class="badge sim" title="Every clinic number on this page comes from a simulation">SIMULATED</span>
+        <span class="badge mode" id="mode-badge">…</span>
+      </div>
+    </header>
+
+    <main>
+      <!-- 1 HOME: the Guardian Eye on a phone, the overview layout on a wide screen -->
+      <section class="view view-home" id="view-home" aria-label="Clinic">
+        <div class="ov-stats" id="h-stats"></div>
+        <div class="eye-card card">
+          <div class="eye-wrap">
+            <svg id="h-eye" viewBox="0 0 320 320" role="img" aria-label="The four lifelines of the clinic"></svg>
+            <div class="eye-centre">
+              <svg class="eye-logo"><use href="#i-shield"/></svg>
+              <div class="eye-head" id="h-head">-</div>
+              <div class="eye-clinic" id="n-name">-</div>
+              <div class="eye-sim">(simulated) · <span id="n-clock">--:--</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="ov-live card">
+          <div class="card-title"><span class="dot-live"></span>Clinic in real time <span class="muted" id="h-live-sub"></span></div>
+          <svg id="h-iso" class="iso" viewBox="0 0 1000 560" role="img" aria-label="The clinic and its power lines"></svg>
+        </div>
+        <div class="tiles" id="h-tiles"></div>
+        <div class="ov-alerts card">
+          <div class="card-title">Risk alerts</div>
+          <div id="n-lifelines" class="lifelines"></div>
+        </div>
+        <div class="ov-trend card">
+          <div class="card-title">Battery tonight</div>
+          <svg id="h-trend" viewBox="0 0 400 150" role="img" aria-label="Battery charge through the night"></svg>
+        </div>
+        <div class="ov-levels card">
+          <div class="card-title">Lifeline levels</div>
+          <div id="h-levels"></div>
+        </div>
+        <div class="ov-events card">
+          <div class="card-title">Tonight</div>
+          <ol class="events" id="n-events"></ol>
+        </div>
+        <div class="insight" id="h-insight"></div>
+      </section>
+
+      <!-- 2 POWER CUT: the clinic at night -->
+      <section class="view view-power" id="view-power" aria-label="Power" hidden>
+        <div class="banner" id="p-banner"></div>
+        <div class="power-grid">
+          <div class="card iso-card">
+            <svg id="p-iso" class="iso" viewBox="0 0 1000 560" role="img" aria-label="The clinic at night with its power lines"></svg>
+            <div class="map-caption" id="m-caption" aria-live="polite"></div>
+          </div>
+          <div class="card prio">
+            <div class="card-title">Priority equipment</div>
+            <ol class="prio-list" id="p-prio"></ol>
+          </div>
+        </div>
+        <div class="card battery-bar" id="p-battery"></div>
+      </section>
+
+      <!-- 3 DISTRICT -->
+      <section class="view view-district" id="view-district" aria-label="District" hidden>
+        <div class="dist-controls">
+          <button class="play" id="d3-play" aria-label="Play or pause the month">▶</button>
+          <div class="scrub">
+            <input type="range" id="d3-day" min="0" max="29" value="0" step="1" aria-label="Day of the month">
+            <div class="scrub-labels"><span id="d3-date">-</span><span class="muted" id="d3-daynum">day 1</span></div>
+          </div>
+          <div class="seg" role="group" aria-label="Which run">
+            <button data-run="with_network" aria-pressed="true">Network</button>
+            <button data-run="without_network" aria-pressed="false">Alone</button>
+          </div>
+        </div>
+        <div class="dist-grid">
+          <div class="card risk-list">
+            <div class="card-title">Clinics by risk</div>
+            <div id="d-list"></div>
+          </div>
+          <div class="card map-card">
+            <div class="sat" id="d3-sat" hidden aria-label="Satellite map of clinics and medicine transfers"></div>
+            <svg id="d3-map" viewBox="0 0 400 250" role="img" aria-label="Clinics and medicine transfers"></svg>
+            <div class="map-moves" id="d3-moves"></div>
+            <div class="muted small" id="d3-sat-why"></div>
+          </div>
+          <div class="dist-right">
+            <div class="card rise" id="d-rise"></div>
+            <div class="card" id="d-overview"></div>
+          </div>
+        </div>
+        <div class="strip" id="d-strip"></div>
+        <div class="card">
+          <div class="card-title">Tonight at each clinic <span class="muted">· recorded nights, tap to open</span></div>
+          <div class="tonight" id="d-tonight"></div>
+        </div>
+        <div class="dist-lower">
+          <div class="card">
+            <div class="card-title">Warnings so far</div>
+            <ul class="moves" id="d3-alerts"></ul>
+          </div>
+          <div class="card"><div class="card-title">Days of stock left</div><table class="cover" id="d3-table"></table></div>
+        </div>
+        <div class="note" id="d3-note"></div>
+      </section>
+
+      <!-- 4 MEDICINE STORE -->
+      <section class="view view-medicine" id="view-medicine" aria-label="Medicine store" hidden>
+        <div class="view-head"><h1>Medicine Store</h1><span class="muted" id="s-name"></span></div>
+        <div class="med-grid">
+          <div class="med-cards" id="s-items"></div>
+          <div class="card store-side">
+            <div class="card-title"><svg class="ic"><use href="#i-thermo"/></svg>Cold storage</div>
+            <div id="s-cold"></div>
+            <div class="card-title second"><svg class="ic"><use href="#i-scan"/></svg>Pack checks</div>
+            <div class="muted small" id="s-scan-sum"></div>
+            <ol class="scans" id="s-scans"></ol>
+          </div>
+        </div>
+        <button class="trail" id="s-trail"></button>
+      </section>
+
+      <!-- 5 + 6 PROOF: cold chain record, never crashes -->
+      <section class="view view-proof" id="view-proof" aria-label="Proof" hidden>
+        <div class="seg proof-seg" role="group" aria-label="Which proof">
+          <button data-proof="chain" aria-pressed="true">Cold chain record</button>
+          <button data-proof="crash" aria-pressed="false">Never crashes</button>
+        </div>
+
+        <div id="proof-chain">
+          <div class="proof-head">
+            <div><h1>Cold Chain Proof</h1><div class="muted">Trusted. Verifiable. Audit-ready.</div></div>
+            <div class="verified" id="c-verified"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">Temperature record - 30 days <span class="inrange" id="c-inrange"></span></div>
+            <svg id="c-chart" viewBox="0 0 900 300" role="img" aria-label="Vaccine fridge temperature over 30 days"></svg>
+            <div class="legend"><span><i class="lg band"></i>safe 2-8 °C</span><span><i class="lg range"></i>lowest to highest that day</span><span><i class="lg alert"></i>caught and corrected</span></div>
+          </div>
+          <div class="proof-cards">
+            <div class="card" id="c-contents"></div>
+            <div class="card" id="c-clinic"></div>
+            <div class="card" id="c-period"></div>
+            <div class="card qr-card" id="c-qr"></div>
+          </div>
+          <div class="seal-line" id="c-seal"></div>
+        </div>
+
+        <div id="proof-crash" hidden>
+          <div class="proof-head">
+            <div><h1>Never crashes</h1><div class="muted">We kill the alarm service on purpose. It comes back, and no alarm is lost.</div></div>
+          </div>
+          <div class="crash-grid">
+            <div class="card" id="r-kill"></div>
+            <div class="card">
+              <div class="card-title">Alarm signal race</div>
+              <div class="lat-source" id="l-sources"></div>
+              <div id="l-body"></div>
+            </div>
+          </div>
+          <div class="note" id="r-note"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="zeesoo">Powered by <b>Zeesoo</b> - Land. People. Health.</div>
+      <div class="small">All clinic data is SIMULATED. Clinic names are invented and marked (simulated); the area, Chiweshe in Mazowe District, Zimbabwe, is real. Timing numbers are real measurements, labelled with where they were measured. Clinic Guardian is a hackathon prototype, not a certified medical device.</div>
+    </footer>
   </div>
-  <div class="top-right">
-    <span class="badge sim" title="Every number on this page comes from a simulation">SIMULATED</span>
-    <span class="badge mode" id="mode-badge">…</span>
-  </div>
-</header>
+</div>
 
-<nav class="tabs" role="tablist" aria-label="Views">
-  <button role="tab" data-view="nurse" aria-selected="true">Nurse</button>
-  <button role="tab" data-view="district" aria-selected="false">District</button>
-  <button role="tab" data-view="meds" aria-selected="false">Medicines</button>
-  <button role="tab" data-view="map" aria-selected="false">Clinic map</button>
-  <button role="tab" data-view="latency" aria-selected="false">Latency</button>
-</nav>
-
-<main>
-  <!-- NURSE VIEW -->
-  <section class="view" id="view-nurse" aria-label="Nurse view">
-    <div class="clinic-head">
-      <div>
-        <h1 id="n-name">-</h1>
-        <div class="muted" id="n-sub">-</div>
-      </div>
-      <div class="clock" id="n-clock">--:--</div>
-    </div>
-    <div class="lifelines" id="n-lifelines"></div>
-    <div class="nurse-lower">
-      <div class="panel">
-        <h2>Tonight</h2>
-        <ol class="events" id="n-events"></ol>
-      </div>
-      <div class="panel">
-        <h2>Behind the scenes</h2>
-        <dl class="facts" id="n-facts"></dl>
-      </div>
-    </div>
-  </section>
-
-  <!-- DISTRICT VIEW -->
-  <section class="view" id="view-district" aria-label="District view" hidden>
-    <div class="section-head">
-      <h1>District</h1>
-      <div class="muted">Five fictional clinics in Chiweshe, Mazowe District, worst problems first. Tap a clinic to open it.</div>
-    </div>
-    <div class="panel sat-panel" id="d-sat-panel" hidden>
-      <div class="sat" id="d-sat" aria-label="Satellite map of the five fictional clinics"></div>
-      <div class="muted small" id="d-sat-why"></div>
-      <div class="muted small">Pin colour: the clinic's worst problem right now. Sites are fictional, placed on a real satellite image of Chiweshe.</div>
-    </div>
-    <div class="district" id="d-list"></div>
-  </section>
-
-  <!-- MEDICINES: this clinic's store + the district network -->
-  <section class="view" id="view-meds" aria-label="Medicines" hidden>
-    <div class="section-head">
-      <h1 id="s-name">Medicine store</h1>
-      <div class="muted">Every batch with its expiry date, every pack scanned against the supplier's signed delivery note. Medicine goes out earliest expiry first.</div>
-    </div>
-    <div class="store-top">
-      <div class="panel">
-        <h2>Needs attention</h2>
-        <ul class="flags" id="s-flags"></ul>
-      </div>
-      <div class="panel">
-        <h2>Pack checks</h2>
-        <div class="muted small" id="s-scan-sum"></div>
-        <ol class="scans" id="s-scans"></ol>
-      </div>
-    </div>
-    <div class="stock-grid" id="s-items"></div>
-
-    <div class="section-head net-head">
-      <h1>District network · one month</h1>
-      <div class="muted">Five guardians share stock and daily use. Each night the planner suggests transfers before a clinic runs out, moves stock that would expire, and warns the district when a clinic's use of a medicine spikes. Same patients in both runs.</div>
-    </div>
-    <div class="net-controls">
-      <button class="play" id="d3-play" aria-label="Play or pause the month">▶</button>
-      <div class="scrub">
-        <input type="range" id="d3-day" min="0" max="29" value="0" step="1" aria-label="Day of the month">
-        <div class="scrub-labels"><span id="d3-date">-</span><span class="muted" id="d3-daynum">day 1</span></div>
-      </div>
-      <div class="seg" role="group" aria-label="Which run">
-        <button data-run="with_network" aria-pressed="true">Network</button>
-        <button data-run="without_network" aria-pressed="false">Alone</button>
-      </div>
-    </div>
-    <div class="net-cmp" id="d3-cmp"></div>
-    <div class="net-grid">
-      <div class="panel">
-        <div class="sat" id="d3-sat" hidden aria-label="Satellite map of clinics and medicine transfers"></div>
-        <svg id="d3-map" viewBox="0 0 400 250" role="img" aria-label="Clinics and medicine transfers"></svg>
-        <div class="muted small">Dot colour: days of stock left for the clinic's worst medicine. Arrows: transfers suggested that night.</div>
-      </div>
-      <div class="panel">
-        <table class="cover" id="d3-table"></table>
-      </div>
-    </div>
-    <div class="net-grid">
-      <div class="panel">
-        <h2>Tonight's suggestions</h2>
-        <ul class="moves" id="d3-moves"></ul>
-      </div>
-      <div class="panel">
-        <h2>Warnings so far</h2>
-        <ul class="moves" id="d3-alerts"></ul>
-      </div>
-    </div>
-    <div class="note" id="d3-note"></div>
-  </section>
-
-  <!-- CLINIC MAP -->
-  <section class="view" id="view-map" aria-label="Living clinic map" hidden>
-    <div class="section-head">
-      <h1 id="m-name">Clinic map</h1>
-      <div class="muted">Power flowing from the grid, solar panel and battery to each machine. When the guardian cuts a load, its line goes dark and the power goes to oxygen and the fridges.</div>
-    </div>
-    <div class="map-wrap panel">
-      <svg id="map" viewBox="0 0 1000 600" role="img" aria-label="Clinic floor plan with power lines"></svg>
-    </div>
-    <div class="map-caption" id="m-caption" aria-live="polite"></div>
-    <div class="legend">
-      <span><i class="lg live"></i>power flowing</span>
-      <span><i class="lg prio"></i>protected on battery</span>
-      <span><i class="lg dark"></i>cut by triage</span>
-      <span><i class="lg coast"></i>resting (fridge holds its cold)</span>
-      <span><i class="lg surge"></i>surge, grid isolated</span>
-    </div>
-  </section>
-
-  <!-- LATENCY PANEL -->
-  <section class="view" id="view-latency" aria-label="Latency" hidden>
-    <div class="section-head">
-      <h1>How fast does the alarm go off?</h1>
-      <div class="muted">From the moment a sensor reading is due to the moment the alarm is raised, with other work flooding every CPU. Same code, same flood. Only the priority changes.</div>
-    </div>
-    <div class="lat-source" id="l-sources"></div>
-    <div id="l-body"></div>
-  </section>
-</main>
-
-<footer class="player" id="player" hidden>
+<div class="player" id="player" hidden>
   <button class="play" id="p-play" aria-label="Play or pause">❚❚</button>
   <div class="scrub">
     <input type="range" id="p-time" min="0" max="720" value="0" step="1" aria-label="Time in the scenario">
@@ -170,15 +236,18 @@
     </select>
   </label>
   <label class="sel"><span>Clinic</span><select id="p-clinic"></select></label>
-</footer>
-
-<div class="foot">All data on this page is SIMULATED. Clinic Guardian is a hackathon prototype, not a medical device. Clinic names and sites are fictional, set in Chiweshe, Mazowe District, Zimbabwe. No real clinic or hospital is shown.</div>
+</div>
 
 <script src="vendor/maplibre-gl/maplibre-gl.js"></script>
+<script src="vendor/qrcode-generator/qrcode.js"></script>
 <script src="js/core.js"></script>
+<script src="js/seal.js"></script>
 <script src="js/satmap.js"></script>
+<script src="js/iso.js"></script>
 <script src="data/latency.js"></script>
+<script src="data/restart.js"></script>
 <script src="data/district.js"></script>
+<script src="data/proof.js"></script>
 <script src="replay/hornbill.js"></script>
 <script src="replay/fish-eagle.js"></script>
 <script src="replay/kingfisher.js"></script>

@@ -45,9 +45,12 @@ latency measurements are real code doing real work.
   dashboard,
 - the **alarm service as a separate process** that the guardian restarts
   within about a millisecond if it is killed, without losing an alarm,
-- a **dashboard** (plain HTML/CSS/JS, works on a phone): nurse view, district
-  view, living clinic map and latency panel, with a **replay mode** that works
-  with no backend, so it doubles as a public demo page,
+- a **dashboard** (plain HTML/CSS/JS, phone first) with five screens - the
+  Guardian Eye, the clinic in 3D during a power cut, the district map, the
+  medicine store and the proof page (sealed cold chain record with a working
+  QR code, and the alarm-service kill test with the speed race) - and a
+  **replay mode** that works with no backend, so it doubles as a public demo
+  page: https://clinic-guardian.vercel.app,
 - the **full night** scenario that drives all of it start to finish.
 
 **Layer 3 adds:**
@@ -304,6 +307,15 @@ re-sends anything not yet confirmed. The full night kills it with `SIGKILL`
 at 01:00; on the Linux test machine the new process was ready in about 1 ms,
 and no alarm was lost. Every death and restart goes into the ledger.
 
+`make restart` measures it properly (`tools/cg_restart.c`): 50 rounds, each
+sending 5 alarms, killing the service with `SIGKILL` part-way, and timing
+from the kill to the new process saying it is ready. **Measured on Linux**
+(Linux 6.18 cloud virtual machine, x86_64, 4 CPUs): 250 alarms sent, 250
+delivered, 0 lost, 0 written twice, 100 re-sent after a restart; restart
+average 1.05 ms, worst 1.66 ms. Results: `results/restart.json`, shown on the
+dashboard's Never crashes screen. On QNX: `make restart LABEL="QNX 8.0 on QEMU"`
+(see the checklist).
+
 ### Status server
 
 With `--http PORT` one small thread (POSIX sockets, `select`) serves:
@@ -398,43 +410,68 @@ network did better than alone on every one of the eight other seeds tried.
 
 ### Dashboard
 
-`dashboard/` - plain HTML, CSS and JavaScript, no build step. The one
-library is MapLibre GL JS 4.7.1 (free, BSD licence), kept in
-`dashboard/vendor/` so nothing loads from a CDN. Branded "Clinic Guardian -
-a Zeesoo system", with a shield logo whose left eye is emerald (safe) and
-right eye amber (risk).
+`dashboard/` - plain HTML, CSS and JavaScript, no build step, phone first.
+Two small libraries are kept in `dashboard/vendor/` so nothing loads from a
+CDN: MapLibre GL JS 4.7.1 (BSD licence) for the map and qrcode-generator
+1.4.4 (MIT) for the QR code. Every header says "Clinic Guardian - a Zeesoo
+system", with a shield logo whose left eye is emerald (safe) and right eye
+amber (risk); every page ends "Powered by Zeesoo - Land. People. Health."
+The screens follow the seven pictures in `design/` (see design/README.md),
+but every number on them comes from the simulation or from a measurement,
+never from the pictures.
 
-**Satellite map:** the District and Medicines views draw the five fictional
-clinics on a free satellite image of Chiweshe - EOxCloudless 2025 by EOX IT
-Services GmbH (contains modified Copernicus Sentinel data 2025, CC BY-NC-SA
-4.0), credited on the map. No Mapbox and no API key. The licence allows
-non-commercial use, which covers this hackathon demo; a paid product would
-need a commercial imagery licence. The tiles need internet; without it, or
-on a browser without WebGL, the views fall back to a plain drawing.
+1. **Clinic - the Guardian Eye:** four arcs (power, oxygen, medicine, cold
+   chain) around one headline. The headline, the arcs, the tiles and the
+   alerts all read from the same lifeline levels, so the page never says
+   "All lifelines safe" while something is amber. One tap to acknowledge.
+2. **Power - the clinic in 3D at night:** six rooms and eight machines in an
+   isometric drawing (`js/iso.js`). Power flows from the grid, solar panel
+   and battery through the guardian to each machine; when the grid goes,
+   triage cuts the sterilizer, office and fans (they flash red), and the
+   oxygen, incubator and fridges stay lit under a shield. Beside it the
+   priority list and "X hours protected", from the simulated battery.
+3. **District:** five fictional clinics on a free satellite image of
+   Chiweshe, ranked by risk, the day's transfers as arrows, the unusual rise
+   that warns of an outbreak, network vs alone, and tonight's state of each
+   recorded clinic. A day-by-day player runs the simulated month.
+4. **Medicine:** a card per medicine with stock, reorder level and a badge
+   for the days to its earliest expiry (red 30 days or less, amber 90 or
+   less) - badge and sentence come from the same number. A pack that fails
+   its check gets a red "Do not dispense" card. Cold storage and the night's
+   pack checks beside it.
+5. **Proof - Never crashes:** the kill test (`results/restart.json`): the
+   service killed and restarted, clock times to the millisecond, 0 alarms
+   lost. Then the speed race: real-time vs normal priority, worst case from
+   `results/latency.json`, slowed down so it can be seen, labelled with where
+   it was measured. QNX results (`data/restart-qnx.js`,
+   `data/latency-qnx.js`) show first when they exist.
+6. **Proof - Cold Chain Proof:** a 30-day record of the simulated vaccine
+   fridge at Hornbill Health Post (simulated): 720 hourly readings and every
+   fridge event, sealed line by line by the real guardian code (`make
+   proof`, `tools/coldchain_proof.py`, `data/proof.js`). The page re-checks
+   all 817 seals in the browser (`js/seal.js`), charts each day's range and
+   marks the one freeze risk it caught (49 minutes below 2 C, simulated
+   30 Dec 2026). No signatures - it is sealed by the guardian, not signed by a
+   person. The QR code opens `verify.html?r=<record>`, which re-checks the
+   record on the phone that scanned it. It uses a public demo key, so it
+   proves the method, not who made the record; a real clinic keeps its key in
+   the device.
+7. **Wide screens** get the overview layout from the seventh picture:
+   sidebar, a stat row, the eye, the clinic in real time, alerts, battery
+   trend, levels and an insight line. No patient data and no patient counts
+   anywhere.
 
-- **Nurse view:** the four lifelines (power, oxygen & newborn, cold chain,
-  medicine) as green / amber / red cards with one plain sentence each
-  ("Vaccine fridge too cold - check the thermostat now"), one tap to
-  acknowledge, and the night's events.
-- **District view:** the five clinics on the satellite map, each pin
-  coloured by its worst problem, then a card per clinic, worst first. Tap a
-  pin or a card to open that clinic.
-- **Medicines:** the clinic's store - what needs attention, every batch with
-  its expiry, the night's pack checks (genuine or why not) - and the district
-  month: a day-by-day player with the night's transfers drawn as arrows on the
-  satellite map, days of
-  stock left per clinic and medicine, the warnings so far, and network vs
-  alone. `?view=meds&day=12&run=alone` opens a set day and run.
-- **Clinic map:** a floor plan with power flowing from the grid, solar panel
-  and battery through the guardian to each machine. When triage cuts a load
-  its line goes dark; the lines to oxygen, the incubator and the fridges stay
-  lit. A surge shows the grid line red and isolated.
-- **Latency panel:** the normal vs real-time comparison from the latency
-  results, with histograms. A QNX result (`dashboard/data/latency-qnx.js`)
-  shows beside the Linux one when it exists.
-- **Replay mode:** plays recorded runs with play / pause, speed and a
-  timeline, with no backend. Add `?mode=replay` to force it, or
-  `?view=map&speed=10` and similar to open a set view for filming.
+**Satellite map:** EOxCloudless 2025 by EOX IT Services GmbH (contains
+modified Copernicus Sentinel data 2025, CC BY-NC-SA 4.0), credited on the
+map. No Mapbox and no API key. The licence allows non-commercial use, which
+covers this hackathon demo; a paid product would need a commercial imagery
+licence. The tiles need internet; without it, or on a browser without WebGL,
+the district falls back to a still picture or a plain drawing.
+
+**Replay mode** plays recorded runs with play / pause, speed and a timeline,
+with no backend. URL options: `?mode=replay`, `&view=home|power|district|
+medicine|proof`, `&proof=chain|crash`, `&clinic=hornbill`, `&speed=10`,
+`&t=200`, `&paused=1`, `&day=12&run=alone`.
 
 ## Latency proof
 
@@ -487,11 +524,17 @@ tools/
   cg_latency.c      live latency proof
   cg_alarmd.c       the alarm service process
   cg_district.c     runs the district month, writes results/district.json
+  cg_restart.c      kills the alarm service 50 times, writes results/restart.json
+  coldchain_proof.py seals a 30-day fridge record for the Cold Chain Proof
   compact_replay.py turns a recorded run into a small replay file
-dashboard/          nurse, district, medicines, map and latency views; replay/ holds
-                    recorded runs, data/ the latency results and the district month,
-                    js/satmap.js the satellite map, vendor/ MapLibre GL JS
-results/            measured latency results, the simulated district month
+dashboard/          the five screens (index.html, js/app.js), the QR check page
+                    (verify.html), js/iso.js the 3D clinic, js/seal.js the seal
+                    check, js/satmap.js the satellite map; replay/ holds recorded
+                    runs, data/ the measured results, the district month and the
+                    sealed fridge record; vendor/ MapLibre GL JS and qrcode-generator
+design/             the seven design pictures the screens follow
+results/            measured latency and restart results, the simulated district
+                    month, the sealed fridge record
 tests/              unit tests (C), tamper test, status server test, dashboard tests (node)
 docs/               QNX checklist, Windows setup guide
 scripts/            demo helpers
@@ -509,10 +552,13 @@ scripts/            demo helpers
   delivery notes, every pack verdict, earliest-expiry-first, the midnight
   expiry, movement records, forged notes, the outbreak rule, the planner,
   network vs alone, determinism), the ledger tamper test, a status server test
-  over real HTTP, and 117 dashboard checks in node (replay files, the full
-  night story, the map's triage cut, the medicines view and the district
-  month, the brand, the satellite map's fallback, the fictional Chiweshe
-  sites, live mode against a stand-in server). The layer 3 tests and a full
+  over real HTTP, and 180 dashboard checks in node (replay files, the full
+  night story, the triage cut, headline / eye / tiles always agreeing,
+  medicine badges matching their days left on every recorded frame, the
+  district month, the kill test, the sealed record and its tamper check, the
+  QR link and the check page, the brand and footer, the satellite map's
+  fallback, the fictional Chiweshe sites, live mode against a stand-in
+  server). The layer 3 tests and a full
   night also run clean under AddressSanitizer and UndefinedBehaviorSanitizer.
 - **Checked in a browser:** the published site at phone width (cloud
   browser), including the satellite maps as still pictures. That browser has
