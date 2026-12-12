@@ -586,7 +586,7 @@ scripts/            demo helpers
   delivery notes, every pack verdict, earliest-expiry-first, the midnight
   expiry, movement records, forged notes, the outbreak rule, the planner,
   network vs alone, determinism), the ledger tamper test, a status server test
-  over real HTTP, and 216 dashboard checks in node (replay files, the full
+  over real HTTP, and 225 dashboard checks in node (replay files, the full
   night story, the triage cut, headline / eye / tiles always agreeing,
   medicine badges matching their days left on every recorded frame, the
   district month, the kill test, the sealed record and its tamper check, the
