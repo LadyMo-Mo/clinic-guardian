@@ -563,9 +563,9 @@ scripts/            demo helpers
 - **Checked in a browser:** the published site in a cloud browser, at phone
   width (all five screens, both Proof tabs and the check page) and at
   desktop width (the overview layout). The satellite maps were seen as still
-  pictures: that browser has no WebGL, so the zoomable MapLibre map has not
-  been seen working yet. The QR code was decoded with a QR reader and opens
-  the check page. Not yet checked on a real phone.
+  pictures, because that browser has no WebGL. On 12 Dec the zoomable
+  MapLibre map was checked on a real phone: it zooms and pans. The QR code
+  was decoded with a QR reader and opens the check page.
 - **Not yet tested:** the QNX build. The QNX-only code (`ChannelCreate`,
   `ConnectAttach`, `MsgSend`, `MsgReceive`, `MsgReply` in `src/cg_ipc.c`) and
   the socket library linking (`-lsocket`) have not been compiled with `qcc`
