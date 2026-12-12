@@ -459,7 +459,10 @@
     if (!U.chat.length) html = '<div class="za">' + linesHtml([L("Hello, I'm Zee."), L("I answer only from what Guardian measures right now. No medical advice.")]) + "</div>";
     html += '<div class="zchips">' + QUICK.map(function (q) { return '<button type="button" class="zchip" data-q="' + esc(q) + '">' + esc(q) + "</button>"; }).join("") + "</div>";
     body.innerHTML = html;
-    if (body.scrollTo) body.scrollTo(0, 1e6);
+    // show the newest question at the top, with its answer under it
+    var qs = body.querySelectorAll ? body.querySelectorAll(".zq") : [];
+    var last = qs.length ? qs[qs.length - 1] : null;
+    if (last && typeof last.offsetTop === "number") body.scrollTop = Math.max(0, last.offsetTop - body.offsetTop - 4);
   }
   function ask(q) {
     q = String(q || "").trim();
