@@ -114,7 +114,7 @@ Object.keys(allReplays).forEach((id) => {
   ok(frames[frames.length - 1].finished === true, id + ": last frame marks the end");
 });
 {
-  const frames = C.expandReplay(allReplays.riverside);
+  const frames = C.expandReplay(allReplays.hornbill);
   const story = C.eventsUpTo(frames, frames.length - 1).map((e) => e.text).join("\n");
   ["power is off", "too cold", "surge", "alarm service", "back"].forEach((w) => {
     ok(story.toLowerCase().includes(w), "full night tells the story: " + w);
@@ -207,9 +207,23 @@ async function smoke() {
   replayFiles.forEach((f) => ok(html.includes('src="replay/' + f + '"'), "page loads replay/" + f));
   ok(html.includes('name="viewport"'), "page is set up for phones");
   ok(!/<script[^>]+src="https?:/.test(html) && !/<link[^>]+href="https?:/.test(html), "no outside frameworks or CDNs");
+  ok(/Clinic Guardian - a Zeesoo system/.test(html) && /a Zeesoo system/.test(html), "page carries the Zeesoo brand");
+  ok(html.includes("#10b981") && html.includes("#f59e0b"), "logo has an emerald eye and an amber eye");
+  ok(html.includes('src="vendor/maplibre-gl/maplibre-gl.js"') && fs.existsSync(path.join(ROOT, "vendor", "maplibre-gl", "maplibre-gl.js")),
+     "MapLibre is loaded from the repo");
+  ok(!/mapbox/i.test(html) && !/mapbox\.com|api\.mapbox/i.test(fs.readFileSync(path.join(ROOT, "js", "satmap.js"), "utf8")), "no Mapbox");
+  ok(html.includes('src="js/satmap.js"') && fs.existsSync(path.join(ROOT, "favicon.svg")), "satellite map script and icon present");
+  {
+    const sb = { window: {} };
+    sb.window.window = sb.window;
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, "js", "satmap.js"), "utf8"), sb.window);
+    const M = sb.window.CGSatMap;
+    ok(M && M.make({}) === null, "without MapLibre the satellite map steps aside for the plain drawing");
+    ok(/EOX/.test(M.imagery.attribution) && /Copernicus Sentinel/.test(M.imagery.attribution), "imagery credit names EOX and Copernicus Sentinel");
+  }
 
   // replay mode, walk through the night on every view
-  const app = runApp({ search: "?mode=replay&clinic=riverside&speed=30" });
+  const app = runApp({ search: "?mode=replay&clinic=hornbill&speed=30" });
   await new Promise((r) => setImmediate(r));
   const $ = (id) => app.dom.byId[id];
   ok($("mode-badge").textContent === "REPLAY", "replay mode with no backend");
@@ -233,7 +247,7 @@ async function smoke() {
     }
   } catch (e) { threw = e; }
   ok(!threw, "replay run of every view throws nothing" + (threw ? ": " + threw.stack : ""));
-  ok($("n-name").textContent === "Riverside Health Post", "nurse view names the clinic");
+  ok($("n-name").textContent === "Hornbill Health Post", "nurse view names the clinic");
   ok(sawRed, "nurse view showed a red lifeline during the night");
   ok($("n-lifelines").innerHTML.includes("Act now") || $("n-lifelines").innerHTML.includes("OK"), "lifeline status words shown");
   ok(sawCut, "clinic map announced a triage cut");
@@ -255,6 +269,20 @@ async function smoke() {
   ok($("d3-table").innerHTML.includes("Oxytocin"), "days-of-stock table shown");
   // walk the month
   const D = app.sandbox.CG_DISTRICT;
+  ok(/Chiweshe, Mazowe District/.test(D.area) && /fictional/.test(D.note), "district is a fictional network in Chiweshe, Mazowe District");
+  ok(D.clinics.every((c) => c.lat < -16.7 && c.lat > -17.1 && c.lon > 30.9 && c.lon < 31.35), "every clinic site sits in the Chiweshe area");
+  {
+    // the map sites agree with the made-up road distances (road ~1.3 x straight line)
+    let worst = 0;
+    const R = 6371, rad = Math.PI / 180;
+    D.clinics.forEach((a, i) => D.clinics.forEach((b, j) => {
+      if (i >= j) return;
+      const h = Math.sin((b.lat - a.lat) * rad / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lon - a.lon) * rad / 2) ** 2;
+      const km = 2 * R * Math.asin(Math.sqrt(h)) * 1.3;
+      worst = Math.max(worst, Math.abs(km - a.km[j]));
+    }));
+    ok(worst < 4, "map sites match the road distances within 4 km (worst " + worst.toFixed(1) + " km)");
+  }
   {
     const d0 = C.districtDay(D, "with_network", 0), dl = C.districtDay(D, "without_network", D.days - 1);
     ok(d0.rows.length === 5 && d0.rows[0].cells.length === 3, "districtDay: 5 clinics x 3 medicines");
@@ -297,7 +325,7 @@ async function smoke() {
   }
 
   // live mode against a fake server that serves a recorded frame
-  const frames = C.expandReplay(allReplays.riverside);
+  const frames = C.expandReplay(allReplays.hornbill);
   const live = JSON.parse(JSON.stringify(frames[120]));
   const acks = [];
   const timers = [];

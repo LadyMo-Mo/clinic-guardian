@@ -4,15 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1014">
-<meta name="description" content="Clinic Guardian dashboard - SIMULATED clinic data">
-<title>Clinic Guardian · SIMULATED</title>
+<meta name="description" content="Clinic Guardian - a Zeesoo system. Dashboard with SIMULATED data from fictional clinics in Chiweshe, Mazowe District, Zimbabwe">
+<title>Clinic Guardian - a Zeesoo system · SIMULATED</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/maplibre-gl/maplibre-gl.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header class="top">
   <div class="brand">
-    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7L16 2Z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 16h4l2-5 3 10 2-5h1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <span class="brand-name">Clinic Guardian</span>
+    <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="Clinic Guardian shield with two eyes: emerald for safe, amber for risk"><path d="M32 4 8 13v16c0 15.5 10.2 27.6 24 31 13.8-3.4 24-15.5 24-31V13L32 4Z" fill="#0f1a20" stroke="#e7eef3" stroke-width="3.5" stroke-linejoin="round"/><path d="M12.5 30.5Q21.5 21.5 30.5 30.5 21.5 39.5 12.5 30.5Z" fill="none" stroke="#10b981" stroke-width="2.8" stroke-linejoin="round"/><circle cx="21.5" cy="30.5" r="3.8" fill="#10b981"/><path d="M33.5 30.5Q42.5 21.5 51.5 30.5 42.5 39.5 33.5 30.5Z" fill="none" stroke="#f59e0b" stroke-width="2.8" stroke-linejoin="round"/><circle cx="42.5" cy="30.5" r="3.8" fill="#f59e0b"/></svg>
+    <span class="brand-text"><span class="brand-name">Clinic Guardian</span><span class="brand-sub">a Zeesoo system</span></span>
   </div>
   <div class="top-right">
     <span class="badge sim" title="Every number on this page comes from a simulation">SIMULATED</span>
@@ -55,7 +57,11 @@
   <section class="view" id="view-district" aria-label="District view" hidden>
     <div class="section-head">
       <h1>District</h1>
-      <div class="muted">Five clinics, worst problems first. Tap a clinic to open it.</div>
+      <div class="muted">Five fictional clinics in Chiweshe, Mazowe District, worst problems first. Tap a clinic to open it.</div>
+    </div>
+    <div class="panel sat-panel" id="d-sat-panel" hidden>
+      <div class="sat" id="d-sat" aria-label="Satellite map of the five fictional clinics"></div>
+      <div class="muted small">Pin colour: the clinic's worst problem right now. Sites are fictional, placed on a real satellite image of Chiweshe.</div>
     </div>
     <div class="district" id="d-list"></div>
   </section>
@@ -97,6 +103,7 @@
     <div class="net-cmp" id="d3-cmp"></div>
     <div class="net-grid">
       <div class="panel">
+        <div class="sat" id="d3-sat" hidden aria-label="Satellite map of clinics and medicine transfers"></div>
         <svg id="d3-map" viewBox="0 0 400 250" role="img" aria-label="Clinics and medicine transfers"></svg>
         <div class="muted small">Dot colour: days of stock left for the clinic's worst medicine. Arrows: transfers suggested that night.</div>
       </div>
@@ -164,16 +171,18 @@
   <label class="sel"><span>Clinic</span><select id="p-clinic"></select></label>
 </footer>
 
-<div class="foot">All data on this page is SIMULATED. Clinic Guardian is a hackathon prototype, not a medical device. Clinic names are made up.</div>
+<div class="foot">All data on this page is SIMULATED. Clinic Guardian is a hackathon prototype, not a medical device. Clinic names and sites are fictional, set in Chiweshe, Mazowe District, Zimbabwe. No real clinic or hospital is shown.</div>
 
+<script src="vendor/maplibre-gl/maplibre-gl.js"></script>
 <script src="js/core.js"></script>
+<script src="js/satmap.js"></script>
 <script src="data/latency.js"></script>
 <script src="data/district.js"></script>
-<script src="replay/riverside.js"></script>
-<script src="replay/hilltop.js"></script>
-<script src="replay/lakeview.js"></script>
-<script src="replay/mission-road.js"></script>
-<script src="replay/valley.js"></script>
+<script src="replay/hornbill.js"></script>
+<script src="replay/fish-eagle.js"></script>
+<script src="replay/kingfisher.js"></script>
+<script src="replay/weaverbird.js"></script>
+<script src="replay/sunbird.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

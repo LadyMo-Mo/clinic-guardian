@@ -54,7 +54,7 @@ int main(int argc, char **argv)
     cg_d_run(&with_net, demand, days, 1);
     cg_d_run(&without_net, demand, days, 0);
 
-    printf("Clinic Guardian district network - SIMULATED, %d days, seed %u\n\n", days, seed);
+    printf("Clinic Guardian (a Zeesoo system) district network - SIMULATED, Chiweshe, %d days, seed %u\n\n", days, seed);
     printf("  %-34s %8s %8s\n", "", "alone", "network");
     line("doses/tablets/sachets not given", with_net.sum.turned_away, without_net.sum.turned_away);
     line("clinic-medicine days out of stock", with_net.sum.stockout_days, without_net.sum.stockout_days);

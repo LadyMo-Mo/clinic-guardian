@@ -9,14 +9,14 @@
 /* ---------------- the demo district (SIMULATED) ---------------------- */
 
 static const char *const clinic_name[CG_D_CLINICS] = {
-    "Riverside Health Post", "Hilltop Clinic", "Lakeview Maternity Unit",
-    "Mission Road Clinic", "Valley Health Centre"
+    "Hornbill Health Post", "Fish Eagle Clinic", "Kingfisher Maternity Unit",
+    "Weaverbird Clinic", "Sunbird Health Centre"
 };
 static const char *const clinic_short[CG_D_CLINICS] = {
-    "Riverside", "Hilltop", "Lakeview", "Mission Road", "Valley"
+    "Hornbill", "Fish Eagle", "Kingfisher", "Weaverbird", "Sunbird"
 };
 static const char *const clinic_id[CG_D_CLINICS] = {
-    "riverside", "hilltop", "lakeview", "mission-road", "valley"
+    "hornbill", "fish-eagle", "kingfisher", "weaverbird", "sunbird"
 };
 static const char *const item_name[CG_D_ITEMS] = { "Amoxicillin", "ORS + zinc", "Oxytocin" };
 static const char *const item_unit[CG_D_ITEMS] = { "tablets", "sachets", "doses" };
@@ -24,45 +24,51 @@ static const char *const item_signal[CG_D_ITEMS] = {
     "possible pneumonia cluster", "possible diarrhoea outbreak", "more births or bleeding than usual"
 };
 
+/* Made-up map positions in Chiweshe, Mazowe District, Zimbabwe, chosen so
+ * the straight-line distances fit the made-up road distances below
+ * (road = about 1.3 x straight line). Fictional sites, not real clinics. */
+static const double clinic_lat[CG_D_CLINICS] = { -16.8314, -16.8764, -17.0029, -16.9111, -16.8282 };
+static const double clinic_lon[CG_D_CLINICS] = {  31.2065,  31.0782,  31.1700,  31.1994,  30.9960 };
+
 /* road distance in km */
 static const int km_tab[CG_D_CLINICS][CG_D_CLINICS] = {
-    /*        Riv  Hil  Lak  Mis  Val */
-    /* Riv */ { 0,  18,  25,  12,  30 },
-    /* Hil */ { 18,  0,  22,  20,  15 },
-    /* Lak */ { 25, 22,   0,  14,  35 },
-    /* Mis */ { 12, 20,  14,   0,  28 },
-    /* Val */ { 30, 15,  35,  28,   0 },
+    /*        Hor  Fsh  Kng  Wvr  Sun */
+    /* Hor */ { 0,  18,  25,  12,  30 },
+    /* Fsh */ { 18,  0,  22,  20,  15 },
+    /* Kng */ { 25, 22,   0,  14,  35 },
+    /* Wvr */ { 12, 20,  14,   0,  28 },
+    /* Sun */ { 30, 15,  35,  28,   0 },
 };
 
 /* normal use per day */
 static const double mean_tab[CG_D_CLINICS][CG_D_ITEMS] = {
     /*            Amox  ORS  Oxy */
-    /* Riv */ { 40.0, 6.0, 1.2 },
-    /* Hil */ { 14.0, 3.0, 0.5 },
-    /* Lak */ { 28.0, 5.0, 1.4 },
-    /* Mis */ { 36.0, 6.0, 1.0 },
-    /* Val */ { 22.0, 4.0, 0.7 },
+    /* Hor */ { 40.0, 6.0, 1.2 },
+    /* Fsh */ { 14.0, 3.0, 0.5 },
+    /* Kng */ { 28.0, 5.0, 1.4 },
+    /* Wvr */ { 36.0, 6.0, 1.0 },
+    /* Sun */ { 22.0, 4.0, 0.7 },
 };
 
 /* stock on day 0: {qty, expiry day} per item (one batch each) */
 static const int start_tab[CG_D_CLINICS][CG_D_ITEMS][2] = {
-    /* Riverside: normal                                                  */
+    /* Hornbill: normal                                                  */
     { { 520, 210 }, {  90, 190 }, { 14, 160 } },
-    /* Hilltop: a big Amoxicillin batch that expires on day 25 - it cannot
+    /* Fish Eagle: a big Amoxicillin batch that expires on day 25 - it cannot
      * use it all in time                                                   */
     { { 600,  25 }, {  70, 200 }, { 20, 150 } },
-    /* Lakeview: normal before the outbreak                                 */
+    /* Kingfisher: normal before the outbreak                                 */
     { { 420, 180 }, {  80, 170 }, { 22, 140 } },
-    /* Mission Road: low, delivery tomorrow                                 */
+    /* Weaverbird: low, delivery tomorrow                                 */
     { { 120, 200 }, {  40, 220 }, {  4, 170 } },
-    /* Valley: almost out of oxytocin, delivery only on day 7               */
+    /* Sunbird: almost out of oxytocin, delivery only on day 7               */
     { { 300, 190 }, {  60, 160 }, {  2, 150 } },
 };
 
 /* district deliveries: every 14 days from this first day */
 static const int first_delivery[CG_D_CLINICS] = { 4, 10, 12, 1, 7 };
 
-/* Riverside's day-18 delivery is held up by a flooded road until day 29;
+/* Hornbill's day-18 delivery is held up by a flooded road until day 29;
  * the district hears about it the day before. */
 #define DELAY_CLINIC   0
 #define DELAY_FROM     18
@@ -765,8 +771,8 @@ size_t cg_d_json(const cg_district *with, const cg_district *without, unsigned s
     jbuf b = { out, len, 0 };
     int c, i, d;
     char date[16];
-    jp(&b, "{\"simulated\":true,\"note\":");
-    jstr(&b, "SIMULATED district: five made-up clinics, made-up demand, a made-up outbreak and a "
+    jp(&b, "{\"simulated\":true,\"area\":\"Chiweshe, Mazowe District, Zimbabwe\",\"note\":");
+    jstr(&b, "SIMULATED district: five fictional clinics in Chiweshe, Mazowe District, made-up demand, a made-up outbreak and a "
              "made-up flooded road. The forecast is a weighted moving average, not machine learning.");
     jp(&b, ",\"seed\":%u,\"days\":%d,\"outbreak_start\":%d,\"delay\":{\"clinic\":%d,\"from\":%d,\"to\":%d,\"known\":%d}",
        seed, with->days, outbreak_start, DELAY_CLINIC, DELAY_FROM, DELAY_TO, DELAY_KNOWN);
@@ -788,6 +794,7 @@ size_t cg_d_json(const cg_district *with, const cg_district *without, unsigned s
         jstr(&b, clinic_name[c]);
         jp(&b, ",\"short\":");
         jstr(&b, clinic_short[c]);
+        jp(&b, ",\"lat\":%.4f,\"lon\":%.4f", clinic_lat[c], clinic_lon[c]);
         jp(&b, ",\"km\":[");
         for (i = 0; i < CG_D_CLINICS; i++)
             jp(&b, "%s%d", i ? "," : "", km_tab[c][i]);

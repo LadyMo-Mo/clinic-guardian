@@ -103,9 +103,9 @@ district: $(OUT)/cg-district
 
 replays: all
 	mkdir -p $(OUT)/rec $(REPLAYS)
-	$(call record,riverside,full-night,7,Riverside Health Post,2,North district)
-	$(call record,hilltop,outage,11,Hilltop Clinic,10,North district)
-	$(call record,lakeview,fridge-failure,5,Lakeview Maternity Unit,5,East district)
-	$(call record,mission-road,normal,3,Mission Road Clinic,15,East district)
-	$(call record,valley,demo,9,Valley Health Centre,5,South district)
+	$(call record,hornbill,full-night,7,Hornbill Health Post,2,Chiweshe, Mazowe District)
+	$(call record,fish-eagle,outage,11,Fish Eagle Clinic,10,Chiweshe, Mazowe District)
+	$(call record,kingfisher,fridge-failure,5,Kingfisher Maternity Unit,5,Chiweshe, Mazowe District)
+	$(call record,weaverbird,normal,3,Weaverbird Clinic,15,Chiweshe, Mazowe District)
+	$(call record,sunbird,demo,9,Sunbird Health Centre,5,Chiweshe, Mazowe District)
 	@ls -l $(REPLAYS)

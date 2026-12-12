@@ -1,4 +1,4 @@
-# Clinic Guardian
+# Clinic Guardian - a Zeesoo system
 
 **One real-time safety brain on QNX for a clinic's life-critical equipment.**
 
@@ -69,7 +69,11 @@ latency measurements are real code doing real work.
   clinics working alone,
 - a **Medicines view** on the dashboard for both.
 
-Everything on the dashboard is labelled SIMULATED. Clinic names are made up.
+Everything on the dashboard is labelled SIMULATED. The demo is set in a
+**simulated rural health network in Chiweshe, Mazowe District, Zimbabwe**,
+with five clearly fictional clinics (Hornbill Health Post, Fish Eagle Clinic,
+Kingfisher Maternity Unit, Weaverbird Clinic and Sunbird Health Centre). Their
+sites are made up too, and no real clinic or hospital is named or shown.
 
 ---
 
@@ -350,7 +354,9 @@ forge one.
 
 ### District network
 
-`src/cg_district.*`, `tools/cg_district.c`. Put five guardians on one network
+`src/cg_district.*`, `tools/cg_district.c`. Five fictional clinics in
+Chiweshe, Mazowe District, each with a made-up site on the map and made-up
+road distances between them. Put five guardians on one network
 and the district can do what no single clinic can:
 
 - **Move medicine before anyone runs out.** Each night the planner forecasts
@@ -372,8 +378,8 @@ place a learned model would plug in. `cg-district` runs one SIMULATED month
 (14 Dec 2026 - 12 Jan 2027, seed 11) twice with the same patients: with the
 network, and with each clinic alone (a clinic that runs out phones the
 district and waits four days). The month includes a diarrhoea outbreak at
-Lakeview, a flooded road that delays Riverside's delivery by 11 days, a big
-Amoxicillin batch at Hilltop that expires before Hilltop can use it, and
+Kingfisher, a flooded road that delays Hornbill's delivery by 11 days, a big
+Amoxicillin batch at Fish Eagle that expires before Fish Eagle can use it, and
 clinics starting the month low on oxytocin.
 
 **Simulated result** (`make district`, `results/district.json`):
@@ -383,7 +389,7 @@ clinics starting the month low on oxytocin.
 | doses, tablets and sachets not given | 210 | 0 |
 | clinic-medicine days out of stock | 22 | 0 |
 | units expired on a shelf | 237 | 0 |
-| outbreak spotted | nobody outside the clinic sees it (Lakeview ran out on 1 Jan) | day 13 (26 Dec) |
+| outbreak spotted | nobody outside the clinic sees it (Kingfisher ran out on 1 Jan) | day 13 (26 Dec) |
 | emergency deliveries | 6 | 5 |
 | transfers between clinics | 0 | 16 (283 km) |
 
@@ -392,17 +398,31 @@ network did better than alone on every one of the eight other seeds tried.
 
 ### Dashboard
 
-`dashboard/` - plain HTML, CSS and JavaScript, no frameworks, no build step.
+`dashboard/` - plain HTML, CSS and JavaScript, no build step. The one
+library is MapLibre GL JS 4.7.1 (free, BSD licence), kept in
+`dashboard/vendor/` so nothing loads from a CDN. Branded "Clinic Guardian -
+a Zeesoo system", with a shield logo whose left eye is emerald (safe) and
+right eye amber (risk).
+
+**Satellite map:** the District and Medicines views draw the five fictional
+clinics on a free satellite image of Chiweshe - EOxCloudless 2025 by EOX IT
+Services GmbH (contains modified Copernicus Sentinel data 2025, CC BY-NC-SA
+4.0), credited on the map. No Mapbox and no API key. The licence allows
+non-commercial use, which covers this hackathon demo; a paid product would
+need a commercial imagery licence. The tiles need internet; without it, or
+on a browser without WebGL, the views fall back to a plain drawing.
 
 - **Nurse view:** the four lifelines (power, oxygen & newborn, cold chain,
   medicine) as green / amber / red cards with one plain sentence each
   ("Vaccine fridge too cold - check the thermostat now"), one tap to
   acknowledge, and the night's events.
-- **District view:** several clinics on one screen, worst problems first.
-  Tap a clinic to open it.
+- **District view:** the five clinics on the satellite map, each pin
+  coloured by its worst problem, then a card per clinic, worst first. Tap a
+  pin or a card to open that clinic.
 - **Medicines:** the clinic's store - what needs attention, every batch with
   its expiry, the night's pack checks (genuine or why not) - and the district
-  month: a day-by-day player with a map of the night's transfers, days of
+  month: a day-by-day player with the night's transfers drawn as arrows on the
+  satellite map, days of
   stock left per clinic and medicine, the warnings so far, and network vs
   alone. `?view=meds&day=12&run=alone` opens a set day and run.
 - **Clinic map:** a floor plan with power flowing from the grid, solar panel
@@ -469,7 +489,8 @@ tools/
   cg_district.c     runs the district month, writes results/district.json
   compact_replay.py turns a recorded run into a small replay file
 dashboard/          nurse, district, medicines, map and latency views; replay/ holds
-                    recorded runs, data/ the latency results and the district month
+                    recorded runs, data/ the latency results and the district month,
+                    js/satmap.js the satellite map, vendor/ MapLibre GL JS
 results/            measured latency results, the simulated district month
 tests/              unit tests (C), tamper test, status server test, dashboard tests (node)
 docs/               QNX checklist, Windows setup guide
@@ -488,13 +509,13 @@ scripts/            demo helpers
   delivery notes, every pack verdict, earliest-expiry-first, the midnight
   expiry, movement records, forged notes, the outbreak rule, the planner,
   network vs alone, determinism), the ledger tamper test, a status server test
-  over real HTTP, and 107 dashboard checks in node (replay files, the full
+  over real HTTP, and 117 dashboard checks in node (replay files, the full
   night story, the map's triage cut, the medicines view and the district
-  month, live mode against a stand-in server). The layer 3 tests and a full
+  month, the brand, the satellite map's fallback, the fictional Chiweshe
+  sites, live mode against a stand-in server). The layer 3 tests and a full
   night also run clean under AddressSanitizer and UndefinedBehaviorSanitizer.
-- **Not tested here:** the dashboard in a real browser - there was no
-  browser on the build machine, so the views were checked through the node
-  tests and a rough rendering of the map only.
+- **Checked in a browser:** the published site at phone width (cloud
+  browser), including the satellite maps. Not yet checked on a real phone.
 - **Not yet tested:** the QNX build. The QNX-only code (`ChannelCreate`,
   `ConnectAttach`, `MsgSend`, `MsgReceive`, `MsgReply` in `src/cg_ipc.c`) and
   the socket library linking (`-lsocket`) have not been compiled with `qcc`

@@ -80,6 +80,9 @@ target, into one folder.
       power cut; the grid line turns red during the surge.
 - [ ] Medicines: after 19:10 the trader's pack shows "not on any delivery
       note"; after midnight the ORS batch ORS2612 is gone from the list.
+- [ ] District and Medicines: the satellite map of Chiweshe shows the five
+      fictional clinics (needs internet for the imagery; offline it falls
+      back to the plain drawing, which is fine).
 - [ ] Ctrl-C stops it; `pidin | grep cg-alarmd` shows no service left behind.
 
 ## 5. Before filming
@@ -88,5 +91,6 @@ target, into one folder.
 - [ ] Dashboard links for set views: `?view=map`, `?view=nurse`,
       `?view=district`, `?view=meds`, `?view=latency`; `&speed=10` in replay
       mode; `?view=meds&day=12` opens the district month on the outbreak day.
-- [ ] Everything on screen says SIMULATED.
+- [ ] Everything on screen says SIMULATED, and the header reads
+      "Clinic Guardian - a Zeesoo system".
 - [ ] Update the README's testing status with what was actually seen on QNX.

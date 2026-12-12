@@ -121,7 +121,7 @@ void cg_d_date(int day, char *out, size_t len);   /* "2026-12-14" */
 void cg_d_date_short(int day, char *out, size_t len); /* "14 Dec"  */
 
 /* Draw the month's demand (deterministic for a seed). The outbreak:
- * diarrhoea at Lakeview from day `outbreak_start` for 10 days (ORS x3.5),
+ * diarrhoea at Kingfisher from day `outbreak_start` for 10 days (ORS x3.5),
  * -1 for none. */
 void cg_d_make_demand(int demand[CG_D_DAYS][CG_D_CLINICS][CG_D_ITEMS], int days,
                       unsigned seed, int outbreak_start);
@@ -130,7 +130,7 @@ void cg_d_make_demand(int demand[CG_D_DAYS][CG_D_CLINICS][CG_D_ITEMS], int days,
  *
  * Both runs see the same patients, the same district deliveries (every 14
  * days, topped up to CG_D_PLAN_DAYS of normal use) and the same flooded
- * road (Riverside's day-18 delivery arrives on day 29).
+ * road (Hornbill's day-18 delivery arrives on day 29).
  *  - Alone: a clinic that runs out phones the district, which sends an
  *    emergency delivery 4 days later.
  *  - Network: each night the planner suggests transfers between clinics;

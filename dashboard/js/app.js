@@ -7,7 +7,7 @@
  *
  * URL options: ?mode=live|replay  &view=nurse|district|meds|map|latency
  *              &day=N&run=alone (district month on the Medicines view)
- *              &clinic=riverside  &speed=4  &t=0 (sim minute)  &paused=1
+ *              &clinic=hornbill  &speed=4  &t=0 (sim minute)  &paused=1
  *
  * All data shown is SIMULATED.
  * SPDX-License-Identifier: MIT
@@ -23,7 +23,7 @@
     view: params.get("view") || "nurse",
     clinics: {},            // id -> {meta, frames, len}
     order: [],
-    selected: params.get("clinic") || "riverside",
+    selected: params.get("clinic") || "hornbill",
     t: parseFloat(params.get("t") || "0") || 0,
     playing: params.get("paused") !== "1",
     speed: parseFloat(params.get("speed") || "4") || 4,
@@ -265,6 +265,72 @@
     }).join("");
     var box = $("d-list");
     if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+    renderDistrictSat();
+  }
+
+  /* ---------------- satellite maps (MapLibre + EOxCloudless) ---------------- */
+
+  var SAT = { d: undefined, d3: undefined };
+
+  // a map is made the first time its view is on screen; null means no
+  // MapLibre/WebGL here, so the plain drawing stays
+  function satFor(key, boxId, onClinic) {
+    if (SAT[key] !== undefined) return SAT[key];
+    var box = $(boxId);
+    if (!box || !window.CGSatMap || !window.CG_DISTRICT) { SAT[key] = null; return null; }
+    box.hidden = false;
+    if (!box.clientWidth) { box.hidden = true; return null; }   // view not on screen yet
+    SAT[key] = window.CGSatMap.make(box, { onClinic: onClinic });
+    if (!SAT[key]) box.hidden = true;
+    return SAT[key];
+  }
+
+  function siteOf(id) {
+    var D = window.CG_DISTRICT;
+    if (!D) return null;
+    for (var i = 0; i < D.clinics.length; i++) if (D.clinics[i].id === id) return D.clinics[i];
+    return null;
+  }
+
+  function renderDistrictSat() {
+    var panel = $("d-sat-panel");
+    if (!panel) return;
+    if (SAT.d === undefined) panel.hidden = false;
+    var m = satFor("d", "d-sat", function (id) {
+      if (S.mode === "replay") selectClinic(id, false);
+      showView("nurse");
+    });
+    if (!m) { if (SAT.d === null) panel.hidden = true; return; }
+    var pins = [];
+    districtList().forEach(function (c) {
+      var site = siteOf(c.id);
+      if (!site) return;
+      var worst = "green";
+      (c.status.lifelines || []).forEach(function (l) { if (C.levelRank(l.level) > C.levelRank(worst)) worst = l.level; });
+      pins.push({ id: c.id, name: c.status.clinic.name, lat: site.lat, lon: site.lon, level: worst,
+                  label: worst === "green" ? "all normal" : C.topProblem(c.status) });
+    });
+    m.update({ clinics: pins, moves: [] });
+  }
+
+  function renderNetworkSat(D, v) {
+    var m = satFor("d3", "d3-sat", null);
+    if (!m) return false;
+    $("d3-map").style.display = "none";
+    m.update({
+      clinics: v.rows.map(function (r) {
+        var c = D.clinics[r.clinic], low = null;
+        r.cells.forEach(function (x) { if (!low || x.cover < low.cover) low = x; });
+        var label = !low ? "" : low.stock === 0 ? D.items[low.item].name + " out" :
+          D.items[low.item].name + " " + (low.cover >= 99 ? "99+" : low.cover.toFixed(low.cover < 10 ? 1 : 0)) + " days";
+        return { id: c.id, name: c.short, lat: c.lat, lon: c.lon, level: r.level, label: label };
+      }),
+      moves: v.transfers.map(function (t) {
+        var a = D.clinics[t.from], b = D.clinics[t.to];
+        return { from: [a.lon, a.lat], to: [b.lon, b.lat], qty: t.qty };
+      })
+    });
+    return true;
   }
 
   /* ---------------- clinic map ---------------- */
@@ -613,6 +679,17 @@
   }
 
   var NET_POS = [[130, 70], [270, 55], [150, 205], [70, 140], [345, 150]];
+  // the plain drawing uses the same fictional sites as the satellite map
+  (function () {
+    var D = window.CG_DISTRICT;
+    if (!D || !D.clinics.every(function (c) { return typeof c.lat === "number"; })) return;
+    var lat = D.clinics.map(function (c) { return c.lat; }), lon = D.clinics.map(function (c) { return c.lon; });
+    var la0 = Math.min.apply(null, lat), la1 = Math.max.apply(null, lat);
+    var lo0 = Math.min.apply(null, lon), lo1 = Math.max.apply(null, lon);
+    NET_POS = D.clinics.map(function (c) {
+      return [Math.round(50 + (c.lon - lo0) / ((lo1 - lo0) || 1) * 300), Math.round(30 + (la1 - c.lat) / ((la1 - la0) || 1) * 175)];
+    });
+  })();
 
   function renderNetwork() {
     var D = window.CG_DISTRICT;
@@ -643,8 +720,10 @@
       kpi("Outbreak spotted", ws.outbreak_day >= 0 ? D.dates[ws.outbreak_day] : "-",
           as.outbreak_day >= 0 ? D.dates[as.outbreak_day] : "never"));
 
-    // map: roads, clinics, tonight's transfers
+    // map: satellite if this browser can draw it, else roads, clinics, tonight's transfers
     var svg = "", i, j;
+    if (renderNetworkSat(D, v)) svg = null;
+    if (svg !== null) {
     svg += '<defs><marker id="d3-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">' +
       '<path d="M0 0L10 5L0 10z" fill="#48c6dc"/></marker></defs>';
     for (i = 0; i < D.clinics.length; i++)
@@ -665,7 +744,8 @@
       svg += '<circle class="node ' + r.level + '" cx="' + p[0] + '" cy="' + p[1] + '" r="11"/>' +
         '<text x="' + p[0] + '" y="' + (p[1] + 27) + '" text-anchor="middle">' + esc(r.name) + "</text>";
     });
-    setHtml("d3-map", svg);
+    }
+    if (svg !== null) setHtml("d3-map", svg);
 
     // days of stock left per clinic and medicine
     var th = "<tr><th>Days of stock</th>" + D.items.map(function (it) { return "<th>" + esc(it.name) + "</th>"; }).join("") + "</tr>";
@@ -705,6 +785,7 @@
     ["nurse", "district", "meds", "map", "latency"].forEach(function (k) { $("view-" + k).hidden = k !== v; });
     if (v === "map") S.prevForMap = null;
     render();
+    ["d", "d3"].forEach(function (k) { if (SAT[k]) SAT[k].resize(); });
   }
 
   function render() {

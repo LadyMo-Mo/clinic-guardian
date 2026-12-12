@@ -590,7 +590,7 @@ static int start_brain_thread(pthread_t *tid, brain_args *ba, int *rt)
 static void usage(const char *argv0)
 {
     int i;
-    printf("Clinic Guardian %s - real-time safety brain for clinic equipment\n\n"
+    printf("Clinic Guardian - a Zeesoo system, %s - real-time safety brain for clinic equipment\n\n"
            "Usage: %s [options]\n\n"
            "  -s, --scenario NAME   scenario to run (default: demo)\n"
            "  -t, --tick-ms N       real milliseconds per simulated minute (default 50, 0 = flat out)\n"
@@ -849,7 +849,7 @@ int main(int argc, char **argv)
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGTERM, &sa, NULL);
 
-    printf("%sClinic Guardian %s%s - scenario '%s'\n", col(&ap, C_BOLD), CG_VERSION,
+    printf("%sClinic Guardian - a Zeesoo system %s%s - scenario '%s'\n", col(&ap, C_BOLD), CG_VERSION,
            col(&ap, C_RESET), ap.opt.scenario);
     printf("  IPC:      %s\n", cg_ipc_backend());
     printf("  Brain:    %s\n", rt ? "real-time FIFO thread (priority 20)" : "normal-priority thread (no real-time privileges here)");
