@@ -39,6 +39,9 @@ Every change should make that nurse's night safer or that proof stronger.
 
 ## Layout in one breath
 
+`dashboard/js/zee.js` is Zee, the Zeesoo guide: rules-based, answers only
+from the status the screens show, never medical advice. Keep it that way.
+
 `src/` the guardian (brain, power triage, alarms, ledger, medicine store,
 district, status server, supervisor). `tools/` the command-line tools
 (verify, latency, restart test, district month, night audit). `dashboard/`

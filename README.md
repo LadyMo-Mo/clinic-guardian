@@ -43,7 +43,7 @@ suppliers and the district are simulated; the brain, the power triage, the
 alarms, the ledger, the alarm service restart, the pack checks and the
 latency measurements are real code doing real work.
 
-> Status: layers 1, 2 and 3, and layer 4 in progress (Night Audit done). Host build and all tests pass on Linux. The QNX 8.0
+> Status: layers 1, 2 and 3, and layer 4 in progress (Night Audit, the opening, About and Zee the guide done; failure prediction, approvals and SMS, and Medicine Bridge next). Host build and all tests pass on Linux. The QNX 8.0
 > build uses the SDP's `qcc` and has not yet been compiled or run on QNX - see
 > [Testing status](#testing-status) and [docs/QNX_CHECKLIST.md](docs/QNX_CHECKLIST.md).
 
@@ -94,6 +94,16 @@ latency measurements are real code doing real work.
   under Proof > Night Audit - [details](#night-audit),
 - a **stuck thermometer rule**: a probe that shows exactly the same reading
   for 15 minutes is reported as "thermometer not working - check by hand".
+- **the opening**: the first 20 seconds of a visit - Guardian's eyes open,
+  the clinic at night, "22:41 - Grid power lost", the rooms go dark while
+  oxygen, the incubator and both fridges stay lit, and "Guardian is
+  protecting 4 life-critical machines". Every time, room and machine comes
+  from the recorded full night. It plays once per visit, with a Skip button,
+- an **About screen** (the "i" in the header) with why Clinic Guardian exists
+  and who it is for, the same words as `CLAUDE.md`,
+- **Zee, the guide** (the Zeesoo assistant): a tour of the whole night and
+  "Ask Zee", which answers only from what Guardian measures, in English,
+  Shona or isiNdebele - [details](#zee-the-guide).
 
 Everything on the dashboard is labelled SIMULATED. The demo is set in a
 **simulated rural health network in Chiweshe, Mazowe District, Zimbabwe**,
@@ -527,7 +537,8 @@ without reloading, so a replay keeps playing. The check page
 **Replay mode** plays recorded runs with play / pause, speed and a timeline,
 with no backend. URL options: `?mode=replay`, `&view=home|power|district|
 medicine|proof`, `&proof=chain|crash`, `&clinic=hornbill`, `&speed=10`,
-`&t=200`, `&paused=1`, `&day=12&run=alone`, `&lang=sn|nd`.
+`&t=200`, `&paused=1`, `&day=12&run=alone`, `&lang=sn|nd`, `&intro=0|1`
+(skip or replay the opening), `&about=1`, `&zee=1|tour`.
 
 ## Latency proof
 
@@ -593,6 +604,56 @@ QNX files for the Night Audit: `tools/cg_audit.c` (the audit), `src/cg_sup.c`
 thermometer rule), `tools/cg_alarmd.c` and `tools/cg_latency.c` (run by the
 audit). All plain C99 and POSIX, built by `make qnx` with `qcc`.
 
+## Zee, the guide
+
+Zee is the Zeesoo assistant inside Clinic Guardian: the round "Ask Zee"
+button at the bottom right of the dashboard. It has two modes.
+
+**Take the tour.** Zee walks through the recorded full night in seven steps -
+the power cut (22:41), triage, the freeze alarm (20:56, the vaccine fridge at
+1.9 °C, warned 9 minutes earlier from the trend), the alarm service killed at
+01:00 and back in 1.1 ms, the Night Audit, the first district transfer, and
+the cold chain proof. Each step moves the replay to that moment, opens the
+right screen and lights up the part it is talking about. Back, Next and End
+tour. Every time and number in the tour is read from the replay and the
+measured results; none is typed in.
+
+**Ask Zee.** Questions like "Why is the vaccine fridge red?" get the reading
+now, the safe range, the status, since when, and what to do - Guardian's own
+alert text. It also answers about oxygen, the incubator, the blood fridge,
+power and the battery, what Guardian is protecting, what needs the nurse
+right now, tonight's events, medicine stock, the Night Audit, the alarm
+service and the sealed record. It understands a few questions in Shona and
+isiNdebele too.
+
+What Zee will not do:
+
+- **No medical advice.** Questions about doses, symptoms, diagnoses,
+  treatment or medicines to give get "I can't give medical advice or a
+  diagnosis. Please ask a clinician." "Can I still use the vaccines?" gets
+  Guardian's own alerts and then "Whether to use a medicine is a clinical
+  decision. Please ask a clinician."
+- **Nothing outside the system.** Anything else gets "I only answer from what
+  Guardian measures right now ... For anything else, please ask a clinician."
+- **No AI service, no keys.** Zee is rules-based and runs entirely in the
+  browser from the same state the screens show. It sends nothing anywhere.
+
+Languages: Zee's lines are in `sn.json` and `nd.json` like the rest of the
+dashboard (drafts until checked), so the EN / SN / ND switch changes Zee too.
+Zee speaks with the browser's own voice when the device has one for that
+language, and only then: it never reads Shona or isiNdebele with an English
+voice. Most phones have no Shona or isiNdebele voice, and then Zee says so
+("No Shona voice on this device, so Zee shows text only.") and shows text.
+A Voice on / off button turns speech off.
+
+URL options: `?zee=1` opens Zee, `?zee=tour` starts the tour.
+
+Zee runs in the browser (`dashboard/js/zee.js`). On QNX it reads the same
+status the guardian serves: `src/cg_status.c` (status JSON, lifelines and
+alert text) and `src/cg_http.c` (the `/api/status` server), so in live mode
+Zee answers from the running guardian, and in replay mode from the recorded
+night.
+
 ## Project layout
 
 ```
@@ -627,7 +688,8 @@ tools/
 dashboard/          the five screens (index.html, js/app.js), the QR check page
                     (verify.html), js/scene.js the Power scene on img/clinic-night.jpg,
                     js/iso.js the 3D clinic on wide home screens, js/seal.js the seal
-                    check, js/satmap.js the satellite map; replay/ holds recorded
+                    check, js/satmap.js the satellite map, js/intro.js the opening,
+                    js/zee.js Zee the guide, js/i18n.js the language switch; replay/ holds recorded
                     runs, data/ the measured results, the district month and the
                     sealed fridge record; vendor/ MapLibre GL JS and qrcode-generator
 design/             the seven design pictures the screens follow
@@ -651,13 +713,16 @@ scripts/            demo helpers
   expiry, movement records, forged notes, the outbreak rule, the planner,
   network vs alone, determinism), the ledger tamper test, a status server test
   over real HTTP, a Night Audit run (all 12 self-tests, results sealed), and
-  287 dashboard checks in node (replay files, the full
+  381 dashboard checks in node (replay files, the full
   night story, the triage cut, headline / eye / tiles always agreeing,
   medicine badges matching their days left on every recorded frame, the
   district month, the kill test, the sealed record and its tamper check, the
   QR link and the check page, the brand and footer, the satellite map's
   fallback, the fictional Chiweshe sites, live mode against a stand-in
-  server). The layer 3 tests and a full
+  server, the Night Audit screens, the opening and About, and Zee: the tour
+  and every answer checked against the replay, every number Zee says found
+  in the state, medical questions refused, the voice note, a Shona and
+  isiNdebele line for every line Zee says). The layer 3 tests and a full
   night also run clean under AddressSanitizer and UndefinedBehaviorSanitizer.
 - **Checked in a browser:** the published site in a cloud browser, at phone
   width (all five screens, both Proof tabs and the check page) and at

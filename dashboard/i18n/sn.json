@@ -931,6 +931,556 @@
    "en": "All clinic data on this page is SIMULATED, and the clinics are invented. The safety brain, the alarms, the tamper-proof record and the timing numbers are real code and real measurements. Clinic Guardian is a hackathon prototype for QNX, not a certified medical device.",
    "sn": "Ruzivo rwese rwekiriniki pano iSIMULATED, uye makiriniki akagadzirwa. Huropi hwekuchengetedza, maalarm, rekodhi isingachinjiki nenhamba dzenguva ikodhi chaiyo uye zviyero chaizvo. Clinic Guardian iprototype yehackathon yeQNX, kwete mudziyo wekurapa wakapasiswa.",
    "checked": false
+  },
+  {
+   "en": "Your Zeesoo guide",
+   "sn": "Mutungamiri wako weZeesoo",
+   "checked": false
+  },
+  {
+   "en": "Voice on",
+   "sn": "Izwi riripo",
+   "checked": false
+  },
+  {
+   "en": "Voice off",
+   "sn": "Izwi radzimwa",
+   "checked": false
+  },
+  {
+   "en": "Take the tour",
+   "sn": "Famba nesu",
+   "checked": false
+  },
+  {
+   "en": "Ask Zee",
+   "sn": "Bvunza Zee",
+   "checked": false
+  },
+  {
+   "en": "Ask",
+   "sn": "Bvunza",
+   "checked": false
+  },
+  {
+   "en": "Back",
+   "sn": "Shure",
+   "checked": false
+  },
+  {
+   "en": "End tour",
+   "sn": "Pedza rwendo",
+   "checked": false
+  },
+  {
+   "en": "Next",
+   "sn": "Zvinotevera",
+   "checked": false
+  },
+  {
+   "en": "Finish",
+   "sn": "Pedza",
+   "checked": false
+  },
+  {
+   "en": "Step {n} of {m}",
+   "sn": "Danho {n} pa{m}",
+   "checked": false
+  },
+  {
+   "en": "Zee answers only from what Guardian measures. No medical advice - please ask a clinician.",
+   "sn": "Zee inopindura chete kubva pane zvinoyerwa neGuardian. Hapana mazano ezvekurapa - ndapota bvunza chiremba kana mukoti.",
+   "checked": false
+  },
+  {
+   "en": "This browser can't speak, so Zee shows text only.",
+   "sn": "Browser iyi haigone kutaura, saka Zee inoratidza mavara chete.",
+   "checked": false
+  },
+  {
+   "en": "No English voice on this device, so Zee shows text only.",
+   "sn": "Hapana izwi reChirungu pamudziyo uyu, saka Zee inoratidza mavara chete.",
+   "checked": false
+  },
+  {
+   "en": "No Shona voice on this device, so Zee shows text only.",
+   "sn": "Hapana izwi reChiShona pamudziyo uyu, saka Zee inoratidza mavara chete.",
+   "checked": false
+  },
+  {
+   "en": "No isiNdebele voice on this device, so Zee shows text only.",
+   "sn": "Hapana izwi reChiNdebele pamudziyo uyu, saka Zee inoratidza mavara chete.",
+   "checked": false
+  },
+  {
+   "en": "Hello, I'm Zee.",
+   "sn": "Mhoro, ndini Zee.",
+   "checked": false
+  },
+  {
+   "en": "I answer only from what Guardian measures right now. No medical advice.",
+   "sn": "Ndinopindura chete kubva pane zviri kuyerwa neGuardian izvozvi. Hapana mazano ezvekurapa.",
+   "checked": false
+  },
+  {
+   "en": "Why is the vaccine fridge red?",
+   "sn": "Sei firiji yemajekiseni iri tsvuku?",
+   "checked": false
+  },
+  {
+   "en": "What is Guardian protecting?",
+   "sn": "Guardian iri kudzivirira chii?",
+   "checked": false
+  },
+  {
+   "en": "Is the power on?",
+   "sn": "Magetsi aripo here?",
+   "checked": false
+  },
+  {
+   "en": "What needs me right now?",
+   "sn": "Chii chinondida izvozvi?",
+   "checked": false
+  },
+  {
+   "en": "What happened tonight?",
+   "sn": "Chii chaitika husiku huno?",
+   "checked": false
+  },
+  {
+   "en": "Did the Night Audit pass?",
+   "sn": "Ongororo yeUsiku yapfuura here?",
+   "checked": false
+  },
+  {
+   "en": "The power cut",
+   "sn": "Kudambuka kwemagetsi",
+   "checked": false
+  },
+  {
+   "en": "At {x} the grid fails.",
+   "sn": "Pa{x} magetsi eZESA anodambuka.",
+   "checked": false
+  },
+  {
+   "en": "Guardian switches the clinic to the battery, {n}% full.",
+   "sn": "Guardian inoisa kiriniki pabhatiri, rizere {n}%.",
+   "checked": false
+  },
+  {
+   "en": "Nobody had to touch anything.",
+   "sn": "Hapana akabata chinhu.",
+   "checked": false
+  },
+  {
+   "en": "Triage",
+   "sn": "Kuronga",
+   "checked": false
+  },
+  {
+   "en": "Triage cuts what can wait:",
+   "sn": "Kuronga kunodzima zvinogona kumirira:",
+   "checked": false
+  },
+  {
+   "en": "It keeps these on:",
+   "sn": "Inochengeta izvi zvichishanda:",
+   "checked": false
+  },
+  {
+   "en": "Sterilizer",
+   "sn": "Muchina wekuchenesa midziyo",
+   "checked": false
+  },
+  {
+   "en": "Fans",
+   "sn": "Mafeni",
+   "checked": false
+  },
+  {
+   "en": "Incubator",
+   "sn": "Incubator yevacheche",
+   "checked": false
+  },
+  {
+   "en": "Office computer",
+   "sn": "Komputa yehofisi",
+   "checked": false
+  },
+  {
+   "en": "Delivery lights",
+   "sn": "Marambi ekuzvarira",
+   "checked": false
+  },
+  {
+   "en": "At this load the battery lasts about {n} hours.",
+   "sn": "Nekushandiswa kwazvino bhatiri richagara maawa anenge {n}.",
+   "checked": false
+  },
+  {
+   "en": "The freeze alarm",
+   "sn": "Aramu yechando",
+   "checked": false
+  },
+  {
+   "en": "Earlier, at {x}, the vaccine fridge gets too cold.",
+   "sn": "Pakutanga, pa{x}, firiji yemajekiseni inonyanya kutonhora.",
+   "checked": false
+  },
+  {
+   "en": "Guardian warned {n} min before, from the trend.",
+   "sn": "Guardian yakayambira maminitsi {n} kare, ichiona maitiro ekutonhora.",
+   "checked": false
+  },
+  {
+   "en": "Kill the service",
+   "sn": "Kumisa basa",
+   "checked": false
+  },
+  {
+   "en": "At {x} the alarm service is killed (signal {n}).",
+   "sn": "Pa{x} basa rearamu rinomiswa (chiratidzo {n}).",
+   "checked": false
+  },
+  {
+   "en": "Guardian starts a new one in {n} ms.",
+   "sn": "Guardian inotanga rimwe idzva mu{n} ms.",
+   "checked": false
+  },
+  {
+   "en": "Kill test: killed {n} times, {m} alarms lost.",
+   "sn": "Muedzo wekumisa: rakamiswa ka{n}, aramu {m} dzakarasika.",
+   "checked": false
+  },
+  {
+   "en": "Every night at {x} Guardian attacks itself.",
+   "sn": "Husiku hwega hwega pa{x} Guardian inozviedza yega.",
+   "checked": false
+  },
+  {
+   "en": "{x} - {n} of {m} self-tests passed, {k} alarm lost",
+   "sn": "{x} - {n} pa{m} miedzo yapfuura, alarm {k} yakarasika",
+   "checked": false
+  },
+  {
+   "en": "Failed: {x}",
+   "sn": "Zvakundikana: {x}",
+   "checked": false
+  },
+  {
+   "en": "Not run: {x}",
+   "sn": "Hazvina kuitwa: {x}",
+   "checked": false
+  },
+  {
+   "en": "The results are sealed, so nobody can change them later.",
+   "sn": "Mhedzisiro yakavharwa, saka hapana angaichinja gare gare.",
+   "checked": false
+  },
+  {
+   "en": "District transfer",
+   "sn": "Kutamisa mudunhu",
+   "checked": false
+  },
+  {
+   "en": "Day {n}: {x} sends {y} medicine ({m} km).",
+   "sn": "Zuva {n}: {x} inotumira mushonga ku{y} ({m} km).",
+   "checked": false
+  },
+  {
+   "en": "Medicine sent: {x}, {n} {y}",
+   "sn": "Mushonga wakatumirwa: {x}, {n} {y}",
+   "checked": false
+  },
+  {
+   "en": "It goes before {x} runs out, not after.",
+   "sn": "Unoenda {x} isati yapera, kwete mushure.",
+   "checked": false
+  },
+  {
+   "en": "In {n} simulated days: {m} transfers, {k} days without medicine.",
+   "sn": "Mumazuva {n} emuenzaniso: kutamisa {m}, mazuva {k} pasina mushonga.",
+   "checked": false
+  },
+  {
+   "en": "Cold chain proof",
+   "sn": "Humbowo hwekutonhodza",
+   "checked": false
+  },
+  {
+   "en": "{n} days of vaccine fridge readings, sealed",
+   "sn": "Mazuva {n} ezviyero zvefiriji yemajekiseni, zvakavharwa",
+   "checked": false
+  },
+  {
+   "en": "{n} days of blood fridge readings, sealed",
+   "sn": "Mazuva {n} ezviyero zvefiriji yeropa, zvakavharwa",
+   "checked": false
+  },
+  {
+   "en": "In range {n} of {m} hours",
+   "sn": "Pamwero maawa {n} pa{m}",
+   "checked": false
+  },
+  {
+   "en": "Anyone can re-check it: scan the QR code on the Proof screen.",
+   "sn": "Chero munhu anogona kuiongorora: skena QR code pachiratidziro cheHumbowo.",
+   "checked": false
+  },
+  {
+   "en": "That's the night. Ask me anything about what Guardian measures.",
+   "sn": "Ndihwo husiku ihwohwo. Ndibvunze chero chii nezve zvinoyerwa neGuardian.",
+   "checked": false
+  },
+  {
+   "en": "The tour needs the recorded night, and it isn't loaded.",
+   "sn": "Rwendo urwu runoda husiku hwakarekodwa, uye hahuna kuiswa.",
+   "checked": false
+  },
+  {
+   "en": "Status: safe",
+   "sn": "Mamiriro: zvakachengeteka",
+   "checked": false
+  },
+  {
+   "en": "Status: check",
+   "sn": "Mamiriro: tarisa",
+   "checked": false
+  },
+  {
+   "en": "Status: act now",
+   "sn": "Mamiriro: ita izvozvi",
+   "checked": false
+  },
+  {
+   "en": "Reading now: {t} °C",
+   "sn": "Zviri kuyerwa izvozvi: {t} °C",
+   "checked": false
+  },
+  {
+   "en": "Safe range: {n}-{m} °C",
+   "sn": "Mwero wakachengeteka: {n}-{m} °C",
+   "checked": false
+  },
+  {
+   "en": "Since {x} ({n} min)",
+   "sn": "Kubva {x} (maminitsi {n})",
+   "checked": false
+  },
+  {
+   "en": "What Guardian says to do:",
+   "sn": "Zvinotaurwa neGuardian kuti uite:",
+   "checked": false
+  },
+  {
+   "en": "No alarm for it at {x}.",
+   "sn": "Hapana aramu yacho pa{x}.",
+   "checked": false
+  },
+  {
+   "en": "Guardian has no reading for this right now.",
+   "sn": "Guardian haina chiyero chechinhu ichi izvozvi.",
+   "checked": false
+  },
+  {
+   "en": "Thermometer not working - no reading.",
+   "sn": "Thermometer haisi kushanda - hapana chiyero.",
+   "checked": false
+  },
+  {
+   "en": "It has no power right now.",
+   "sn": "Haina magetsi izvozvi.",
+   "checked": false
+  },
+  {
+   "en": "The door is open.",
+   "sn": "Musuwo wakavhurika.",
+   "checked": false
+  },
+  {
+   "en": "Purity now: {n}%",
+   "sn": "Kuchena izvozvi: {n}%",
+   "checked": false
+  },
+  {
+   "en": "Safe: {n}% or more",
+   "sn": "Zvakachengeteka: {n}% kana kupfuura",
+   "checked": false
+  },
+  {
+   "en": "Flow: {n} L/min",
+   "sn": "Kuyerera: {n} L/min",
+   "checked": false
+  },
+  {
+   "en": "Mains power is on.",
+   "sn": "Magetsi aripo.",
+   "checked": false
+  },
+  {
+   "en": "Mains cut off to protect the machines - running on battery.",
+   "sn": "Magetsi adzimwa kuchengetedza michina - tiri kushandisa bhatiri.",
+   "checked": false
+  },
+  {
+   "en": "Battery: {n}%",
+   "sn": "Bhatiri: {n}%",
+   "checked": false
+  },
+  {
+   "en": "Solar now: {n} W",
+   "sn": "Zuva izvozvi: {n} W",
+   "checked": false
+  },
+  {
+   "en": "What Guardian protects",
+   "sn": "Zvinodzivirirwa neGuardian",
+   "checked": false
+  },
+  {
+   "en": "Mains power is on. If it fails, Guardian keeps these on first:",
+   "sn": "Magetsi aripo. Kana akadambuka, Guardian inotanga kuchengeta izvi zvichishanda:",
+   "checked": false
+  },
+  {
+   "en": "Guardian is protecting {n} life-critical machine",
+   "sn": "Guardian iri kudzivirira muchina {n} unochengeta upenyu",
+   "checked": false
+  },
+  {
+   "en": "Right now",
+   "sn": "Izvozvi",
+   "checked": false
+  },
+  {
+   "en": "Nothing needs you at {x}.",
+   "sn": "Hapana chinokuda pa{x}.",
+   "checked": false
+  },
+  {
+   "en": "Nothing has happened yet tonight.",
+   "sn": "Hapana chaitika husiku huno.",
+   "checked": false
+  },
+  {
+   "en": "No Night Audit results yet.",
+   "sn": "Hapasati pava nemhedzisiro yeOngororo yeUsiku.",
+   "checked": false
+  },
+  {
+   "en": "Measured on {x}",
+   "sn": "Zvakayerwa pa{x}",
+   "checked": false
+  },
+  {
+   "en": "Alarm service",
+   "sn": "Basa rearamu",
+   "checked": false
+  },
+  {
+   "en": "The alarm service is running (process {n}).",
+   "sn": "Basa rearamu riri kushanda (process {n}).",
+   "checked": false
+  },
+  {
+   "en": "The alarm service is down - Guardian is restarting it.",
+   "sn": "Basa rearamu ramira - Guardian iri kuritangisa zvakare.",
+   "checked": false
+  },
+  {
+   "en": "Restarted {n} time tonight, last in {m} ms.",
+   "sn": "Ratangiswa zvakare ka{n} husiku huno, kekupedzisira mu{m} ms.",
+   "checked": false
+  },
+  {
+   "en": "Restarted {n} times tonight, last in {m} ms.",
+   "sn": "Ratangiswa zvakare ka{n} husiku huno, kekupedzisira mu{m} ms.",
+   "checked": false
+  },
+  {
+   "en": "{x}: {n} {y} left",
+   "sn": "{x}: {n} {y} zvasara",
+   "checked": false
+  },
+  {
+   "en": "No sealed record loaded.",
+   "sn": "Hapana rekodhi yakavharwa yaiswa.",
+   "checked": false
+  },
+  {
+   "en": "Can I still use it?",
+   "sn": "Ndichiri kugona kuishandisa here?",
+   "checked": false
+  },
+  {
+   "en": "What Guardian says:",
+   "sn": "Zvinotaurwa neGuardian:",
+   "checked": false
+  },
+  {
+   "en": "Guardian has no alarm about the fridges or the medicine right now.",
+   "sn": "Guardian haina aramu pamusoro pemafiriji kana mishonga izvozvi.",
+   "checked": false
+  },
+  {
+   "en": "Whether to use a medicine is a clinical decision.",
+   "sn": "Kushandisa mushonga isarudzo yezvekurapa.",
+   "checked": false
+  },
+  {
+   "en": "I can't give medical advice or a diagnosis.",
+   "sn": "Handikwanise kupa mazano ezvekurapa kana kuongorora chirwere.",
+   "checked": false
+  },
+  {
+   "en": "Please ask a clinician.",
+   "sn": "Ndapota bvunza chiremba kana mukoti.",
+   "checked": false
+  },
+  {
+   "en": "I can tell you what Guardian measures: the fridges, oxygen, the incubator, power and medicine stock.",
+   "sn": "Ndinogona kukuudza zvinoyerwa neGuardian: mafiriji, okisijeni, incubator, magetsi nemishonga iripo.",
+   "checked": false
+  },
+  {
+   "en": "I only answer from what Guardian measures right now.",
+   "sn": "Ndinopindura chete kubva pane zviri kuyerwa neGuardian izvozvi.",
+   "checked": false
+  },
+  {
+   "en": "Try one of the questions below.",
+   "sn": "Edza mumwe wemibvunzo iri pazasi.",
+   "checked": false
+  },
+  {
+   "en": "For anything else, please ask a clinician.",
+   "sn": "Pane zvimwe zvose, ndapota bvunza chiremba kana mukoti.",
+   "checked": false
+  },
+  {
+   "en": "I can't see the clinic right now, so I can't answer.",
+   "sn": "Handisi kuona kiriniki izvozvi, saka handikwanise kupindura.",
+   "checked": false
+  },
+  {
+   "en": "Ask me about the fridges, oxygen, the incubator, power, medicine or tonight's events.",
+   "sn": "Ndibvunze nezvemafiriji, okisijeni, incubator, magetsi, mishonga kana zvaitika husiku huno.",
+   "checked": false
+  },
+  {
+   "en": "I'm Zee, the Zeesoo guide inside Clinic Guardian.",
+   "sn": "Ndini Zee, mutungamiri weZeesoo ari mukati meClinic Guardian.",
+   "checked": false
+  },
+  {
+   "en": "I answer only from what Guardian measures right now, and I can walk you through the night.",
+   "sn": "Ndinopindura chete kubva pane zviri kuyerwa neGuardian izvozvi, uye ndinogona kukufambisa muhusiku hwose.",
+   "checked": false
+  },
+  {
+   "en": "I don't give medical advice.",
+   "sn": "Handipe mazano ezvekurapa.",
+   "checked": false
   }
  ]
 }

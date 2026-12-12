@@ -932,6 +932,556 @@
    "en": "All clinic data on this page is SIMULATED, and the clinics are invented. The safety brain, the alarms, the tamper-proof record and the timing numbers are real code and real measurements. Clinic Guardian is a hackathon prototype for QNX, not a certified medical device.",
    "nd": "Yonke imininingwane yekliniki kuleli khasi iyi-SIMULATED, njalo amakliniki ayaqanjwa. Ingqondo yokuvikela, ama-alarm, irekhodi elingaguqulwayo lezinombolo zesikhathi yikhodi yeqiniso lezilinganiso zeqiniso. IClinic Guardian yi-prototype yehackathon yeQNX, hatshi isixhobo sezempilo esigunyaziweyo.",
    "checked": false
+  },
+  {
+   "en": "Your Zeesoo guide",
+   "nd": "Umkhokheli wakho weZeesoo",
+   "checked": false
+  },
+  {
+   "en": "Voice on",
+   "nd": "Ilizwi livuliwe",
+   "checked": false
+  },
+  {
+   "en": "Voice off",
+   "nd": "Ilizwi livaliwe",
+   "checked": false
+  },
+  {
+   "en": "Take the tour",
+   "nd": "Hamba lathi",
+   "checked": false
+  },
+  {
+   "en": "Ask Zee",
+   "nd": "Buza uZee",
+   "checked": false
+  },
+  {
+   "en": "Ask",
+   "nd": "Buza",
+   "checked": false
+  },
+  {
+   "en": "Back",
+   "nd": "Emuva",
+   "checked": false
+  },
+  {
+   "en": "End tour",
+   "nd": "Qeda uhambo",
+   "checked": false
+  },
+  {
+   "en": "Next",
+   "nd": "Okulandelayo",
+   "checked": false
+  },
+  {
+   "en": "Finish",
+   "nd": "Qeda",
+   "checked": false
+  },
+  {
+   "en": "Step {n} of {m}",
+   "nd": "Isinyathelo {n} kwezi-{m}",
+   "checked": false
+  },
+  {
+   "en": "Zee answers only from what Guardian measures. No medical advice - please ask a clinician.",
+   "nd": "UZee uphendula kuphela ngalokho okulinganiswa yiGuardian. Akulaseluleko sezokwelapha - ake ubuze udokotela kumbe umongikazi.",
+   "checked": false
+  },
+  {
+   "en": "This browser can't speak, so Zee shows text only.",
+   "nd": "Le browser kayikwazi ukukhuluma, ngakho uZee utshengisa umbhalo kuphela.",
+   "checked": false
+  },
+  {
+   "en": "No English voice on this device, so Zee shows text only.",
+   "nd": "Akulalizwi lesiNgisi kulesi sisetshenziswa, ngakho uZee utshengisa umbhalo kuphela.",
+   "checked": false
+  },
+  {
+   "en": "No Shona voice on this device, so Zee shows text only.",
+   "nd": "Akulalizwi lesiShona kulesi sisetshenziswa, ngakho uZee utshengisa umbhalo kuphela.",
+   "checked": false
+  },
+  {
+   "en": "No isiNdebele voice on this device, so Zee shows text only.",
+   "nd": "Akulalizwi lesiNdebele kulesi sisetshenziswa, ngakho uZee utshengisa umbhalo kuphela.",
+   "checked": false
+  },
+  {
+   "en": "Hello, I'm Zee.",
+   "nd": "Salibonani, nginguZee.",
+   "checked": false
+  },
+  {
+   "en": "I answer only from what Guardian measures right now. No medical advice.",
+   "nd": "Ngiphendula kuphela ngalokho okulinganiswa yiGuardian khathesi. Akulaseluleko sezokwelapha.",
+   "checked": false
+  },
+  {
+   "en": "Why is the vaccine fridge red?",
+   "nd": "Kungani ifriji yemigomo ibomvu?",
+   "checked": false
+  },
+  {
+   "en": "What is Guardian protecting?",
+   "nd": "IGuardian ivikelani?",
+   "checked": false
+  },
+  {
+   "en": "Is the power on?",
+   "nd": "Ugesi ukhona yini?",
+   "checked": false
+  },
+  {
+   "en": "What needs me right now?",
+   "nd": "Yini edinga mina khathesi?",
+   "checked": false
+  },
+  {
+   "en": "What happened tonight?",
+   "nd": "Kwenzakalani lamuhla ebusuku?",
+   "checked": false
+  },
+  {
+   "en": "Did the Night Audit pass?",
+   "nd": "Ukuhlolwa Kobusuku kuphumelele yini?",
+   "checked": false
+  },
+  {
+   "en": "The power cut",
+   "nd": "Ukucima kukagesi",
+   "checked": false
+  },
+  {
+   "en": "At {x} the grid fails.",
+   "nd": "Ngo-{x} ugesi weZESA uyacima.",
+   "checked": false
+  },
+  {
+   "en": "Guardian switches the clinic to the battery, {n}% full.",
+   "nd": "IGuardian ifaka umtholampilo kubhetri, egcwele ku-{n}%.",
+   "checked": false
+  },
+  {
+   "en": "Nobody had to touch anything.",
+   "nd": "Kakho obambe lutho.",
+   "checked": false
+  },
+  {
+   "en": "Triage",
+   "nd": "Ukuhlela",
+   "checked": false
+  },
+  {
+   "en": "Triage cuts what can wait:",
+   "nd": "Ukuhlela kuvala okungalinda:",
+   "checked": false
+  },
+  {
+   "en": "It keeps these on:",
+   "nd": "Igcina lokhu kusebenza:",
+   "checked": false
+  },
+  {
+   "en": "Sterilizer",
+   "nd": "Umtshina wokuhlanza izinto",
+   "checked": false
+  },
+  {
+   "en": "Fans",
+   "nd": "Amafeni",
+   "checked": false
+  },
+  {
+   "en": "Incubator",
+   "nd": "I-incubator yabantwana",
+   "checked": false
+  },
+  {
+   "en": "Office computer",
+   "nd": "Ikhompyutha yehofisi",
+   "checked": false
+  },
+  {
+   "en": "Delivery lights",
+   "nd": "Amalambu okubelethisa",
+   "checked": false
+  },
+  {
+   "en": "At this load the battery lasts about {n} hours.",
+   "nd": "Ngokusetshenziswa kwakhathesi ibhetri izathatha amahora angaba ngu-{n}.",
+   "checked": false
+  },
+  {
+   "en": "The freeze alarm",
+   "nd": "I-alamu yokuqanda",
+   "checked": false
+  },
+  {
+   "en": "Earlier, at {x}, the vaccine fridge gets too cold.",
+   "nd": "Ngaphambili, ngo-{x}, ifriji yemigomo iqanda kakhulu.",
+   "checked": false
+  },
+  {
+   "en": "Guardian warned {n} min before, from the trend.",
+   "nd": "IGuardian yaxwayisa imizuzu engu-{n} ngaphambili, ibona indlela okuqhubeka ngayo.",
+   "checked": false
+  },
+  {
+   "en": "Kill the service",
+   "nd": "Ukumisa umsebenzi",
+   "checked": false
+  },
+  {
+   "en": "At {x} the alarm service is killed (signal {n}).",
+   "nd": "Ngo-{x} umsebenzi we-alamu uyamiswa (isiboniso {n}).",
+   "checked": false
+  },
+  {
+   "en": "Guardian starts a new one in {n} ms.",
+   "nd": "IGuardian iqala omunye omutsha ngo-{n} ms.",
+   "checked": false
+  },
+  {
+   "en": "Kill test: killed {n} times, {m} alarms lost.",
+   "nd": "Ukuhlolwa kokumisa: umisiwe izikhathi ezingu-{n}, ama-alamu alahlekileyo {m}.",
+   "checked": false
+  },
+  {
+   "en": "Every night at {x} Guardian attacks itself.",
+   "nd": "Ubusuku ngabunye ngo-{x} iGuardian iyazihlola yona.",
+   "checked": false
+  },
+  {
+   "en": "{x} - {n} of {m} self-tests passed, {k} alarm lost",
+   "nd": "{x} - {n} kwezi-{m} zokuzihlola kuphumelele, i-alarm elahlekileyo {k}",
+   "checked": false
+  },
+  {
+   "en": "Failed: {x}",
+   "nd": "Kwehlulekile: {x}",
+   "checked": false
+  },
+  {
+   "en": "Not run: {x}",
+   "nd": "Akwenziwanga: {x}",
+   "checked": false
+  },
+  {
+   "en": "The results are sealed, so nobody can change them later.",
+   "nd": "Imiphumela ivaliwe, ngakho kakho ongayiguqula muva.",
+   "checked": false
+  },
+  {
+   "en": "District transfer",
+   "nd": "Ukuthutha esiqintini",
+   "checked": false
+  },
+  {
+   "en": "Day {n}: {x} sends {y} medicine ({m} km).",
+   "nd": "Usuku {n}: {x} ithumela imithi ku-{y} ({m} km).",
+   "checked": false
+  },
+  {
+   "en": "Medicine sent: {x}, {n} {y}",
+   "nd": "Imithi ethunyelweyo: {x}, {n} {y}",
+   "checked": false
+  },
+  {
+   "en": "It goes before {x} runs out, not after.",
+   "nd": "Ihamba {x} ingakaphelelwa, hatshi emva kwalokho.",
+   "checked": false
+  },
+  {
+   "en": "In {n} simulated days: {m} transfers, {k} days without medicine.",
+   "nd": "Ezinsukwini ezingu-{n} ezenziweyo: ukuthutha {m}, insuku ezingu-{k} kungelamithi.",
+   "checked": false
+  },
+  {
+   "en": "Cold chain proof",
+   "nd": "Ubufakazi bokugcina kuqandile",
+   "checked": false
+  },
+  {
+   "en": "{n} days of vaccine fridge readings, sealed",
+   "nd": "Insuku ezingu-{n} zokulinganiswa kwefriji yemigomo, kuvaliwe",
+   "checked": false
+  },
+  {
+   "en": "{n} days of blood fridge readings, sealed",
+   "nd": "Insuku ezingu-{n} zokulinganiswa kwefriji yegazi, kuvaliwe",
+   "checked": false
+  },
+  {
+   "en": "In range {n} of {m} hours",
+   "nd": "Kusezingeni amahora angu-{n} kwangu-{m}",
+   "checked": false
+  },
+  {
+   "en": "Anyone can re-check it: scan the QR code on the Proof screen.",
+   "nd": "Loba ngubani angakuhlola: skena i-QR code esikrinini sobuFakazi.",
+   "checked": false
+  },
+  {
+   "en": "That's the night. Ask me anything about what Guardian measures.",
+   "nd": "Lobo ubusuku. Ngibuze loba yini ngalokho okulinganiswa yiGuardian.",
+   "checked": false
+  },
+  {
+   "en": "The tour needs the recorded night, and it isn't loaded.",
+   "nd": "Lolu hambo ludinga ubusuku obuqoshiweyo, njalo kabulayishwanga.",
+   "checked": false
+  },
+  {
+   "en": "Status: safe",
+   "nd": "Isimo: kuphephile",
+   "checked": false
+  },
+  {
+   "en": "Status: check",
+   "nd": "Isimo: hlola",
+   "checked": false
+  },
+  {
+   "en": "Status: act now",
+   "nd": "Isimo: yenza khathesi",
+   "checked": false
+  },
+  {
+   "en": "Reading now: {t} °C",
+   "nd": "Okulinganiswa khathesi: {t} °C",
+   "checked": false
+  },
+  {
+   "en": "Safe range: {n}-{m} °C",
+   "nd": "Izinga eliphephileyo: {n}-{m} °C",
+   "checked": false
+  },
+  {
+   "en": "Since {x} ({n} min)",
+   "nd": "Kusukela {x} (imizuzu engu-{n})",
+   "checked": false
+  },
+  {
+   "en": "What Guardian says to do:",
+   "nd": "Okutshiwo yiGuardian ukuthi ukwenze:",
+   "checked": false
+  },
+  {
+   "en": "No alarm for it at {x}.",
+   "nd": "Ayikho i-alamu yakho ngo-{x}.",
+   "checked": false
+  },
+  {
+   "en": "Guardian has no reading for this right now.",
+   "nd": "IGuardian kayilakho okulinganisiweyo kwalokhu khathesi.",
+   "checked": false
+  },
+  {
+   "en": "Thermometer not working - no reading.",
+   "nd": "I-thermometer kayisebenzi - akukho okulinganisiweyo.",
+   "checked": false
+  },
+  {
+   "en": "It has no power right now.",
+   "nd": "Kawulagesi khathesi.",
+   "checked": false
+  },
+  {
+   "en": "The door is open.",
+   "nd": "Umnyango uvulekile.",
+   "checked": false
+  },
+  {
+   "en": "Purity now: {n}%",
+   "nd": "Ukuhlanzeka khathesi: {n}%",
+   "checked": false
+  },
+  {
+   "en": "Safe: {n}% or more",
+   "nd": "Kuphephile: {n}% kumbe ngaphezulu",
+   "checked": false
+  },
+  {
+   "en": "Flow: {n} L/min",
+   "nd": "Ukugeleza: {n} L/min",
+   "checked": false
+  },
+  {
+   "en": "Mains power is on.",
+   "nd": "Ugesi ukhona.",
+   "checked": false
+  },
+  {
+   "en": "Mains cut off to protect the machines - running on battery.",
+   "nd": "Ugesi uvaliwe ukuvikela imitshina - sisebenzisa ibhetri.",
+   "checked": false
+  },
+  {
+   "en": "Battery: {n}%",
+   "nd": "Ibhetri: {n}%",
+   "checked": false
+  },
+  {
+   "en": "Solar now: {n} W",
+   "nd": "Ilanga khathesi: {n} W",
+   "checked": false
+  },
+  {
+   "en": "What Guardian protects",
+   "nd": "Okuvikelwa yiGuardian",
+   "checked": false
+  },
+  {
+   "en": "Mains power is on. If it fails, Guardian keeps these on first:",
+   "nd": "Ugesi ukhona. Nxa ungacima, iGuardian iqala ngokugcina lokhu kusebenza:",
+   "checked": false
+  },
+  {
+   "en": "Guardian is protecting {n} life-critical machine",
+   "nd": "IGuardian ivikela umtshina ongu-{n} ogcina impilo",
+   "checked": false
+  },
+  {
+   "en": "Right now",
+   "nd": "Khathesi",
+   "checked": false
+  },
+  {
+   "en": "Nothing needs you at {x}.",
+   "nd": "Akulalutho oludinga wena ngo-{x}.",
+   "checked": false
+  },
+  {
+   "en": "Nothing has happened yet tonight.",
+   "nd": "Akukabi lalutho olwenzakeleyo lamuhla ebusuku.",
+   "checked": false
+  },
+  {
+   "en": "No Night Audit results yet.",
+   "nd": "Akukabi lemiphumela yoKuhlolwa Kobusuku.",
+   "checked": false
+  },
+  {
+   "en": "Measured on {x}",
+   "nd": "Kulinganiswe ku-{x}",
+   "checked": false
+  },
+  {
+   "en": "Alarm service",
+   "nd": "Umsebenzi we-alamu",
+   "checked": false
+  },
+  {
+   "en": "The alarm service is running (process {n}).",
+   "nd": "Umsebenzi we-alamu uyasebenza (process {n}).",
+   "checked": false
+  },
+  {
+   "en": "The alarm service is down - Guardian is restarting it.",
+   "nd": "Umsebenzi we-alamu umile - iGuardian iyawuqalisa kabutsha.",
+   "checked": false
+  },
+  {
+   "en": "Restarted {n} time tonight, last in {m} ms.",
+   "nd": "Uqaliswe kabutsha ka-{n} lamuhla ebusuku, okokucina ngo-{m} ms.",
+   "checked": false
+  },
+  {
+   "en": "Restarted {n} times tonight, last in {m} ms.",
+   "nd": "Uqaliswe kabutsha izikhathi ezingu-{n} lamuhla ebusuku, okokucina ngo-{m} ms.",
+   "checked": false
+  },
+  {
+   "en": "{x}: {n} {y} left",
+   "nd": "{x}: {n} {y} esele",
+   "checked": false
+  },
+  {
+   "en": "No sealed record loaded.",
+   "nd": "Akularekhodi elivaliweyo elilayishiweyo.",
+   "checked": false
+  },
+  {
+   "en": "Can I still use it?",
+   "nd": "Ngisengakusebenzisa yini?",
+   "checked": false
+  },
+  {
+   "en": "What Guardian says:",
+   "nd": "Okutshiwo yiGuardian:",
+   "checked": false
+  },
+  {
+   "en": "Guardian has no alarm about the fridges or the medicine right now.",
+   "nd": "IGuardian kayilalo i-alamu ngamafriji kumbe imithi khathesi.",
+   "checked": false
+  },
+  {
+   "en": "Whether to use a medicine is a clinical decision.",
+   "nd": "Ukusebenzisa umuthi yisinqumo sezokwelapha.",
+   "checked": false
+  },
+  {
+   "en": "I can't give medical advice or a diagnosis.",
+   "nd": "Kangikwazi ukunika iseluleko sezokwelapha kumbe ukuxilonga.",
+   "checked": false
+  },
+  {
+   "en": "Please ask a clinician.",
+   "nd": "Ake ubuze udokotela kumbe umongikazi.",
+   "checked": false
+  },
+  {
+   "en": "I can tell you what Guardian measures: the fridges, oxygen, the incubator, power and medicine stock.",
+   "nd": "Ngingakutshela okulinganiswa yiGuardian: amafriji, i-oksijini, i-incubator, ugesi lemithi ekhona.",
+   "checked": false
+  },
+  {
+   "en": "I only answer from what Guardian measures right now.",
+   "nd": "Ngiphendula kuphela ngalokho okulinganiswa yiGuardian khathesi.",
+   "checked": false
+  },
+  {
+   "en": "Try one of the questions below.",
+   "nd": "Zama omunye wemibuzo engezansi.",
+   "checked": false
+  },
+  {
+   "en": "For anything else, please ask a clinician.",
+   "nd": "Kokunye konke, ake ubuze udokotela kumbe umongikazi.",
+   "checked": false
+  },
+  {
+   "en": "I can't see the clinic right now, so I can't answer.",
+   "nd": "Kangiboni umtholampilo khathesi, ngakho kangikwazi ukuphendula.",
+   "checked": false
+  },
+  {
+   "en": "Ask me about the fridges, oxygen, the incubator, power, medicine or tonight's events.",
+   "nd": "Ngibuze ngamafriji, i-oksijini, i-incubator, ugesi, imithi kumbe okwenzakeleyo lamuhla ebusuku.",
+   "checked": false
+  },
+  {
+   "en": "I'm Zee, the Zeesoo guide inside Clinic Guardian.",
+   "nd": "NginguZee, umkhokheli weZeesoo ophakathi kweClinic Guardian.",
+   "checked": false
+  },
+  {
+   "en": "I answer only from what Guardian measures right now, and I can walk you through the night.",
+   "nd": "Ngiphendula kuphela ngalokho okulinganiswa yiGuardian khathesi, njalo ngingakuhambisa phakathi kobusuku.",
+   "checked": false
+  },
+  {
+   "en": "I don't give medical advice.",
+   "nd": "Kanginiki iseluleko sezokwelapha.",
+   "checked": false
   }
  ]
 }

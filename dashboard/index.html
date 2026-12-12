@@ -68,7 +68,7 @@
   <div class="in-veil"></div>
   <div class="in-eyes" aria-hidden="true">
     <svg viewBox="0 0 64 64">
-      <path class="in-shield" d="M32 4 8 13v16c0 15.5 10.2 27.6 24 31 13.8-3.4 24-15.5 24-31V13L32 4Z"/>
+      <path class="in-shield" pathLength="100" d="M32 4 8 13v16c0 15.5 10.2 27.6 24 31 13.8-3.4 24-15.5 24-31V13L32 4Z"/>
       <g class="in-eye in-eye-l"><path d="M12.5 30.5Q21.5 21.5 30.5 30.5 21.5 39.5 12.5 30.5Z"/><circle cx="21.5" cy="30.5" r="3.8"/></g>
       <g class="in-eye in-eye-r"><path d="M33.5 30.5Q42.5 21.5 51.5 30.5 42.5 39.5 33.5 30.5Z"/><circle cx="42.5" cy="30.5" r="3.8"/></g>
     </svg>
@@ -296,6 +296,28 @@
   </div>
 </div>
 
+<button type="button" class="zee-fab" id="zee-open" aria-label="Open Zee, the guide" aria-controls="zee"><span class="zee-av" aria-hidden="true">Z</span><span class="zee-fab-t">Ask Zee</span></button>
+
+<section class="zee" id="zee" hidden role="dialog" aria-labelledby="zee-h">
+  <header class="zee-head">
+    <span class="zee-av" aria-hidden="true">Z</span>
+    <div class="zee-title"><h2 id="zee-h">Zee</h2><small>Your Zeesoo guide</small></div>
+    <button type="button" class="zee-vbtn" id="zee-voice" aria-pressed="true">Voice on</button>
+    <button type="button" class="zee-x" id="zee-close" aria-label="Close Zee">×</button>
+  </header>
+  <div class="zee-modes seg" role="group" aria-label="What Zee does">
+    <button type="button" id="zee-tour" data-zee="tour" aria-pressed="false">Take the tour</button>
+    <button type="button" id="zee-askmode" data-zee="ask" aria-pressed="true">Ask Zee</button>
+  </div>
+  <p class="zee-vnote" id="zee-vnote" hidden></p>
+  <div class="zee-body" id="zee-body" aria-live="polite"></div>
+  <div class="zee-ask" id="zee-ask">
+    <input type="text" id="zee-q" placeholder="Ask about the fridges, oxygen, power..." aria-label="Your question for Zee" autocomplete="off" maxlength="200">
+    <button type="button" class="zb main" id="zee-send">Ask</button>
+  </div>
+  <p class="zee-foot">Zee answers only from what Guardian measures. No medical advice - please ask a clinician.</p>
+</section>
+
 <div class="player" id="player" hidden>
   <button class="play" id="p-play" aria-label="Play or pause">❚❚</button>
   <div class="scrub">
@@ -331,6 +353,7 @@
 <script src="replay/weaverbird.js"></script>
 <script src="replay/sunbird.js"></script>
 <script src="js/intro.js"></script>
+<script src="js/zee.js"></script>
 <script src="js/app.js"></script>
 <script src="js/i18n.js"></script>
 </body>

@@ -1273,6 +1273,36 @@
     });
   }
 
+  // Zee, the guide (js/zee.js): it reads the same state the screens show,
+  // and the tour moves the replay and the views
+  function fullNightId() { return S.order.filter(function (k) { return S.clinics[k].meta.scenario === "full-night"; })[0]; }
+  function mountZee() {
+    if (!window.CGZee) return;
+    window.CGZee.mount({
+      canTour: function () { return S.mode === "replay" && !!fullNightId(); },
+      ctx: function () {
+        var id = fullNightId(), pp = prepareProof();
+        var rs = S.restartSets.filter(function (x) { return x.key === S.restartKey; })[0] || S.restartSets[0];
+        return { status: withAcks(currentStatus()), events: currentEvents(), frames: id ? S.clinics[id].frames : [],
+                 audit: auditData(), restart: rs ? rs.data : null, proof: pp ? pp.P : null, proofRec: pp ? pp.rec : null,
+                 district: window.CG_DISTRICT || null };
+      },
+      go: function (o) {
+        var id = fullNightId();
+        if (S.mode === "replay" && id) {
+          S.playing = false;
+          if (S.selected !== id) { S.selected = id; S.cutUntil = {}; }
+          if (typeof o.t === "number") { S.t = o.t; S.acked = {}; }
+          S.prevPower = null;
+        }
+        if (o.proofTab) { S.proofTab = o.proofTab; RACE.key = ""; }
+        if (typeof o.day === "number") { S.dDay = o.day; S.dPlaying = false; }
+        showView(o.view);
+      },
+      resume: function () { render(); }
+    });
+  }
+
   function start() {
     loadReplays();
     playIntro();
@@ -1295,6 +1325,7 @@
         pollLive();
       }
       showView(S.view);
+      mountZee();
       requestAnimationFrame(tick);
     });
   }

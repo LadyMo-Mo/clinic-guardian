@@ -236,7 +236,7 @@ function runApp(opts) {
     Promise
   };
   sandbox.window = sandbox;
-  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/restart.js", "data/audit.js", "data/district.js", "data/proof.js", "js/intro.js"]
+  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/restart.js", "data/audit.js", "data/district.js", "data/proof.js", "js/intro.js", "js/zee.js"]
     .forEach((f) => loadScript(path.join(ROOT, f), sandbox));
   replayFiles.forEach((f) => loadScript(path.join(replayDir, f), sandbox));
   loadScript(path.join(ROOT, "js", "app.js"), sandbox);
@@ -708,6 +708,160 @@ async function smoke() {
     const c = runApp({ timers: t });
     c.dom.byId["about-replay"].listeners.click[0]();
     ok(c.dom.document.body.classList.contains("intro-on"), "About can play the opening again, even after it was seen");
+  }
+
+  // Zee, the guide: the tour and every answer come from the recorded state, never typed in
+  {
+    const Z = require("../dashboard/js/zee.js");
+    const I = require("../dashboard/js/i18n.js");
+    const dsb = { window: {} }; dsb.window = dsb;
+    ["data/audit.js", "data/restart.js", "data/district.js", "data/proof.js"].forEach((f) => loadScript(path.join(ROOT, f), dsb));
+    const frames = C.expandReplay(allReplays.hornbill);
+    const rec = SEAL.readRecord(dsb.CG_PROOF);
+    const base = { frames, audit: dsb.CG_AUDIT, restart: dsb.CG_RESTART, district: dsb.CG_DISTRICT, proof: dsb.CG_PROOF, proofRec: rec };
+    const at = (i) => Object.assign({}, base, { status: frames[i], events: C.eventsUpTo(frames, i) });
+    const text = (a) => a.lines.map((l) => l.t).join("\n");
+    const r1 = (x) => (Math.round(x * 10) / 10).toFixed(1);
+
+    // the tour: the seven moments Mo named, in her order, each moving the replay
+    const T = Z.tour(base);
+    ok(T.map((s) => s.id).join() === "powercut,triage,freeze,kill,audit,district,proof", "Zee's tour: power cut, triage, freeze alarm, kill the service, Night Audit, district transfer, cold chain proof");
+    const gi = frames.findIndex((f, i) => i && !f.power.grid_ok && frames[i - 1].power.grid_ok);
+    ok(T[0].go.t === frames[gi].sim_minute && T[0].lines[0].t === "At " + frames[gi].clock + " the grid fails." && frames[gi].clock === "22:41", "tour: the power cut is the replay's own 22:41");
+    ok(T[0].lines[1].t.includes(Math.round(frames[gi].power.battery_soc * 100) + "% full"), "tour: battery level at the cut comes from the replay");
+    const cut = frames[gi].loads.filter((l, k) => !l.on && frames[gi - 1].loads[k].on).map((l) => Z.NAMES[l.id]);
+    ok(cut.length && cut.every((n) => T[1].lines.some((l) => l.t === n)), "tour: triage lists what the replay cut (" + cut.join(", ") + ")");
+    ok(T[1].lines.some((l) => l.t === "At this load the battery lasts about " + r1(frames[gi].power.runtime_h) + " hours."), "tour: battery time is the replay's estimate");
+    const fi = frames.findIndex((f) => f.alarms.some((a) => a.source === "vaccine_fridge" && a.code === "TEMP_LOW"));
+    const vd = frames[fi].devices.find((d) => d.id === "vaccine_fridge");
+    ok(T[2].go.t === frames[fi].sim_minute && T[2].go.view === "home" && T[2].hi === "n-lifelines", "tour: the freeze alarm moves the replay to " + frames[fi].clock);
+    ok(T[2].lines.some((l) => l.t === r1(vd.temp_c) + " °C now, safe 2-8 °C"), "tour: the freeze reading and safe range come from the replay");
+    ok(T[2].lines.some((l) => /^Guardian warned \d+ min before, from the trend\.$/.test(l.t)), "tour: says how early the trend warning came");
+    const ki = frames.findIndex((f) => f.alarm_service && f.alarm_service.restarts >= 1);
+    ok(T[3].go.t === frames[ki].sim_minute && T[3].go.proofTab === "crash" && T[3].lines[0].t.includes("signal 9"), "tour: the alarm service is killed at " + frames[ki].clock + " (signal 9)");
+    ok(T[3].lines.some((l) => l.t === "Kill test: killed " + dsb.CG_RESTART.rounds + " times, " + dsb.CG_RESTART.alarms_lost + " alarms lost."), "tour: kill test numbers come from restart.js");
+    ok(T[4].lines.some((l) => l.t.includes(dsb.CG_AUDIT.passed + " of " + dsb.CG_AUDIT.total + " self-tests passed")), "tour: Night Audit result comes from audit.js");
+    dsb.CG_AUDIT.tests.filter((t) => t.status === "fail").forEach((t) => ok(T[4].lines.some((l) => l.t === "Failed: " + t.name), "tour names the failed test honestly: " + t.name));
+    const tr0 = dsb.CG_DISTRICT.with_network.transfers[0], sm = dsb.CG_DISTRICT.with_network.summary;
+    ok(T[5].go.view === "district" && T[5].go.day === tr0.day && T[5].lines.some((l) => l.t === "In " + dsb.CG_DISTRICT.days + " simulated days: " + sm.transfers + " transfers, " + sm.stockout_days + " days without medicine."), "tour: district numbers come from district.js");
+    ok(T[5].lines.some((l) => l.t === "Medicine sent: " + dsb.CG_DISTRICT.items[tr0.item].name + ", " + tr0.qty + " " + dsb.CG_DISTRICT.items[tr0.item].unit), "tour: the first transfer is the simulation's first transfer");
+    ok(T[6].lines.some((l) => l.t === "In range " + rec.hoursInRange + " of " + rec.hours + " hours") && T[6].go.proofTab === "chain", "tour: cold chain hours come from the sealed record");
+    ok(T.every((s) => s.hi && s.go.view), "every tour step moves a view and lights up a part of the screen");
+    const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+    ok(T.every((s) => html.includes('id="' + s.hi + '"')), "every part Zee lights up is on the page");
+    ok(Z.tour({}).length === 0, "no recorded night, no tour");
+
+    // Ask Zee: Mo's example, from the live state
+    const a1 = Z.answer("Why is the vaccine fridge red?", at(fi));
+    ok(a1.kind === "vaccine_fridge" && text(a1).includes("Reading now: " + r1(vd.temp_c) + " °C") && text(a1).includes("Safe range: 2-8 °C"), "Ask Zee: the vaccine fridge reading and safe range");
+    ok(text(a1).includes("Since " + frames[fi].clock) && text(a1).includes("Vaccine fridge too cold - check the thermostat now"), "Ask Zee: since when, and what to do, from Guardian's own alert");
+    const later = fi + 6;
+    ok(text(Z.answer("vaccine fridge", at(later))).includes("(" + (frames[later].sim_minute - frames[fi].sim_minute) + " min)"), "Ask Zee: how long it has been, counted from the state");
+    const a2 = Z.answer("Is the power on?", at(gi + 1));
+    ok(text(a2).includes("Mains power is off - running on battery") && text(a2).includes("Battery: " + Math.round(frames[gi + 1].power.battery_soc * 100) + "%"), "Ask Zee: power and battery from the state");
+    ok(text(Z.answer("Is the power on?", at(0))).includes("Mains power is on."), "Ask Zee: mains on at the start of the night");
+    ok(text(Z.answer("What is Guardian protecting?", at(gi))).includes("Guardian is protecting 4 life-critical machines"), "Ask Zee: what Guardian protects matches the opening");
+    const bad = frames[fi].lifelines.filter((l) => l.level !== "green").length;
+    ok(text(Z.answer("What needs me right now?", at(fi))).includes(bad + " of 4 lifelines need you"), "Ask Zee: what needs the nurse, from the lifelines");
+    ok(text(Z.answer("What happened tonight?", at(gi))).includes("Mains power is off - running on battery"), "Ask Zee: tonight's events from the replay");
+    ok(text(Z.answer("Did the Night Audit pass?", at(0))).includes(dsb.CG_AUDIT.passed + " of " + dsb.CG_AUDIT.total), "Ask Zee: Night Audit from audit.js");
+    ok(text(Z.answer("oxygen", at(0))).includes("Purity now: " + Math.round(frames[0].devices.find((d) => d.id === "oxygen").o2_purity) + "%"), "Ask Zee: oxygen purity from the state");
+    ok(Z.answer("Magetsi aripo here?", at(gi)).kind === "power" && Z.answer("Kungani ifriji yemigomo ibomvu?", at(fi)).kind === "vaccine_fridge", "Ask Zee understands a few Shona and isiNdebele questions");
+
+    // never medical advice; anything outside the system goes to a clinician
+    ["What dose of oxytocin should I give?", "My baby has a fever, what do I do?", "Can you diagnose this rash?", "Which antibiotic should I give?", "How much paracetamol for a child? 500 mg?"]
+      .forEach((q) => { const a = Z.answer(q, at(fi)); ok(a.kind === "medical" && text(a).includes("Please ask a clinician.") && !/\d/.test(text(a)), "no medical advice for: " + q); });
+    const use = Z.answer("Can I still use the vaccines?", at(fi + 10));
+    ok(use.kind === "use" && text(use).includes("Please ask a clinician.") && text(use).includes("What Guardian says:"), "can I still use it: Guardian's own alerts, then a clinician decides");
+    ok(Z.answer("alarm service crash", at(ki)).kind === "crash", "'crash' and 'still' are not read as medical words");
+    const unk = Z.answer("What is the weather in Harare?", at(0));
+    ok(unk.kind === "unknown" && text(unk).includes("please ask a clinician"), "outside the system: Zee says so and points to a clinician");
+    ok(Z.answer("Is the power on?", {}).kind === "nostate", "no state, no answer made up");
+
+    // every number Zee says is in the state it was given
+    for (let i = 0; i < frames.length; i += 7) {
+      const st = frames[i];
+      const nums = new Set(JSON.stringify(st).match(/-?\d+(\.\d+)?/g).flatMap((n) => [n, String(Math.round(+n)), r1(+n), String(Math.round(+n * 100))]));
+      for (const q of Z.QUICK.slice(0, 4).concat(["oxygen", "incubator", "blood fridge"])) {
+        for (const l of Z.answer(q, at(i)).lines) {
+          for (const n of (l.t.replace(/\d\d:\d\d/g, "").replace(/(\d)-/g, "$1 ").match(/-?\d+(\.\d+)?/g) || [])) {
+            if (n === "4" || nums.has(n)) continue;
+            // minutes since an alarm: a difference of two minutes in the state
+            if (/\(\d+ min\)/.test(l.t)) continue;
+            ok(false, "Zee said " + n + " at " + st.clock + " (" + q + ") but the state has no such number: " + l.t);
+          }
+        }
+      }
+    }
+
+    // no keys, no model, nothing leaves the browser
+    const zsrc = fs.readFileSync(path.join(ROOT, "js", "zee.js"), "utf8");
+    ok(!/fetch\(|XMLHttpRequest|api[_-]?key|sk-|Authorization|anthropic|openai/i.test(zsrc), "zee.js has no API key and calls no server: fully rules-based");
+
+    // voice: only where the device has one for the language, and honest when not
+    const vsb = (voices, lang) => {
+      const sb = { window: {} }; sb.window = sb;
+      if (voices) { sb.speechSynthesis = { getVoices: () => voices }; sb.SpeechSynthesisUtterance = function () {}; }
+      vm.runInNewContext(zsrc, sb);
+      return sb.CGZee.voiceNote(lang);
+    };
+    ok(vsb(null, "en") === "This browser can't speak, so Zee shows text only.", "no speech in the browser: Zee says it shows text only");
+    ok(vsb([{ lang: "en-GB" }], "en") === "", "an English voice speaks English");
+    ok(vsb([{ lang: "en-GB" }], "sn") === "No Shona voice on this device, so Zee shows text only.", "no Shona voice: Zee says so, and never reads Shona with an English voice");
+    ok(vsb([{ lang: "en-US" }, { lang: "zu-ZA" }], "nd") === "No isiNdebele voice on this device, so Zee shows text only.", "isiNdebele is never read with another language's voice");
+    ok(vsb([{ lang: "sn-ZW" }], "sn") === "", "a Shona voice, where the device has one, speaks Shona");
+
+    // every line Zee can say has a Shona and an isiNdebele line (results text from a test run stays as measured)
+    const SN = I.compile(JSON.parse(fs.readFileSync(path.join(ROOT, "i18n", "sn.json"), "utf8")));
+    const NDc = I.compile(JSON.parse(fs.readFileSync(path.join(ROOT, "i18n", "nd.json"), "utf8")), "nd");
+    const said = new Set();
+    T.forEach((s) => { said.add(s.title); s.lines.forEach((l) => said.add(l.t)); });
+    const qs = Z.QUICK.concat(["oxygen", "incubator", "blood fridge", "fridge", "medicine", "alarm service", "proof", "who are you", "dose", "weather", "can I still use the vaccines", ""]);
+    Object.keys(allReplays).forEach((id) => {
+      const F = C.expandReplay(allReplays[id]);
+      for (let i = 0; i < F.length; i += 4) qs.forEach((q) => Z.answer(q, Object.assign({}, base, { status: F[i], events: [] })).lines.forEach((l) => said.add(l.t)));
+    });
+    Z.answer("x", {}).lines.forEach((l) => said.add(l.t));
+    Z.QUICK.forEach((q) => said.add(q));
+    const measured = new Set(dsb.CG_AUDIT.tests.map((t) => t.result));
+    const noSn = [...said].filter((t) => !measured.has(t) && I.tr(SN, t) === null), noNd = [...said].filter((t) => !measured.has(t) && I.tr(NDc, t) === null);
+    ok(noSn.length === 0, "every line Zee says has a Shona line" + (noSn.length ? " (missing: " + noSn.slice(0, 3).join(" | ") + ")" : ""));
+    ok(noNd.length === 0, "every line Zee says has an isiNdebele line" + (noNd.length ? " (missing: " + noNd.slice(0, 3).join(" | ") + ")" : ""));
+
+    // on the page: open, ask, take the tour
+    const app = runApp({ search: "?mode=replay&clinic=hornbill&paused=1" });
+    await new Promise((r) => setImmediate(r));
+    const $z = (id) => app.dom.byId[id];
+    const S = app.sandbox.CGApp.state;
+    ok(html.includes('src="js/zee.js"') && html.includes('id="zee-open"'), "page loads zee.js and has the Zee button");
+    $z("zee").hidden = true;
+    $z("zee-open").listeners.click[0]();
+    ok(!$z("zee").hidden && $z("zee-open").hidden, "the Zee button opens Zee");
+    ok($z("zee-vnote").textContent === "This browser can't speak, so Zee shows text only." && !$z("zee-vnote").hidden, "Zee says plainly when it can only show text");
+    ok($z("zee-body").innerHTML.includes("Hello, I'm Zee.") && $z("zee-body").innerHTML.includes("Why is the vaccine fridge red?"), "Zee starts with a hello and question chips");
+    S.t = frames[fi].sim_minute;
+    $z("zee-q").value = "Why is the vaccine fridge red?";
+    $z("zee-send").listeners.click[0]();
+    ok($z("zee-body").innerHTML.includes("Reading now: " + r1(vd.temp_c) + " °C") && $z("zee-q").value === "", "asking on the page answers from the replay at that moment");
+    $z("zee-body").listeners.click[0]({ target: { dataset: { q: "What dose should I give?" } } });
+    ok($z("zee-body").innerHTML.includes("Please ask a clinician."), "a chip or typed medical question gets the clinician answer");
+    $z("zee-tour").listeners.click[0]();
+    ok(S.view === "power" && S.t === frames[gi].sim_minute && S.playing === false && $z("p-banner").classList.contains("zee-hi"), "tour step 1 moves the replay to the power cut and lights up the banner");
+    ok($z("zee-body").innerHTML.includes("Step 1 of 7"), "tour shows Step 1 of 7");
+    $z("zee-body").listeners.click[0]({ target: { dataset: { zt: "next" } } });
+    $z("zee-body").listeners.click[0]({ target: { dataset: { zt: "next" } } });
+    ok(S.view === "home" && S.t === frames[fi].sim_minute && $z("n-lifelines").classList.contains("zee-hi") && !$z("p-banner").classList.contains("zee-hi"), "tour step 3 goes back to the freeze alarm and moves the highlight");
+    $z("zee-body").listeners.click[0]({ target: { dataset: { zt: "next" } } });
+    ok(S.view === "proof" && S.proofTab === "crash", "tour step 4 opens the kill test");
+    $z("zee-body").listeners.click[0]({ target: { dataset: { zt: "back" } } });
+    ok(S.view === "home", "Back goes back a step");
+    $z("zee-body").listeners.click[0]({ target: { dataset: { zt: "stop" } } });
+    ok(!$z("n-lifelines").classList.contains("zee-hi") && $z("zee-body").innerHTML.includes('class="zchips"'), "End tour clears the highlight and goes back to Ask Zee");
+    $z("zee-close").listeners.click[0]();
+    ok($z("zee").hidden && !$z("zee-open").hidden, "Zee closes");
+    const tz = runApp({ search: "?mode=replay&zee=tour" });
+    await new Promise((r) => setImmediate(r));
+    ok(!tz.dom.byId.zee.hidden && tz.sandbox.CGApp.state.view === "power", "?zee=tour opens the tour");
   }
 
   // wide screen: the overview layout draws the live clinic too
