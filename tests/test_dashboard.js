@@ -257,7 +257,7 @@ function checkConsistent($, where) {
   return null;
 }
 function checkBadges(html, where) {
-  for (const m of html.matchAll(/<span class="badge-d (\w+)">(\d+)d<\/span>.*?<span>(\d+) days? to the earliest expiry/g)) {
+  for (const m of html.matchAll(/<span class="badge-d (\w+)">(\d+)d<\/span>.*?<span>(\d+) days?(?: to the earliest expiry|: the earliest batch expires today)/g)) {
     const lvl = m[1], d = +m[2], d2 = +m[3];
     const want = d <= 30 ? "red" : d <= 90 ? "amber" : "green";
     if (d !== d2) return where + ": badge says " + d + " days, text says " + d2;

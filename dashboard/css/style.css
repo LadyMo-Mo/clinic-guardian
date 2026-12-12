@@ -504,6 +504,9 @@ table.cover td.red { background: rgba(255, 95, 95, 0.18); color: var(--red); }
 .callout-l { stroke: rgba(245, 165, 36, 0.7); stroke-width: 1.5; stroke-dasharray: 3 3; }
 .callout-t { fill: var(--amber); font-size: 13px; font-weight: 700; }
 .callout-s { fill: #e7d6b4; font-size: 11.5px; }
+#c-chart .ax { font-size: 17px; }
+#c-chart .callout-t { font-size: 20px; }
+#c-chart .callout-s { font-size: 17px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.74rem; color: var(--muted); margin-top: 6px; }
 .legend span { display: inline-flex; gap: 6px; align-items: center; }
 .lg { width: 14px; height: 10px; border-radius: 3px; display: inline-block; }

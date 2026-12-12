@@ -677,7 +677,7 @@
     if (!lots.length) return { level: m.stock === 0 ? "red" : "green", badge: "-", text: "no batches in stock" };
     var first = lots.slice().sort(function (a, b) { return a.days_left - b.days_left; })[0];
     return { level: expiryLevel(first.days_left), badge: first.days_left + "d", days: first.days_left,
-             text: first.days_left + (first.days_left === 1 ? " day" : " days") + " to the earliest expiry (lot " + first.lot + ")" };
+             text: (first.days_left === 0 ? "0 days: the earliest batch expires today" : first.days_left + (first.days_left === 1 ? " day" : " days") + " to the earliest expiry") + " (lot " + first.lot + ")" };
   }
 
   function renderMedicine() {
@@ -757,7 +757,7 @@
     setHtml("c-inrange", icon("check") + "In range " + rec.hoursInRange + " of " + rec.hours + " hours (" + (Math.floor(pctIn * 10) / 10).toFixed(1) + "%)");
 
     // chart: each day's lowest-to-highest band and its average, over the 2-8 °C band
-    var W = 900, H = 300, L = 50, Rr = 14, T = 16, Bt = 34, lo = 0, hi = 10;
+    var W = 900, H = 320, L = 64, Rr = 14, T = 12, Bt = 40, lo = 0, hi = 11.5;
     var y = function (t) { return T + (hi - t) / (hi - lo) * (H - T - Bt); };
     var x = function (minute) { return L + minute / (P.days * 1440) * (W - L - Rr); };
     var svg = '<rect x="' + L + '" y="' + y(P.fridge.safe_hi) + '" width="' + (W - L - Rr) + '" height="' + (y(P.fridge.safe_lo) - y(P.fridge.safe_hi)) + '" class="safe-band"/>';
@@ -785,13 +785,14 @@
       svg += '<text x="' + x((dn - 1) * 1440 + 720).toFixed(1) + '" y="' + (H - 12) + '" text-anchor="middle" class="ax">' + SEAL.recordDate(P, (dn - 1) * 1440 + 720) + "</text>";
     });
     rec.excursions.forEach(function (e) {
-      var k = Math.floor(e.left / 1440), cx = x(k * 1440 + 720), cy = y(days[k].lo);
-      var bw = 330, bx = Math.max(L + 4, Math.min(W - Rr - bw - 4, cx - bw / 2)), by = H - Bt - 58;
-      svg += '<path d="M' + cx.toFixed(1) + " " + (cy + 7).toFixed(1) + "V" + by + '" class="callout-l"/>' +
-        '<rect x="' + bx.toFixed(1) + '" y="' + by + '" width="' + bw + '" height="46" rx="9" class="callout"/>' +
-        '<text x="' + (bx + bw / 2).toFixed(1) + '" y="' + (by + 19) + '" text-anchor="middle" class="callout-t">' +
+      var k = Math.floor(e.left / 1440), cx = x(k * 1440 + 720);
+      // the box sits above the 8 °C line, so the dip below 2 °C stays in view
+      var bw = 600, bh = 58, bx = Math.max(L + 4, Math.min(W - Rr - bw - 4, cx - bw / 2)), by = T;
+      svg += '<path d="M' + cx.toFixed(1) + " " + (y(days[k].hi) - 4).toFixed(1) + "V" + (by + bh) + '" class="callout-l"/>' +
+        '<rect x="' + bx.toFixed(1) + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="10" class="callout"/>' +
+        '<text x="' + (bx + bw / 2).toFixed(1) + '" y="' + (by + 24) + '" text-anchor="middle" class="callout-t">' +
         (e.kind === "TEMP_LOW" ? "Freeze risk" : "Warming") + " caught: warning at " + SEAL.recordClock(P, e.warned !== null ? e.warned : e.left) + ", " + SEAL.recordDate(P, e.left) + "</text>" +
-        '<text x="' + (bx + bw / 2).toFixed(1) + '" y="' + (by + 36) + '" text-anchor="middle" class="callout-s">' + e.minutes + " min " +
+        '<text x="' + (bx + bw / 2).toFixed(1) + '" y="' + (by + 46) + '" text-anchor="middle" class="callout-s">' + e.minutes + " min " +
         (e.kind === "TEMP_LOW" ? "below " + P.fridge.safe_lo : "above " + P.fridge.safe_hi) + " °C, lowest " + rec.lowest.toFixed(1) + " °C, back in range at " + SEAL.recordClock(P, e.cleared) + "</text>";
     });
     $("c-chart").innerHTML = svg;
