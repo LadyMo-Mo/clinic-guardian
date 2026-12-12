@@ -1199,7 +1199,25 @@
     requestAnimationFrame(tick);
   }
 
+  /* About: the why, from CLAUDE.md */
+  function showAbout(on) {
+    var box = $("about");
+    if (!box) return;
+    box.hidden = !on;
+    if (on && $("about-close") && $("about-close").focus) $("about-close").focus();
+  }
+  function wireAbout() {
+    if (!$("about")) return;
+    $("about-open").addEventListener("click", function () { showAbout(true); });
+    $("about-close").addEventListener("click", function () { showAbout(false); });
+    $("about").addEventListener("click", function (e) { if (e.target === $("about")) showAbout(false); });
+    $("about-replay").addEventListener("click", function () { showAbout(false); playIntro(true); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !$("about").hidden) showAbout(false); });
+    if (/[?&]about=1\b/.test(location.search)) showAbout(true);
+  }
+
   function wireUi() {
+    wireAbout();
     document.querySelectorAll(".tabs button").forEach(function (b) {
       b.addEventListener("click", function () { showView(b.dataset.view); });
     });
@@ -1244,8 +1262,20 @@
     }
   }
 
+  // the opening plays the recorded full night (once per visit, js/intro.js)
+  function playIntro(force) {
+    if (!window.CGIntro) return false;
+    var id = S.order.filter(function (k) { return S.clinics[k].meta.scenario === "full-night"; })[0];
+    if (!id) return false;
+    return window.CGIntro.maybePlay(S.clinics[id].frames, {
+      force: !!force,
+      onDone: function () { if (S.mode === "replay") { S.t = 0; S.acked = {}; S.prevPower = null; render(); } }
+    });
+  }
+
   function start() {
     loadReplays();
+    playIntro();
     loadMeasured("CG_LATENCY", "data/latency-qnx.js", "latencySets", "latencyKey", function () { RACE.key = ""; render(); });
     loadMeasured("CG_RESTART", "data/restart-qnx.js", "restartSets", "restartKey", function () { render(); });
     loadMeasured("CG_AUDIT", "data/audit-qnx.js", "auditSets", "auditKey", function () { render(); });

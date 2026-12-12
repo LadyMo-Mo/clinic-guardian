@@ -232,10 +232,11 @@ function runApp(opts) {
     requestAnimationFrame: (fn) => rafs.push(fn),
     fetch: opts.fetch || (() => Promise.reject(new Error("no server"))),
     AbortController: undefined,
+    sessionStorage: opts.storage || { getItem: () => "1", setItem() {} },
     Promise
   };
   sandbox.window = sandbox;
-  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/restart.js", "data/audit.js", "data/district.js", "data/proof.js"]
+  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/restart.js", "data/audit.js", "data/district.js", "data/proof.js", "js/intro.js"]
     .forEach((f) => loadScript(path.join(ROOT, f), sandbox));
   replayFiles.forEach((f) => loadScript(path.join(replayDir, f), sandbox));
   loadScript(path.join(ROOT, "js", "app.js"), sandbox);
@@ -636,6 +637,77 @@ async function smoke() {
       aq.onload();
       ok(app.sandbox.CG_AUDIT === lin && $("a-sum").innerHTML.includes("QNX 8.0 on QEMU"), "Night Audit shows the QNX results when they exist");
     }
+  }
+
+  // the opening: its story comes from the recorded full night, plays once per visit
+  {
+    const sb = { window: {} };
+    sb.window = sb;
+    ["js/scene.js", "js/intro.js"].forEach((f) => loadScript(path.join(ROOT, f), sb));
+    const frames = C.expandReplay(allReplays.hornbill);
+    const P = sb.CGIntro.plan(frames);
+    const gl = frames.find((f, i) => i && !f.power.grid_ok && frames[i - 1].power.grid_ok);
+    ok(P && P.clock === gl.clock && P.clock === "22:41", "opening: the grid fails at " + (P && P.clock) + ", as in the replay");
+    const life = gl.loads.filter((l) => l.on && (l.tier === "life-support" || l.tier === "cold-chain") && sb.CGScene.MACHINES[l.id]).map((l) => l.id);
+    ok(P.count === life.length && P.count === 4, "opening: protecting " + P.count + " life-critical machines, counted from the replay");
+    ["oxygen", "incubator", "vaccine_fridge", "blood_fridge"].forEach((id) => ok(P.protect.includes(id), "opening keeps " + id + " lit"));
+    ok(P.dark.includes("waiting") && P.dark.includes("cold_room") && !P.dark.includes("office"), "opening darkens the rooms triage left with nothing on");
+    ok(P.cut.includes("sterilizer") && P.cut.includes("cooling"), "opening: triage cut the sterilizer and the fans at 22:41");
+    ok(sb.CGIntro.STEPS[sb.CGIntro.STEPS.length - 1][1] <= 20000, "opening lasts 20 seconds or less");
+    ok(sb.CGIntro.plan([]) === null, "no replay, no opening");
+
+    const store = {};
+    const storage = { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } };
+    const timers = [];
+    const a = runApp({ storage, timers });
+    const $a = (id) => a.dom.byId[id];
+    ok(!$a("intro").hidden && a.dom.document.body.classList.contains("intro-on"), "first visit: the opening plays");
+    ok($a("in-cap1").textContent === "22:41 - Grid power lost", "opening says when the grid failed");
+    ok($a("in-cap2").textContent === "Guardian is protecting 4 life-critical machines", "opening says what Guardian protects");
+    ok($a("in-foot").textContent.includes("SIMULATED") && $a("in-foot").textContent.includes("(simulated)"), "opening says the data is SIMULATED");
+    ok($a("in-tags").innerHTML.includes("Vaccine fridge") && $a("in-tags").innerHTML.includes("Oxygen"), "opening labels the protected machines");
+    timers.splice(0).forEach((fn) => fn());
+    ok(["eyes", "clinic", "gridlost", "dim", "protect"].every((s) => $a("intro").classList.contains("s-" + s)), "opening runs every step");
+    timers.splice(0).forEach((fn) => fn());
+    ok($a("intro").hidden && store[a.sandbox.CGIntro.KEY] === "1", "opening ends by itself and is marked as seen");
+    const b = runApp({ storage, timers: [] });
+    ok(!b.dom.document.body.classList.contains("intro-on") && !b.dom.byId.intro.classList.contains("on"), "same visit: the opening does not play again");
+    const c = runApp({ storage, timers: [], search: "?intro=1" });
+    ok(!c.dom.byId.intro.hidden, "?intro=1 plays it again");
+    const t2 = [];
+    const d = runApp({ storage: { getItem: () => null, setItem() {} }, timers: t2 });
+    ok(!d.dom.byId.intro.hidden, "a new visit plays it");
+    d.dom.byId["in-skip"].listeners.click[0]();
+    ok(d.dom.byId.intro.classList.contains("out"), "Skip fades it out at once");
+    t2.splice(0).forEach((fn) => fn());
+    ok(d.dom.byId.intro.hidden, "after Skip the dashboard is there");
+    const e = runApp({ storage: { getItem: () => null, setItem() {} }, timers: [], search: "?intro=0" });
+    ok(!e.dom.document.body.classList.contains("intro-on"), "?intro=0 never plays it");
+  }
+
+  // About: the why on screen is the why in CLAUDE.md, word for word
+  {
+    const md = fs.readFileSync(path.join(__dirname, "..", "CLAUDE.md"), "utf8").replace(/\s+/g, " ");
+    const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+    const about = (html.match(/<div id="about"[\s\S]*?<\/ul>/) || [""])[0].replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+    ["At night a rural clinic has one nurse and machines that keep people alive.",
+     "When the power fails or a fridge quietly freezes, nobody notices until vaccines are ruined or a baby is at risk.",
+     "Clinic Guardian is the colleague that never sleeps: it watches every machine, decides in milliseconds what gets power, warns the nurse in her language, and keeps proof nobody can fake."]
+      .forEach((t) => ok(md.includes(t) && about.includes(t), "About and CLAUDE.md both say: " + t.slice(0, 40)));
+    ["the nurse on duty", "the district health officer", "donors and the ministry", "the patient who never sees it but lives because of it"]
+      .forEach((w) => ok(md.toLowerCase().includes(w) && about.toLowerCase().includes(w), "About names who it is for: " + w));
+    const a = runApp({});
+    a.dom.byId.about.hidden = true;
+    a.dom.byId["about-open"].listeners.click[0]();
+    ok(!a.dom.byId.about.hidden, "the i button opens About");
+    a.dom.byId["about-close"].listeners.click[0]();
+    ok(a.dom.byId.about.hidden, "About closes");
+    const b = runApp({ search: "?about=1" });
+    ok(b.dom.byId.about.hidden === false, "?about=1 opens About");
+    const t = [];
+    const c = runApp({ timers: t });
+    c.dom.byId["about-replay"].listeners.click[0]();
+    ok(c.dom.document.body.classList.contains("intro-on"), "About can play the opening again, even after it was seen");
   }
 
   // wide screen: the overview layout draws the live clinic too

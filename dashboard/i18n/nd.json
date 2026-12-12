@@ -862,6 +862,76 @@
    "en": "the whole audit took",
    "nd": "ukuhlola konke kuthathe",
    "checked": false
+  },
+  {
+   "en": "{x} - Grid power lost",
+   "nd": "{x} - Amandla egridi aphelile",
+   "checked": false
+  },
+  {
+   "en": "Guardian is protecting {n} life-critical machines",
+   "nd": "IGuardian ivikela imitshina engu-{n} egcina impilo",
+   "checked": false
+  },
+  {
+   "en": "{x} (simulated) · all clinic data is SIMULATED",
+   "nd": "{x} (simulated) · yonke imininingwane yekliniki iyi-SIMULATED",
+   "checked": false
+  },
+  {
+   "en": "Skip",
+   "nd": "Yeqa",
+   "checked": false
+  },
+  {
+   "en": "Why Clinic Guardian exists",
+   "nd": "Kungani iClinic Guardian ikhona",
+   "checked": false
+  },
+  {
+   "en": "At night a rural clinic has one nurse and machines that keep people alive. When the power fails or a fridge quietly freezes, nobody notices until vaccines are ruined or a baby is at risk.",
+   "nd": "Ebusuku ikliniki yasemaphandleni ilomongikazi oyedwa lemitshina egcina abantu bephila. Nxa amandla ephela kumbe ifriji iqanda kakhulu ngokuthula, kakho obona kuze kube yikuthi imijovo yonakele kumbe usana lusengozini.",
+   "checked": false
+  },
+  {
+   "en": "Clinic Guardian is the colleague that never sleeps: it watches every machine, decides in milliseconds what gets power, warns the nurse in her language, and keeps proof nobody can fake.",
+   "nd": "IClinic Guardian ngumsebenzi okanye ongalali: ilinda umtshina ngamunye, ikhetha ngama-millisecond ukuthi yini ethola amandla, ixwayisa umongikazi ngolimi lwakhe, njalo igcina ubufakazi okungelamuntu ongabuqamba.",
+   "checked": false
+  },
+  {
+   "en": "Who it is for",
+   "nd": "Ingeyabani",
+   "checked": false
+  },
+  {
+   "en": "The nurse on duty",
+   "nd": "Umongikazi osemsebenzini",
+   "checked": false
+  },
+  {
+   "en": "The district health officer",
+   "nd": "Isikhulu sezempilo sesigaba",
+   "checked": false
+  },
+  {
+   "en": "Donors and the ministry",
+   "nd": "Abaxhasi kanye lomnyango kahulumende",
+   "checked": false
+  },
+  {
+   "en": "The patient who never sees it but lives because of it",
+   "nd": "Isiguli esingayiboniyo kodwa siphila ngenxa yayo",
+   "checked": false
+  },
+  {
+   "en": "Watch the opening again",
+   "nd": "Buka ukuqala futhi",
+   "checked": false
+  },
+  {
+   "en": "All clinic data on this page is SIMULATED, and the clinics are invented. The safety brain, the alarms, the tamper-proof record and the timing numbers are real code and real measurements. Clinic Guardian is a hackathon prototype for QNX, not a certified medical device.",
+   "nd": "Yonke imininingwane yekliniki kuleli khasi iyi-SIMULATED, njalo amakliniki ayaqanjwa. Ingqondo yokuvikela, ama-alarm, irekhodi elingaguqulwayo lezinombolo zesikhathi yikhodi yeqiniso lezilinganiso zeqiniso. IClinic Guardian yi-prototype yehackathon yeQNX, hatshi isixhobo sezempilo esigunyaziweyo.",
+   "checked": false
   }
  ]
 }

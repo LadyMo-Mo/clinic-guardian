@@ -35,6 +35,52 @@
   </defs>
 </svg>
 
+<div id="about" class="about" hidden role="dialog" aria-modal="true" aria-labelledby="about-h">
+  <div class="about-card">
+    <button class="about-x" id="about-close" type="button" aria-label="Close">&times;</button>
+    <svg class="about-logo" aria-hidden="true"><use href="#i-shield"/></svg>
+    <h1 id="about-h">Why Clinic Guardian exists</h1>
+    <p class="about-lead">At night a rural clinic has one nurse and machines that keep people alive. When the power fails or a fridge quietly freezes, nobody notices until vaccines are ruined or a baby is at risk.</p>
+    <p class="about-lead">Clinic Guardian is the colleague that never sleeps: it watches every machine, decides in milliseconds what gets power, warns the nurse in her language, and keeps proof nobody can fake.</p>
+    <h2>Who it is for</h2>
+    <ul class="about-who">
+      <li>The nurse on duty</li>
+      <li>The district health officer</li>
+      <li>Donors and the ministry</li>
+      <li>The patient who never sees it but lives because of it</li>
+    </ul>
+    <p class="about-small">All clinic data on this page is SIMULATED, and the clinics are invented. The safety brain, the alarms, the tamper-proof record and the timing numbers are real code and real measurements. Clinic Guardian is a hackathon prototype for QNX, not a certified medical device.</p>
+    <div class="about-actions">
+      <button class="about-replay" id="about-replay" type="button">Watch the opening again</button>
+      <span class="about-zee">Powered by <b>Zeesoo</b> - Land. People. Health.</span>
+    </div>
+  </div>
+</div>
+
+<div id="intro" class="intro" hidden role="dialog" aria-label="Opening: one night at a clinic (SIMULATED)">
+  <div class="in-stage" id="in-stage">
+    <div class="in-pic" id="in-pic">
+      <img src="img/clinic-night.jpg" alt="" draggable="false">
+      <svg id="in-svg" class="in-svg" preserveAspectRatio="none" aria-hidden="true"><defs><radialGradient id="in-glow"><stop offset="0" stop-color="#2ee6b0" stop-opacity="0.6"/><stop offset="0.4" stop-color="#2ee6b0" stop-opacity="0.2"/><stop offset="1" stop-color="#2ee6b0" stop-opacity="0"/></radialGradient></defs></svg>
+      <div class="in-tags" id="in-tags"></div>
+    </div>
+  </div>
+  <div class="in-veil"></div>
+  <div class="in-eyes" aria-hidden="true">
+    <svg viewBox="0 0 64 64">
+      <path class="in-shield" d="M32 4 8 13v16c0 15.5 10.2 27.6 24 31 13.8-3.4 24-15.5 24-31V13L32 4Z"/>
+      <g class="in-eye in-eye-l"><path d="M12.5 30.5Q21.5 21.5 30.5 30.5 21.5 39.5 12.5 30.5Z"/><circle cx="21.5" cy="30.5" r="3.8"/></g>
+      <g class="in-eye in-eye-r"><path d="M33.5 30.5Q42.5 21.5 51.5 30.5 42.5 39.5 33.5 30.5Z"/><circle cx="42.5" cy="30.5" r="3.8"/></g>
+    </svg>
+  </div>
+  <div class="in-text">
+    <div class="in-cap in-cap1" id="in-cap1"></div>
+    <div class="in-cap in-cap2" id="in-cap2"></div>
+    <div class="in-foot" id="in-foot"></div>
+  </div>
+  <button class="in-skip" id="in-skip" type="button">Skip</button>
+</div>
+
 <div class="app">
   <aside class="side" aria-label="Main menu">
     <div class="side-brand"><svg class="logo"><use href="#i-shield"/></svg><div><b>Clinic Guardian</b><span>a Zeesoo system</span></div></div>
@@ -59,6 +105,7 @@
         <span class="badge sim" title="Every clinic number on this page comes from a simulation">SIMULATED</span>
         <span class="badge mode" id="mode-badge">…</span>
         <button class="lang-btn" id="lang-btn" type="button" aria-label="Language">EN SN</button>
+        <button class="about-btn" id="about-open" type="button" aria-label="About Clinic Guardian" aria-haspopup="dialog">i</button>
       </div>
     </header>
 
@@ -283,6 +330,7 @@
 <script src="replay/kingfisher.js"></script>
 <script src="replay/weaverbird.js"></script>
 <script src="replay/sunbird.js"></script>
+<script src="js/intro.js"></script>
 <script src="js/app.js"></script>
 <script src="js/i18n.js"></script>
 </body>

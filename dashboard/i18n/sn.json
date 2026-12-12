@@ -861,6 +861,76 @@
    "en": "the whole audit took",
    "sn": "ongororo yose yakatora",
    "checked": false
+  },
+  {
+   "en": "{x} - Grid power lost",
+   "sn": "{x} - Magetsi egrid aenda",
+   "checked": false
+  },
+  {
+   "en": "Guardian is protecting {n} life-critical machines",
+   "sn": "Guardian iri kudzivirira michina {n} inochengeta upenyu",
+   "checked": false
+  },
+  {
+   "en": "{x} (simulated) · all clinic data is SIMULATED",
+   "sn": "{x} (simulated) · ruzivo rwese rwekiriniki iSIMULATED",
+   "checked": false
+  },
+  {
+   "en": "Skip",
+   "sn": "Svetuka",
+   "checked": false
+  },
+  {
+   "en": "Why Clinic Guardian exists",
+   "sn": "Nei Clinic Guardian iripo",
+   "checked": false
+  },
+  {
+   "en": "At night a rural clinic has one nurse and machines that keep people alive. When the power fails or a fridge quietly freezes, nobody notices until vaccines are ruined or a baby is at risk.",
+   "sn": "Usiku kiriniki yekumaruwa ine mukoti mumwe chete nemichina inochengeta vanhu vari vapenyu. Kana magetsi aenda kana firiji ikanyarara ichitonhora zvakanyanya, hapana anoona kusvikira majekiseni aparara kana mwana ari panjodzi.",
+   "checked": false
+  },
+  {
+   "en": "Clinic Guardian is the colleague that never sleeps: it watches every machine, decides in milliseconds what gets power, warns the nurse in her language, and keeps proof nobody can fake.",
+   "sn": "Clinic Guardian ndiye shamwari yebasa isingambovata: inotarisa muchina wega wega, inosarudza mumamillisecond kuti chii chinowana magetsi, inoyambira mukoti nemutauro wake, uye inochengeta humbowo hwusingagoni kunyeperwa nemunhu.",
+   "checked": false
+  },
+  {
+   "en": "Who it is for",
+   "sn": "Ndeyani",
+   "checked": false
+  },
+  {
+   "en": "The nurse on duty",
+   "sn": "Mukoti ari pabasa",
+   "checked": false
+  },
+  {
+   "en": "The district health officer",
+   "sn": "Mukuru wezveutano wedunhu",
+   "checked": false
+  },
+  {
+   "en": "Donors and the ministry",
+   "sn": "Vanopa rubatsiro nebazi rehurumende",
+   "checked": false
+  },
+  {
+   "en": "The patient who never sees it but lives because of it",
+   "sn": "Murwere asingamboiona asi ari mupenyu nekuda kwayo",
+   "checked": false
+  },
+  {
+   "en": "Watch the opening again",
+   "sn": "Tarisa kutanga zvakare",
+   "checked": false
+  },
+  {
+   "en": "All clinic data on this page is SIMULATED, and the clinics are invented. The safety brain, the alarms, the tamper-proof record and the timing numbers are real code and real measurements. Clinic Guardian is a hackathon prototype for QNX, not a certified medical device.",
+   "sn": "Ruzivo rwese rwekiriniki pano iSIMULATED, uye makiriniki akagadzirwa. Huropi hwekuchengetedza, maalarm, rekodhi isingachinjiki nenhamba dzenguva ikodhi chaiyo uye zviyero chaizvo. Clinic Guardian iprototype yehackathon yeQNX, kwete mudziyo wekurapa wakapasiswa.",
+   "checked": false
   }
  ]
 }
