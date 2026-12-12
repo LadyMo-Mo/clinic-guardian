@@ -14,6 +14,7 @@ and figures in the pictures are placeholders.
 | `05-never-crashes-race.png` | "Technical Showcase". Left: "Never crashes" - alarm-service KILLED, then RESTARTED with the gap in ms, a timeline, and "0 alarms lost". Right: "Alarm Signal Race" line chart, real-time Guardian vs a normal system, worst-case latency callouts and two big numbers at the bottom. |
 | `06-cold-chain-proof.png` | "Cold Chain Proof" certificate. Header with a "chain verified" seal. A 30-day temperature chart with the 2-8 °C band shaded and one amber point marked "freeze risk caught and corrected". Cards below: batch details, clinic (simulated), record period, and a QR code to verify the record with a record ID. A signature and a "Verified by" badge at the bottom. |
 | `07-overview-layout.png` | Desktop overview layout: left sidebar menu, a row of four stat cards, a large centre panel, three smaller panels below, a risk-alerts column on the right, an insight bar at the bottom and a "Powered by Zeesoo - Land. People. Health." block. Used for layout and footer only. |
+| `08-clinic-base-render.png` | Mo's textless render of the clinic at night, every room lit, seen from above with the roof cut away: waiting area, office, incubator room (front middle), oxygen room (back middle), ward (back right), cold room with the vaccine fridge (front right), solar panels on the roof. This one is used as the base art of the Power screen (`dashboard/img/clinic-night.jpg`). Rooms are darkened, machines glow and labels are drawn in code from the simulation. |
 
 ## How the dashboard uses them
 

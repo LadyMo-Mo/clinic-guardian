@@ -675,3 +675,68 @@ body[data-view="district"].has-player, body[data-view="proof"].has-player { padd
   background: rgba(255, 255, 255, 0.04); cursor: pointer; font: inherit; }
 .lang-btn span { font-size: 0.66rem; font-weight: 750; letter-spacing: 0.05em; padding: 2px 7px; border-radius: 999px; color: var(--muted); }
 .lang-btn span.on { color: #04130d; background: var(--green); }
+
+/* ---------- 2 power: the clinic render with live overlays (scene.js) ---------- */
+.scene { position: relative; border-radius: calc(var(--radius) - 4px); overflow: hidden; background: #050b10; }
+.scene-view { position: relative; width: 100%; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; cursor: grab; }
+.scene-view::-webkit-scrollbar { display: none; }
+.scene.dragging .scene-view { cursor: grabbing; }
+.scene-in { position: relative; width: 100%; aspect-ratio: 1672 / 941; user-select: none; -webkit-user-select: none; }
+.scene-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.scene-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.sc-room polygon { fill: #02060c; opacity: 0; transition: opacity 1.6s var(--ease), fill .4s; }
+.sc-room.dark polygon { opacity: 0.68; }
+.sc-room.flash polygon { animation: scCut 1.4s ease-out 1; }
+@keyframes scCut { 0% { fill: #5a0f14; opacity: 0.5; } 100% { fill: #02060c; } }
+.sc-glow { opacity: 0; transition: opacity 1.2s var(--ease); mix-blend-mode: screen; }
+.sc-glow.show { opacity: 1; animation: scBreathe 3.2s ease-in-out infinite; }
+@keyframes scBreathe { 50% { opacity: 0.7; } }
+.sc-wire { fill: none; stroke: rgba(46, 230, 176, 0); stroke-width: 4; stroke-linecap: round; transition: stroke .6s; }
+.sc-halo, .sc-flow { fill: none; stroke: transparent; stroke-linecap: round; transition: stroke .6s; }
+.sc-halo { stroke-width: 10; }
+.sc-flow { stroke-width: 4; stroke-dasharray: 14 22; }
+.sc-w.live .sc-wire { stroke: rgba(46, 230, 176, 0.22); }
+.sc-w.live .sc-halo { stroke: rgba(46, 230, 176, 0.35); }
+.sc-w.live .sc-flow { stroke: #4ff0c6; animation: scFlow 1.2s linear infinite; }
+.sc-w.coast .sc-wire { stroke: rgba(72, 198, 220, 0.25); }
+@keyframes scFlow { to { stroke-dashoffset: -72; } }
+.sc-batt-body { fill: rgba(8, 18, 26, 0.92); stroke: rgba(46, 230, 176, 0.55); stroke-width: 2.5; }
+.sc-batt-bg { fill: #06100c; }
+.sc-batt-fill { fill: var(--green); transition: height .8s, y .8s; }
+.sc-batt-fill.amber { fill: var(--amber); } .sc-batt-fill.red { fill: var(--red); }
+.sc-shield { opacity: 0; transition: opacity .8s var(--ease); }
+.sc-shield.show { opacity: 1; }
+.sc-shield.show .sh-body, .sc-shield.show .sh-plus { animation: float 2.8s ease-in-out infinite; }
+.scene-labels { position: absolute; inset: 0; pointer-events: none; }
+.sc-tag { position: absolute; transform: translate(0, -50%); font-size: 9px; font-weight: 750; letter-spacing: 0.09em; text-transform: uppercase;
+  color: rgba(214, 228, 236, 0.75); text-shadow: 0 1px 3px #000, 0 0 6px #000; white-space: nowrap; }
+.sc-lbl { position: absolute; transform: translate(-50%, -100%); padding: 4px 8px; border-radius: 9px; white-space: nowrap; text-align: center;
+  background: rgba(6, 14, 20, 0.82); border: 1px solid rgba(255, 255, 255, 0.12); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); transition: border-color .5s, background .5s; }
+.sc-lbl.down { transform: translate(-50%, 0); }
+.sc-name { font-size: 10.5px; font-weight: 700; color: #e6eef3; line-height: 1.2; }
+.sc-val { font-size: 10px; font-weight: 650; color: var(--muted); font-family: var(--mono); line-height: 1.25; }
+.sc-lbl.prio { border-color: rgba(46, 230, 176, 0.6); background: rgba(6, 30, 24, 0.86); }
+.sc-lbl.prio .sc-val { color: var(--green); }
+.sc-lbl.cut .sc-val { color: var(--red); }
+.sc-lbl.cut { opacity: 0.85; }
+.sc-lbl.coast .sc-val { color: var(--teal); }
+.sc-lbl.bad { border-color: rgba(255, 95, 95, 0.7); }
+.sc-lbl.bad .sc-val { color: var(--red); }
+.sc-lbl.flash { animation: scLbl .6s ease-in-out 4; }
+@keyframes scLbl { 50% { border-color: var(--red); background: rgba(60, 10, 14, 0.9); } }
+.sc-lbl.src .sc-name { color: var(--teal); }
+.scene-ctl { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; z-index: 2; }
+.scene-ctl button { min-width: 34px; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(6, 14, 20, 0.82); color: var(--text); font: 700 0.9rem var(--font, inherit); cursor: pointer; backdrop-filter: blur(4px); }
+.scene-ctl button:active { transform: scale(0.96); }
+.scene-hint { position: absolute; left: 8px; bottom: 10px; font-size: 0.7rem; color: var(--muted); background: rgba(6, 14, 20, 0.7);
+  padding: 4px 8px; border-radius: 8px; pointer-events: none; }
+@media (min-width: 700px) {
+  .sc-name { font-size: 12px; } .sc-val { font-size: 11px; } .sc-tag { font-size: 10px; }
+  .scene-hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-w.live .sc-flow, .sc-glow.show, .sc-shield.show .sh-body, .sc-shield.show .sh-plus { animation: none; }
+}

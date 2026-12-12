@@ -424,12 +424,20 @@ never from the pictures.
    chain) around one headline. The headline, the arcs, the tiles and the
    alerts all read from the same lifeline levels, so the page never says
    "All lifelines safe" while something is amber. One tap to acknowledge.
-2. **Power - the clinic in 3D at night:** six rooms and eight machines in an
-   isometric drawing (`js/iso.js`). Power flows from the grid, solar panel
-   and battery through the guardian to each machine; when the grid goes,
-   triage cuts the sterilizer, office and fans (they flash red), and the
-   oxygen, incubator and fridges stay lit under a shield. Beside it the
-   priority list and "X hours protected", from the simulated battery.
+2. **Power - the clinic at night:** Mo's render of the clinic
+   (`design/08-clinic-base-render.png`) is the base art; everything on it is
+   drawn in code from the simulation (`js/scene.js`). When the grid goes,
+   each room whose cuttable loads triage has switched off darkens smoothly
+   (the waiting area and the rooms holding only protected machines darken
+   too, as their lights are not on the protected list), the oxygen,
+   incubator and both fridges keep a soft glow and a shield, and teal lines
+   run from the battery to them. The line from the solar panels flows only
+   when the simulation says solar is giving power (0 W at night). Each
+   machine has a live label (temperature, oxygen %, protected / on / cut /
+   resting). The banner gives the simulated time the grid was lost. On a
+   phone the scene opens zoomed in and can be pinched, zoomed with + and -
+   and dragged; on a desktop it fits the card. Beside it the priority list
+   and "X hours protected", from the simulated battery.
 3. **District:** five fictional clinics on a free satellite image of
    Chiweshe, ranked by risk, the day's transfers as arrows, the unusual rise
    that warns of an outbreak, network vs alone, and tonight's state of each
@@ -540,7 +548,8 @@ tools/
   coldchain_proof.py seals a 30-day fridge record for the Cold Chain Proof
   compact_replay.py turns a recorded run into a small replay file
 dashboard/          the five screens (index.html, js/app.js), the QR check page
-                    (verify.html), js/iso.js the 3D clinic, js/seal.js the seal
+                    (verify.html), js/scene.js the Power scene on img/clinic-night.jpg,
+                    js/iso.js the 3D clinic on wide home screens, js/seal.js the seal
                     check, js/satmap.js the satellite map; replay/ holds recorded
                     runs, data/ the measured results, the district month and the
                     sealed fridge record; vendor/ MapLibre GL JS and qrcode-generator
@@ -564,7 +573,7 @@ scripts/            demo helpers
   delivery notes, every pack verdict, earliest-expiry-first, the midnight
   expiry, movement records, forged notes, the outbreak rule, the planner,
   network vs alone, determinism), the ledger tamper test, a status server test
-  over real HTTP, and 191 dashboard checks in node (replay files, the full
+  over real HTTP, and 198 dashboard checks in node (replay files, the full
   night story, the triage cut, headline / eye / tiles always agreeing,
   medicine badges matching their days left on every recorded frame, the
   district month, the kill test, the sealed record and its tamper check, the

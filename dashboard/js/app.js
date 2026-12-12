@@ -408,6 +408,16 @@
     ISO[key].update(st, { cut: cut });
   }
 
+  var SCENE = null;
+  function drawScene(st) {
+    var box = $("p-scene");
+    if (!box || !window.CGScene) return;
+    if (!SCENE) SCENE = window.CGScene.make(box);
+    var now = Date.now(), cut = {};
+    Object.keys(S.cutUntil).forEach(function (id) { if (S.cutUntil[id] > now) cut[id] = true; });
+    SCENE.update(st, { cut: cut });
+  }
+
   function gridLostClock() {
     if (S.mode === "live") return S.liveGridLost;
     var r = replayStatus(S.selected, S.t, false);
@@ -424,7 +434,7 @@
     var changes = C.loadChanges(S.prevPower, st);
     changes.cut.forEach(function (id) { S.cutUntil[id] = now + 2400; });
     changes.back.forEach(function (id) { delete S.cutUntil[id]; });
-    drawIso("p", st, false);
+    drawScene(st);
 
     var onBat = p.source === "battery", surge = !!(p.isolated || (p.grid_v && p.grid_v > 260));
     var banner;

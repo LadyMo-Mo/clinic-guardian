@@ -235,7 +235,7 @@ function runApp(opts) {
     Promise
   };
   sandbox.window = sandbox;
-  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "data/latency.js", "data/restart.js", "data/district.js", "data/proof.js"]
+  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/restart.js", "data/district.js", "data/proof.js"]
     .forEach((f) => loadScript(path.join(ROOT, f), sandbox));
   replayFiles.forEach((f) => loadScript(path.join(replayDir, f), sandbox));
   loadScript(path.join(ROOT, "js", "app.js"), sandbox);
@@ -356,7 +356,23 @@ async function smoke() {
 
   // power view: the 3D clinic was drawn and lit
   tab("power").listeners.click[0]();
-  ok(app.dom.byId["p-iso"].children.length > 5, "power view draws the 3D clinic");
+  ok(app.dom.byId["p-scene"].children.length >= 3, "power view draws the clinic scene on the render");
+  ok(fs.existsSync(path.join(ROOT, "img", "clinic-night.jpg")), "the clinic render is served with the site");
+  ok(html.includes('src="js/scene.js"'), "scene script present");
+  {
+    const SC = app.sandbox.CGScene, sc = SC.make(app.dom.document.createElement("div"));
+    const night = C.expandReplay(allReplays.hornbill);
+    const late = night.find((f) => f.power.source === "battery" && f.loads.some((l) => l.id === "delivery_lights" && !l.on));
+    sc.update(late, {});
+    const dark = (r) => sc.rooms[r].classList.contains("dark");
+    ok(dark("incubator_room") && dark("waiting") && dark("ward") && dark("office"), "scene: rooms go dark once triage has cut everything in them");
+    ok(sc.mach.incubator.shield.classList.contains("show") && sc.mach.oxygen.glow.classList.contains("show") && !sc.mach.office.shield.classList.contains("show"), "scene: shields and glow only on protected machines");
+    ok(sc.lines.incubator.classList.contains("live") && !sc.lines.solar.classList.contains("live"), "scene: battery lines flow, solar line idle at night (0 W)");
+    const inc = late.devices.find((d) => d.id === "incubator");
+    ok(sc.labels.incubator.val.textContent === inc.temp_c.toFixed(1) + " °C · protected" && sc.labels.sterilizer.val.textContent === "CUT", "scene: labels read the simulation");
+    sc.update(night[0], {});
+    ok(SC.ROOMS.every((r) => !sc.rooms[r.id].classList.contains("dark")), "scene: every room lit on mains power");
+  }
   ok(/hours protected|charged, standing by/.test($("p-battery").innerHTML), "power view shows the battery promise");
   ok(($("p-prio").innerHTML.match(/<li/g) || []).length === 8, "power view lists the eight machines by priority");
 
