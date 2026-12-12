@@ -1482,6 +1482,11 @@
    "en": "I don't give medical advice.",
    "nd": "Kanginiki iseluleko sezokwelapha.",
    "checked": false
+  },
+  {
+   "en": "Ask about the fridges, oxygen, power...",
+   "nd": "Buza ngamafriji, i-oxygen, ugesi...",
+   "checked": false
   }
  ]
 }

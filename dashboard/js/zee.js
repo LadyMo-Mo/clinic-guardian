@@ -459,6 +459,8 @@
     if (!U.chat.length) html = '<div class="za">' + linesHtml([L("Hello, I'm Zee."), L("I answer only from what Guardian measures right now. No medical advice.")]) + "</div>";
     html += '<div class="zchips">' + QUICK.map(function (q) { return '<button type="button" class="zchip" data-q="' + esc(q) + '">' + esc(q) + "</button>"; }).join("") + "</div>";
     body.innerHTML = html;
+    var qi = $("zee-q");
+    if (qi && qi.setAttribute) qi.setAttribute("placeholder", trText("Ask about the fridges, oxygen, power..."));
     // show the newest question at the top, with its answer under it
     var qs = body.querySelectorAll ? body.querySelectorAll(".zq") : [];
     var last = qs.length ? qs[qs.length - 1] : null;

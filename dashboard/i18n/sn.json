@@ -1481,6 +1481,11 @@
    "en": "I don't give medical advice.",
    "sn": "Handipe mazano ezvekurapa.",
    "checked": false
+  },
+  {
+   "en": "Ask about the fridges, oxygen, power...",
+   "sn": "Bvunza nezvemafiriji, okisijeni, magetsi...",
+   "checked": false
   }
  ]
 }
