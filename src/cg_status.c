@@ -346,6 +346,44 @@ void cg_lifelines_eval(const cg_brain *b, const cg_frame *f, cg_lifeline out[CG_
         snprintf(l->code, sizeof l->code, "%s", top[i]->code);
         l->acked = top[i]->acked;
     }
+
+    /* A fridge that is too warm puts the medicines inside it at risk, so the
+     * medicine lifeline takes the same level and says why: one severity on
+     * every screen. */
+    if (b->meds) {
+        static cg_med items[CG_MAX_MEDS];
+        static pthread_mutex_t snap_lock = PTHREAD_MUTEX_INITIALIZER;
+        int n = 0, k, dev;
+        pthread_mutex_lock(&snap_lock);
+        cg_meds_snapshot(b->meds, items, &n);
+        for (dev = 0; dev < 2; dev++) {
+            const char *src = dev ? "blood_fridge" : "vaccine_fridge";
+            int devid = dev ? DEV_BLOOD_FRIDGE : DEV_VACCINE_FRIDGE, held = 0;
+            const cg_alarm *hot = NULL;
+            cg_level lv;
+            for (k = 0; k < n; k++)
+                if (items[k].store == devid && items[k].stock > 0) held = 1;
+            for (k = 0; held && k < CG_MAX_ALARMS; k++) {
+                const cg_alarm *al = &b->alarms->alarms[k];
+                if (al->active && al->sev != SEV_INFO && !strcmp(al->source, src) && !strcmp(al->code, "TEMP_HIGH") &&
+                    (!hot || al->sev > hot->sev))
+                    hot = al;
+            }
+            if (!hot)
+                continue;
+            lv = hot->sev == SEV_CRITICAL ? CG_RED : CG_AMBER;
+            if (lv <= out[CG_LIFE_MEDICINE].level)
+                continue;
+            out[CG_LIFE_MEDICINE].level = lv;
+            snprintf(out[CG_LIFE_MEDICINE].message, sizeof out[CG_LIFE_MEDICINE].message,
+                     "Medicines at risk - %s too warm", dev ? "blood fridge" : "vaccine fridge");
+            snprintf(out[CG_LIFE_MEDICINE].detail, sizeof out[CG_LIFE_MEDICINE].detail, "%s", hot->text);
+            snprintf(out[CG_LIFE_MEDICINE].source, sizeof out[CG_LIFE_MEDICINE].source, "%s", src);
+            snprintf(out[CG_LIFE_MEDICINE].code, sizeof out[CG_LIFE_MEDICINE].code, "TEMP_HIGH");
+            out[CG_LIFE_MEDICINE].acked = hot->acked;
+        }
+        pthread_mutex_unlock(&snap_lock);
+    }
 }
 
 /* ------------------------------------------------------------------ */

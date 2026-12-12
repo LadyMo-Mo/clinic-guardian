@@ -761,6 +761,26 @@
    "en": "same code, shares the CPU",
    "sn": "kodhi imwe chete, inogovana CPU",
    "checked": false
+  },
+  {
+   "en": "Medicines at risk - vaccine fridge too warm",
+   "sn": "Mishonga iri pangozi - firiji yemajekiseni yanyanya kudziya",
+   "checked": false
+  },
+  {
+   "en": "Medicines at risk - blood fridge too warm",
+   "sn": "Mishonga iri pangozi - firiji yeropa yanyanya kudziya",
+   "checked": false
+  },
+  {
+   "en": "AT RISK",
+   "sn": "PANGOZI",
+   "checked": false
+  },
+  {
+   "en": "fridge too warm",
+   "sn": "firiji yanyanya kudziya",
+   "checked": false
   }
  ]
 }

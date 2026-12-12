@@ -390,6 +390,8 @@ async function smoke() {
       seen++;
       const cc = f.lifelines.find((l) => l.key === "cold_chain");
       if (fa.level !== "red" || cc.level !== "red") bad = bad || id + " " + f.clock + " not red";
+      const ml = f.lifelines.find((l) => l.key === "medicine");
+      if (ml.level !== "red" || ml.message !== "Medicines at risk - vaccine fridge too warm") bad = bad || id + " " + f.clock + " medicine lifeline says " + ml.level + " " + ml.message;
       if (!f.alarms.some((a) => a.source === "vaccine_fridge" && a.message === fa.message)) bad = bad || id + " " + f.clock + " wording";
       (f.medicine || []).forEach((m) => {
         const r = C.medAtRisk(f, m);
@@ -398,7 +400,7 @@ async function smoke() {
       });
     }));
     ok(seen > 10, "replays include a too-warm vaccine fridge (" + seen + " frames)");
-    ok(!bad, "too-warm vaccine fridge: red on the ring with the guardian's own words" + (bad ? " (" + bad + ")" : ""));
+    ok(!bad, "too-warm vaccine fridge: red on the ring with the guardian's own words, and the medicine lifeline red too" + (bad ? " (" + bad + ")" : ""));
     ok(!risk, "fridge medicines show AT RISK - fridge too warm since HH:MM, shelf medicines don't" + (risk ? " (" + risk + ")" : ""));
     const kf = C.expandReplay(allReplays.kingfisher).find((f) => { const a = C.fridgeAlert(f, "vaccine_fridge"); return a && a.warm; });
     ok(C.fridgeAlert(kf, "vaccine_fridge").since === "11:37", "the AT RISK time is when the fridge left its range (11:37 in the cooling-fault day)");

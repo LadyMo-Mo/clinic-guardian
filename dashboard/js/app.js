@@ -285,8 +285,9 @@
       tile("snow", "Vaccine fridge", vf && vf.temp_c !== null ? vf.temp_c.toFixed(1) : "-", "°C",
         "safe " + (vf ? vf.safe_lo + "-" + vf.safe_hi : "2-8") + " °C", lc.level,
         spark(h.map(function (f) { var d = devOf(f, "vaccine_fridge"); return d ? d.temp_c : null; }), lc.level)),
-      tile("pill", "Medicines", lm.level === "green" ? "OK" : String(Math.max(1, flags.length)), "",
-        lm.level === "green" ? (st.medicine || []).length + " checked, in date" : (flags.length === 1 ? "needs" : "need") + " attention", lm.level,
+      tile("pill", "Medicines", lm.level === "green" ? "OK" : lm.code === "TEMP_HIGH" ? "AT RISK" : String(Math.max(1, flags.length)), "",
+        lm.level === "green" ? (st.medicine || []).length + " checked, in date" : lm.code === "TEMP_HIGH" ? "fridge too warm" :
+          (flags.length === 1 ? "needs" : "need") + " attention", lm.level,
         spark(h.map(function (f) { return (f.medicine || []).reduce(function (a, m) { return a + m.stock; }, 0); }), lm.level))
     ].join("");
   }
