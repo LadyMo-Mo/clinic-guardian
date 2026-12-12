@@ -515,7 +515,9 @@ scripts/            demo helpers
   sites, live mode against a stand-in server). The layer 3 tests and a full
   night also run clean under AddressSanitizer and UndefinedBehaviorSanitizer.
 - **Checked in a browser:** the published site at phone width (cloud
-  browser), including the satellite maps. Not yet checked on a real phone.
+  browser), including the satellite maps as still pictures. That browser has
+  no WebGL, so the zoomable MapLibre map has not been seen working yet. Not
+  yet checked on a real phone.
 - **Not yet tested:** the QNX build. The QNX-only code (`ChannelCreate`,
   `ConnectAttach`, `MsgSend`, `MsgReceive`, `MsgReply` in `src/cg_ipc.c`) and
   the socket library linking (`-lsocket`) have not been compiled with `qcc`
