@@ -1,0 +1,787 @@
+{
+ "_about": "DRAFT isiNdebele for Clinic Guardian, written by Claude for Mo to check and correct. Each entry has the English (en) next to the isiNdebele (nd). Fix any nd line, set checked to true when it is right, and push. A blank nd shows the English. {n}, {m}, {t}, {x} and {y} stand for numbers, names or dates filled in by the dashboard: keep them in the isiNdebele line. Words that are names (Clinic Guardian, Zeesoo, SIMULATED, (simulated), clinic names, medicine names) stay in English on purpose. ND stays out of the language switch until show is set to true.",
+ "status": "draft - not yet checked by an isiNdebele speaker",
+ "show": false,
+ "strings": [
+  {
+   "en": "a Zeesoo system",
+   "nd": "uhlelo lweZeesoo",
+   "checked": false
+  },
+  {
+   "en": "Clinic",
+   "nd": "Umtholampilo",
+   "checked": false
+  },
+  {
+   "en": "Power",
+   "nd": "Ugesi",
+   "checked": false
+  },
+  {
+   "en": "District",
+   "nd": "Isiqinti",
+   "checked": false
+  },
+  {
+   "en": "Medicine",
+   "nd": "Imithi",
+   "checked": false
+  },
+  {
+   "en": "Proof",
+   "nd": "Ubufakazi",
+   "checked": false
+  },
+  {
+   "en": "Powered by",
+   "nd": "Kuqhutshwa ngu",
+   "checked": false
+  },
+  {
+   "en": "Land. People. Health.",
+   "nd": "Umhlaba. Abantu. Impilo.",
+   "checked": false
+  },
+  {
+   "en": "Powered by Zeesoo - Land. People. Health.",
+   "nd": "Kuqhutshwa nguZeesoo - Umhlaba. Abantu. Impilo.",
+   "checked": false
+  },
+  {
+   "en": "All clinic data is SIMULATED. Clinic names are invented and marked (simulated); the area, Chiweshe in Mazowe District, Zimbabwe, is real. Timing numbers are real measurements, labelled with where they were measured. Clinic Guardian is a hackathon prototype, not a certified medical device.",
+   "nd": "Yonke imininingwane yemitholampilo YENZIWE NJE (SIMULATED). Amabizo emitholampilo enziwe njalo abhalwe ukuthi (simulated); indawo, iChiweshe esiqintini saseMazowe, eZimbabwe, ikhona sibili. Izinombolo zesikhathi zilinganiswe sibili, zibhalwe lapho ezilinganiswe khona. Clinic Guardian luhlelo lwehackathon, kayisilo isisetshenziswa sokwelapha esivunyelweyo.",
+   "checked": false
+  },
+  {
+   "en": "Speed",
+   "nd": "Ijubane",
+   "checked": false
+  },
+  {
+   "en": "replay",
+   "nd": "ukuphinda",
+   "checked": false
+  },
+  {
+   "en": "Clinic in real time",
+   "nd": "Umtholampilo khathesi",
+   "checked": false
+  },
+  {
+   "en": "Risk alerts",
+   "nd": "Izixwayiso zengozi",
+   "checked": false
+  },
+  {
+   "en": "Battery tonight",
+   "nd": "Ibhetri lamuhla ebusuku",
+   "checked": false
+  },
+  {
+   "en": "Lifeline levels",
+   "nd": "Amazinga ezinto ezigcina impilo",
+   "checked": false
+  },
+  {
+   "en": "Tonight",
+   "nd": "Lamuhla ebusuku",
+   "checked": false
+  },
+  {
+   "en": "All lifelines safe",
+   "nd": "Konke kuphephile",
+   "checked": false
+  },
+  {
+   "en": "Check: {x}",
+   "nd": "Hlola: {x}",
+   "checked": false
+  },
+  {
+   "en": "Act now: {x}",
+   "nd": "Yenza khathesi: {x}",
+   "checked": false
+  },
+  {
+   "en": "Check",
+   "nd": "Hlola",
+   "checked": false
+  },
+  {
+   "en": "Act now",
+   "nd": "Yenza khathesi",
+   "checked": false
+  },
+  {
+   "en": "OK",
+   "nd": "Kulungile",
+   "checked": false
+  },
+  {
+   "en": "Safe",
+   "nd": "Kuphephile",
+   "checked": false
+  },
+  {
+   "en": "Clinic status",
+   "nd": "Isimo somtholampilo",
+   "checked": false
+  },
+  {
+   "en": "{n} of 4 lifelines need you",
+   "nd": "{n} kwezi-4 kudinga ukuthi ukuhlole",
+   "checked": false
+  },
+  {
+   "en": "Alerts",
+   "nd": "Izixwayiso",
+   "checked": false
+  },
+  {
+   "en": "not yet acknowledged",
+   "nd": "kakukabonwa",
+   "checked": false
+  },
+  {
+   "en": "Battery",
+   "nd": "Ibhetri",
+   "checked": false
+  },
+  {
+   "en": "Oxygen",
+   "nd": "I-oksijini",
+   "checked": false
+  },
+  {
+   "en": "Oxygen & newborn",
+   "nd": "I-oksijini labantwana abasanda kuzalwa",
+   "checked": false
+  },
+  {
+   "en": "Cold chain",
+   "nd": "Ukugcina kuqandile",
+   "checked": false
+  },
+  {
+   "en": "Medicines",
+   "nd": "Imithi",
+   "checked": false
+  },
+  {
+   "en": "Vaccine fridge",
+   "nd": "Ifriji yemigomo",
+   "checked": false
+  },
+  {
+   "en": "Blood fridge",
+   "nd": "Ifriji yegazi",
+   "checked": false
+  },
+  {
+   "en": "needs attention",
+   "nd": "kudinga ukunakwa",
+   "checked": false
+  },
+  {
+   "en": "Oxygen purity",
+   "nd": "Ukuhlanzeka kwe-oksijini",
+   "checked": false
+  },
+  {
+   "en": "Medicines above reorder level",
+   "nd": "Imithi engaphezu kwezinga lokuoda futhi",
+   "checked": false
+  },
+  {
+   "en": "in range",
+   "nd": "kusezingeni",
+   "checked": false
+  },
+  {
+   "en": "Acknowledge",
+   "nd": "Ngikubonile",
+   "checked": false
+  },
+  {
+   "en": "Acknowledged - still being watched",
+   "nd": "Kubonakele - kusaqaphelisiswa",
+   "checked": false
+  },
+  {
+   "en": "Insight:",
+   "nd": "Esikubonayo:",
+   "checked": false
+  },
+  {
+   "en": "Recorded night: nothing needs action",
+   "nd": "Ubusuku obuqoshiweyo: kakulalutho okudinga ukwenziwa",
+   "checked": false
+  },
+  {
+   "en": "Mains power is off - running on battery",
+   "nd": "Ugesi weZESA ucimile - sisebenzisa ibhetri",
+   "checked": false
+  },
+  {
+   "en": "Mains power on - battery {n}%",
+   "nd": "Ugesi ukhona - ibhetri {n}%",
+   "checked": false
+  },
+  {
+   "en": "Medicines stored safely - stock is fine",
+   "nd": "Imithi igcinwe kahle - yanele",
+   "checked": false
+  },
+  {
+   "en": "Oxygen {n}% - incubator {m} °C",
+   "nd": "I-oksijini {n}% - incubator {m} °C",
+   "checked": false
+  },
+  {
+   "en": "Running low: {x} ({n} left) - order more",
+   "nd": "{x} isincane ({n} esele) - oda eminye",
+   "checked": false
+  },
+  {
+   "en": "Some medicine is out of date - take it off the shelf",
+   "nd": "Eminye imithi isidlulelwe lilanga lokusetshenziswa - yisuse eshalofini",
+   "checked": false
+  },
+  {
+   "en": "A medicine pack failed the authenticity check - keep it aside, don't use it",
+   "nd": "Iphakethe lomuthi lehlulekile ekuhlolweni ukuthi lingelaqiniso - libeke eceleni, ungalisebenzisi",
+   "checked": false
+  },
+  {
+   "en": "Battery getting low - some lights and machines are off",
+   "nd": "Ibhetri iyaphela - amanye amalambu lemitshina kuvaliwe",
+   "checked": false
+  },
+  {
+   "en": "Battery very low - only oxygen, incubator and fridges are on",
+   "nd": "Ibhetri isiphelile kakhulu - kusebenza i-oksijini, i-incubator lamafriji kuphela",
+   "checked": false
+  },
+  {
+   "en": "Power surge on the mains - running on battery to protect the machines",
+   "nd": "Ugesi weZESA wenyuke kakhulu - sisebenzisa ibhetri ukuvikela imitshina",
+   "checked": false
+  },
+  {
+   "en": "Oxygen getting weak - call the technician",
+   "nd": "I-oksijini isiba buthakathaka - biza ingcitshi",
+   "checked": false
+  },
+  {
+   "en": "Oxygen too weak - switch patients to cylinder oxygen now",
+   "nd": "I-oksijini ibuthakathaka kakhulu - faka iziguli ku-oksijini yesilinda khathesi",
+   "checked": false
+  },
+  {
+   "en": "Vaccine fridge is not cooling - call the fridge technician",
+   "nd": "Ifriji yemigomo kayiqandisi - biza ingcitshi yamafriji",
+   "checked": false
+  },
+  {
+   "en": "Vaccine fridge door is open - please close it",
+   "nd": "Umnyango wefriji yemigomo uvulekile - ake uwuvale",
+   "checked": false
+  },
+  {
+   "en": "Blood fridge door is open - please close it",
+   "nd": "Umnyango wefriji yegazi uvulekile - ake uwuvale",
+   "checked": false
+  },
+  {
+   "en": "Vaccine fridge warming up - check the door and the power",
+   "nd": "Ifriji yemigomo iyafudumala - hlola umnyango logesi",
+   "checked": false
+  },
+  {
+   "en": "Blood fridge warming up - check the door and the power",
+   "nd": "Ifriji yegazi iyafudumala - hlola umnyango logesi",
+   "checked": false
+  },
+  {
+   "en": "Vaccine fridge too warm - keep the door shut and check its power",
+   "nd": "Ifriji yemigomo ifudumele kakhulu - gcina umnyango uvaliwe uhlole ugesi wayo",
+   "checked": false
+  },
+  {
+   "en": "Blood fridge too warm - keep the door shut and check its power",
+   "nd": "Ifriji yegazi ifudumele kakhulu - gcina umnyango uvaliwe uhlole ugesi wayo",
+   "checked": false
+  },
+  {
+   "en": "Vaccine fridge getting too cold - check the thermostat",
+   "nd": "Ifriji yemigomo isiqanda kakhulu - hlola i-thermostat",
+   "checked": false
+  },
+  {
+   "en": "Vaccine fridge too cold - check the thermostat now",
+   "nd": "Ifriji yemigomo iqanda kakhulu - hlola i-thermostat khathesi",
+   "checked": false
+  },
+  {
+   "en": "Blood fridge thermometer not working - check the temperature by hand",
+   "nd": "I-thermometer yefriji yegazi kayisebenzi - linganisa ukuqanda ngesandla",
+   "checked": false
+  },
+  {
+   "en": "Vaccines {n} °C, blood {m} °C - safe",
+   "nd": "Imigomo {n} °C, igazi {m} °C - kuphephile",
+   "checked": false
+  },
+  {
+   "en": "Vaccines may have frozen - do the shake test before using them",
+   "nd": "Imigomo ingabe iqhwile - yenza i-shake test ungakayisebenzisi",
+   "checked": false
+  },
+  {
+   "en": "Priority equipment",
+   "nd": "Imitshina eqakathekileyo",
+   "checked": false
+  },
+  {
+   "en": "Keeping critical care online",
+   "nd": "Ukugcina usizo lokusindisa impilo lusebenza",
+   "checked": false
+  },
+  {
+   "en": "hours protected",
+   "nd": "amahora avikelweyo",
+   "checked": false
+  },
+  {
+   "en": "Cut by triage:",
+   "nd": "Okuvalwe ngokuhlela:",
+   "checked": false
+  },
+  {
+   "en": "Power back:",
+   "nd": "Ugesi ubuyile:",
+   "checked": false
+  },
+  {
+   "en": "Grid power lost.",
+   "nd": "Ugesi weZESA ucimile.",
+   "checked": false
+  },
+  {
+   "en": "CUT",
+   "nd": "KUVALIWE",
+   "checked": false
+  },
+  {
+   "en": "ON",
+   "nd": "KUYASEBENZA",
+   "checked": false
+  },
+  {
+   "en": "Network",
+   "nd": "Ndawonye",
+   "checked": false
+  },
+  {
+   "en": "Alone",
+   "nd": "Yodwa",
+   "checked": false
+  },
+  {
+   "en": "Clinics by risk",
+   "nd": "Imitholampilo ngengozi yayo",
+   "checked": false
+  },
+  {
+   "en": "Tonight at each clinic",
+   "nd": "Lamuhla ebusuku emtholampilo ngamunye",
+   "checked": false
+  },
+  {
+   "en": "· recorded nights, tap to open",
+   "nd": "· ubusuku obuqoshiweyo, cindezela ukuvula",
+   "checked": false
+  },
+  {
+   "en": "Warnings so far",
+   "nd": "Izixwayiso kuze kube khathesi",
+   "checked": false
+  },
+  {
+   "en": "Days of stock left",
+   "nd": "Insuku zemithi esele",
+   "checked": false
+  },
+  {
+   "en": "None yet.",
+   "nd": "Akukabi lakho.",
+   "checked": false
+  },
+  {
+   "en": "Watching for unusual rises",
+   "nd": "Siqaphela ukwenyuka okungajwayelekanga",
+   "checked": false
+  },
+  {
+   "en": "Unusual rise",
+   "nd": "Ukwenyuka okungajwayelekanga",
+   "checked": false
+  },
+  {
+   "en": "District overview",
+   "nd": "Isifinyezo sesiqinti",
+   "checked": false
+  },
+  {
+   "en": "Medicine in the district",
+   "nd": "Imithi esesiqintini",
+   "checked": false
+  },
+  {
+   "en": "Transfers tonight",
+   "nd": "Ukuthuthwa kwemithi lamuhla ebusuku",
+   "checked": false
+  },
+  {
+   "en": "Cold chain tonight",
+   "nd": "Ukugcina kuqandile lamuhla ebusuku",
+   "checked": false
+  },
+  {
+   "en": "No transfers needed tonight.",
+   "nd": "Akudingeki ukuthutha lamuhla ebusuku.",
+   "checked": false
+  },
+  {
+   "en": "Early warning",
+   "nd": "Isixwayiso sakuqala",
+   "checked": false
+  },
+  {
+   "en": "Emergency delivery",
+   "nd": "Ukulethwa okuphangisiweyo",
+   "checked": false
+  },
+  {
+   "en": "Ran out",
+   "nd": "Kuphelile",
+   "checked": false
+  },
+  {
+   "en": "Map centre",
+   "nd": "Phakathi kwemephu",
+   "checked": false
+  },
+  {
+   "en": "Tapped point",
+   "nd": "Lapho ocindezele khona",
+   "checked": false
+  },
+  {
+   "en": "Medicine Store",
+   "nd": "Isitolo seMithi",
+   "checked": false
+  },
+  {
+   "en": "Cold storage",
+   "nd": "Okuqandisiweyo",
+   "checked": false
+  },
+  {
+   "en": "Pack checks",
+   "nd": "Ukuhlolwa kwamaphakethe",
+   "checked": false
+  },
+  {
+   "en": "Stock",
+   "nd": "Okukhona",
+   "checked": false
+  },
+  {
+   "en": "Reorder at {n}",
+   "nd": "Oda futhi ku-{n}",
+   "checked": false
+  },
+  {
+   "en": "Low - reorder at {n}",
+   "nd": "Kuncane - oda futhi ku-{n}",
+   "checked": false
+  },
+  {
+   "en": "Batch not recognised - do not dispense",
+   "nd": "Le batch kayaziwa - ungayiniki isiguli",
+   "checked": false
+  },
+  {
+   "en": "Possible falsified medicine. Keep it aside for the pharmacist.",
+   "nd": "Kungaba ngumuthi womgunyathi. Wubeke eceleni ukuze uhlolwe ngumfamasisi.",
+   "checked": false
+  },
+  {
+   "en": "not on any delivery note",
+   "nd": "kayikho kuloba yiphi incwadi yokulethwa",
+   "checked": false
+  },
+  {
+   "en": "genuine",
+   "nd": "okwaqiniso",
+   "checked": false
+  },
+  {
+   "en": "Expired",
+   "nd": "Kudlulelwe lilanga",
+   "checked": false
+  },
+  {
+   "en": "Out of stock",
+   "nd": "Kuphelile esitolo",
+   "checked": false
+  },
+  {
+   "en": "Cold chain record",
+   "nd": "Irekhodi lokugcina kuqandile",
+   "checked": false
+  },
+  {
+   "en": "Never crashes",
+   "nd": "Kayisoze ime",
+   "checked": false
+  },
+  {
+   "en": "Cold Chain Proof",
+   "nd": "Ubufakazi bokuGcina kuQandile",
+   "checked": false
+  },
+  {
+   "en": "Trusted. Verifiable. Audit-ready.",
+   "nd": "Kuyathembeka. Kuyahloleka. Kulungele ukuhlolwa.",
+   "checked": false
+  },
+  {
+   "en": "Tamper-proof record - chain verified",
+   "nd": "Irekhodi elingeke liguqulwe - uchungechunge luhloliwe",
+   "checked": false
+  },
+  {
+   "en": "Temperature record - 30 days",
+   "nd": "Irekhodi lokuqanda - insuku ezingu-30",
+   "checked": false
+  },
+  {
+   "en": "safe 2-8 °C",
+   "nd": "kuphephile 2-8 °C",
+   "checked": false
+  },
+  {
+   "en": "lowest to highest that day",
+   "nd": "kusukela ezansi kakhulu kusiya phezulu kakhulu ngalelo langa",
+   "checked": false
+  },
+  {
+   "en": "caught and corrected",
+   "nd": "kubonakele kwalungiswa",
+   "checked": false
+  },
+  {
+   "en": "In this fridge",
+   "nd": "Kule friji",
+   "checked": false
+  },
+  {
+   "en": "Record period",
+   "nd": "Isikhathi serekhodi",
+   "checked": false
+  },
+  {
+   "en": "Scan to verify this record",
+   "nd": "Skena ukuhlola leli rekhodi",
+   "checked": false
+  },
+  {
+   "en": "Open the check page ›",
+   "nd": "Vula ikhasi lokuhlola ›",
+   "checked": false
+  },
+  {
+   "en": "We kill the alarm service on purpose. It comes back, and no alarm is lost.",
+   "nd": "Simisa umsebenzi we-alamu ngamabomu. Uyabuya, njalo kakulahleki loyiyodwa i-alamu.",
+   "checked": false
+  },
+  {
+   "en": "alarms lost",
+   "nd": "ama-alamu alahlekileyo",
+   "checked": false
+  },
+  {
+   "en": "average restart",
+   "nd": "ukubuya okumaphakathi",
+   "checked": false
+  },
+  {
+   "en": "worst of 50",
+   "nd": "okubi kakhulu kwezingu-50",
+   "checked": false
+  },
+  {
+   "en": "Alarm signal race",
+   "nd": "Umjaho we-alamu",
+   "checked": false
+  },
+  {
+   "en": "Real-time guardian",
+   "nd": "I-guardian yesikhathi sangempela",
+   "checked": false
+  },
+  {
+   "en": "Normal priority",
+   "nd": "Isigaba esijwayelekileyo",
+   "checked": false
+  },
+  {
+   "en": "Race again",
+   "nd": "Phinda umjaho",
+   "checked": false
+  },
+  {
+   "en": "AT RISK - fridge too warm since {x}",
+   "nd": "ENGOZINI - ifriji ifudumele kakhulu kusukela {x}",
+   "checked": false
+  },
+  {
+   "en": "Out of range since {x}",
+   "nd": "Ingaphandle kwezinga kusukela {x}",
+   "checked": false
+  },
+  {
+   "en": "{t} °C now, safe {n}-{m} °C",
+   "nd": "{t} °C khathesi, kuphephile {n}-{m} °C",
+   "checked": false
+  },
+  {
+   "en": "of {n}",
+   "nd": "kwezingu-{n}",
+   "checked": false
+  },
+  {
+   "en": "full at {n}",
+   "nd": "igcwala ku-{n}",
+   "checked": false
+  },
+  {
+   "en": "TOO WARM",
+   "nd": "IFUDUMELE KAKHULU",
+   "checked": false
+  },
+  {
+   "en": "TOO COLD",
+   "nd": "IQANDA KAKHULU",
+   "checked": false
+  },
+  {
+   "en": "too warm",
+   "nd": "ifudumele kakhulu",
+   "checked": false
+  },
+  {
+   "en": "too cold",
+   "nd": "iqanda kakhulu",
+   "checked": false
+  },
+  {
+   "en": "Fit",
+   "nd": "Konke",
+   "checked": false
+  },
+  {
+   "en": "Data source: Clinic Guardian {x}. The 30 days end before the record was sealed on {y}.",
+   "nd": "Lapho imininingwane evela khona: Clinic Guardian {x}. Insuku ezingu-30 ziphela ngaphambi kokuthi irekhodi livalwe ngo-{y}.",
+   "checked": false
+  },
+  {
+   "en": "Sealed by Clinic Guardian, not signed by a person.",
+   "nd": "Livalwe nguClinic Guardian, kalisayinwanga ngumuntu.",
+   "checked": false
+  },
+  {
+   "en": "Every line is chained with HMAC-SHA256. HMAC uses a secret key; for this demo the key is published so anyone can re-check it. A real clinic keeps its key secret inside the device. SIMULATED data.",
+   "nd": "Umugqa ngamunye uhlanganiswe nge-HMAC-SHA256. I-HMAC isebenzisa ikhiye eyimfihlo; kulesi silingo ikhiye leyo ivezwe obala ukuze loba ngubani akhone ukuhlola futhi. Umtholampilo wangempela ugcina ikhiye yawo iyimfihlo ngaphakathi kwesisetshenziswa. Imininingwane YENZIWE NJE (SIMULATED).",
+   "checked": false
+  },
+  {
+   "en": "Technical showcase",
+   "nd": "Ukutshengisa ubungcitshi",
+   "checked": false
+  },
+  {
+   "en": "Real-time. Resilient. Never crashes.",
+   "nd": "Ngesikhathi sangempela. Iqinile. Kayisoze ime.",
+   "checked": false
+  },
+  {
+   "en": "Continuous protection, even during faults.",
+   "nd": "Ukuvikela okungapheliyo, lanxa kulamaphutha.",
+   "checked": false
+  },
+  {
+   "en": "Real-time guardian vs the same code at normal priority",
+   "nd": "I-guardian yesikhathi sangempela iqhathaniswa lekhodi efananayo esigabeni esijwayelekileyo",
+   "checked": false
+  },
+  {
+   "en": "Alarms, from fastest to slowest",
+   "nd": "Ama-alamu, kusukela kwesheshayo kusiya kwephuzayo",
+   "checked": false
+  },
+  {
+   "en": "Time to raise the alarm",
+   "nd": "Isikhathi sokukhalisa i-alamu",
+   "checked": false
+  },
+  {
+   "en": "worst case",
+   "nd": "okubi kakhulu",
+   "checked": false
+  },
+  {
+   "en": "(worst case)",
+   "nd": "(okubi kakhulu)",
+   "checked": false
+  },
+  {
+   "en": "killed",
+   "nd": "imisiwe",
+   "checked": false
+  },
+  {
+   "en": "back",
+   "nd": "ibuyile",
+   "checked": false
+  },
+  {
+   "en": "same code, shares the CPU",
+   "nd": "ikhodi efananayo, yabelana nge-CPU",
+   "checked": false
+  },
+  {
+   "en": "Medicines at risk - vaccine fridge too warm",
+   "nd": "Imithi isengozini - ifriji yemigomo ifudumele kakhulu",
+   "checked": false
+  },
+  {
+   "en": "Medicines at risk - blood fridge too warm",
+   "nd": "Imithi isengozini - ifriji yegazi ifudumele kakhulu",
+   "checked": false
+  },
+  {
+   "en": "AT RISK",
+   "nd": "ENGOZINI",
+   "checked": false
+  },
+  {
+   "en": "fridge too warm",
+   "nd": "ifriji ifudumele kakhulu",
+   "checked": false
+  }
+ ]
+}

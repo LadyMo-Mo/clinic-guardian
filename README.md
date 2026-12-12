@@ -490,18 +490,21 @@ middle of Chiweshe communal land (about 17.08° S, 31.05° E). Each clinic card
 shows its coordinates, and the map shows the latitude and longitude of its
 centre, of a tapped point or of a tapped clinic.
 
-**English / Shona.** The EN/SN switch in the header turns the dashboard into
+**English / Shona / isiNdebele.** The EN/SN switch in the header turns the dashboard into
 Shona. All the Shona is in one file, `dashboard/i18n/sn.json`, with the
 English next to each line. It is a **draft** until a Shona speaker checks it:
 fix a line, set `checked` to `true`, push, and the site picks it up. Text with
 no Shona line stays in English. Names (Clinic Guardian, Zeesoo, SIMULATED,
-clinic and medicine names) stay in English on purpose. The check page
+clinic and medicine names) stay in English on purpose. isiNdebele is drafted
+the same way in `dashboard/i18n/nd.json`. It stays out of the switch until a
+speaker has checked it and set `"show": true`; until then it opens only with
+`?lang=nd`. The check page
 (`verify.html`) and the measurement notes are English only for now.
 
 **Replay mode** plays recorded runs with play / pause, speed and a timeline,
 with no backend. URL options: `?mode=replay`, `&view=home|power|district|
 medicine|proof`, `&proof=chain|crash`, `&clinic=hornbill`, `&speed=10`,
-`&t=200`, `&paused=1`, `&day=12&run=alone`, `&lang=sn`.
+`&t=200`, `&paused=1`, `&day=12&run=alone`, `&lang=sn|nd`.
 
 ## Latency proof
 

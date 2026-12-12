@@ -1,15 +1,17 @@
-/* Clinic Guardian - English / Shona switch.
+/* Clinic Guardian - English / Shona / isiNdebele switch.
  *
- * All the Shona lives in one file, i18n/sn.json, with the English next to
- * each line, so a Shona speaker can check and correct it without touching
- * the code. The Shona there is a DRAFT until it is checked.
+ * Each language lives in one file, with the English next to each line:
+ * i18n/sn.json (Shona) and i18n/nd.json (isiNdebele), so a speaker can check
+ * and correct it without touching the code. Both are DRAFTS until checked.
+ * isiNdebele stays out of the switch until nd.json says "show": true; until
+ * then it opens only with ?lang=nd, for checking.
  *
- * How it works: the dashboard is written in English. With Shona switched on,
- * every piece of text on the page that matches an English line in sn.json is
- * swapped for its Shona line, and again each time the page changes. Lines
- * with {n}, {m} or {x} match text with numbers or names in those places
- * ({x} and {y} are names or dates, other letters are numbers).
- * Text with no Shona line stays in English.
+ * How it works: the dashboard is written in English. With another language
+ * switched on, every piece of text on the page that matches an English line
+ * is swapped for its line in that language, and again each time the page
+ * changes. Lines with {n}, {m} or {x} match text with numbers or names in
+ * those places ({x} and {y} are names or dates, other letters are numbers).
+ * Text with no line in the file stays in English.
  *
  * SPDX-License-Identifier: MIT
  */
@@ -17,15 +19,17 @@
   "use strict";
 
   var KEY = "cg-lang";
+  var NAMES = { en: "English", sn: "Shona", nd: "isiNdebele" };
 
   function esc(s) { return s.replace(/[.*+?^$()|[\]\\]/g, "\\$&"); }
 
-  /* {"strings":[{en,sn}]} -> {exact: {en: sn}, pats: [{re, names, sn}]} */
-  function compile(data) {
-    var exact = {}, pats = [];
+  /* {"strings":[{en, sn|nd}]} -> {exact: {en: line}, pats: [{re, names, sn}]}
+     lang picks the field: "sn" (the default) or "nd" */
+  function compile(data, lang) {
+    var exact = {}, pats = [], f = lang || "sn";
     ((data && data.strings) || []).forEach(function (s) {
-      if (!s || !s.en || !s.sn) return;
-      if (!/\{[a-z]\}/.test(s.en)) { exact[s.en] = s.sn; return; }
+      if (!s || !s.en || !s[f]) return;
+      if (!/\{[a-z]\}/.test(s.en)) { exact[s.en] = s[f]; return; }
       var names = [];
       var src = s.en.split(/(\{[a-z]\})/).map(function (part) {
         var m = /^\{([a-z])\}$/.exec(part);
@@ -33,7 +37,7 @@
         names.push(m[1]);
         return m[1] === "x" || m[1] === "y" ? "(.+?)" : "(-?[\\d.,]+)";
       }).join("");
-      pats.push({ re: new RegExp("^" + src + "$"), names: names, sn: s.sn });
+      pats.push({ re: new RegExp("^" + src + "$"), names: names, sn: s[f] });
     });
     return { exact: exact, pats: pats };
   }
@@ -58,12 +62,18 @@
   }
 
   function wanted() {
-    var q = /[?&]lang=(en|sn)\b/.exec(root.location ? root.location.search : "");
+    var q = /[?&]lang=(en|sn|nd)\b/.exec(root.location ? root.location.search : "");
     if (q) return q[1];
-    try { return root.localStorage.getItem(KEY) || "en"; } catch (e) { return "en"; }
+    try { var v = root.localStorage.getItem(KEY); return NAMES[v] ? v : "en"; } catch (e) { return "en"; }
   }
 
-  var api = { compile: compile, tr: tr, lang: "en", dict: null };
+  /* the languages the switch offers: ND only once nd.json says show, or
+     while it is the one being looked at */
+  function offered(lang, ndShown) {
+    return ndShown || lang === "nd" ? ["en", "sn", "nd"] : ["en", "sn"];
+  }
+
+  var api = { compile: compile, tr: tr, offered: offered, lang: "en", dict: null, ndShown: false };
 
   function translateTree(node) {
     if (!api.dict || !node) return;
@@ -79,9 +89,10 @@
   }
 
   function start(dict) {
-    api.dict = compile(dict);
+    api.dict = compile(dict, api.lang);
+    if (api.lang === "nd" && dict && dict.show) api.ndShown = true;
     var doc = root.document;
-    doc.documentElement.lang = "sn";
+    doc.documentElement.lang = api.lang;
     translateTree(doc.body);
     var queued = false;
     new root.MutationObserver(function () {
@@ -93,10 +104,13 @@
 
   function setButton(btn) {
     if (!btn) return;
-    btn.innerHTML = '<span class="' + (api.lang === "en" ? "on" : "") + '">EN</span><span class="' + (api.lang === "sn" ? "on" : "") + '">SN</span>';
-    btn.setAttribute("aria-label", api.lang === "sn" ? "Language: Shona. Switch to English" : "Language: English. Switch to Shona");
+    var list = offered(api.lang, api.ndShown);
+    var next = list[(list.indexOf(api.lang) + 1) % list.length];
+    btn.innerHTML = list.map(function (l) {
+      return '<span class="' + (api.lang === l ? "on" : "") + '">' + l.toUpperCase() + "</span>";
+    }).join("");
+    btn.setAttribute("aria-label", "Language: " + NAMES[api.lang] + ". Switch to " + NAMES[next]);
     btn.onclick = function () {
-      var next = api.lang === "sn" ? "en" : "sn";
       try { root.localStorage.setItem(KEY, next); } catch (e) { /* private mode */ }
       var u = new URL(root.location.href);
       u.searchParams.set("lang", next);
@@ -104,14 +118,23 @@
     };
   }
 
-  // in a browser: read the choice, load sn.json, switch the page
+  // in a browser: read the choice, load its file, switch the page
   if (root.document && root.document.getElementById) {
     api.lang = wanted();
     var go = function () {
-      setButton(root.document.getElementById("lang-btn"));
-      if (api.lang !== "sn" || !root.fetch) return;
-      root.fetch("i18n/sn.json", { cache: "no-cache" }).then(function (r) { return r.json(); })
-        .then(start).catch(function () { api.lang = "en"; setButton(root.document.getElementById("lang-btn")); });
+      var btn = root.document.getElementById("lang-btn");
+      setButton(btn);
+      if (!root.fetch) return;
+      if (api.lang === "en" || api.lang === "sn") {
+        // ND joins the switch only once its file says it has been checked
+        root.fetch("i18n/nd.json", { cache: "no-cache" }).then(function (r) { return r.json(); })
+          .then(function (d) { if (d && d.show === true) { api.ndShown = true; setButton(btn); } })
+          .catch(function () { /* stays hidden */ });
+      }
+      if (api.lang === "en") return;
+      root.fetch("i18n/" + api.lang + ".json", { cache: "no-cache" }).then(function (r) { return r.json(); })
+        .then(function (d) { start(d); setButton(btn); })
+        .catch(function () { api.lang = "en"; setButton(btn); });
     };
     if (root.document.readyState === "loading") root.document.addEventListener("DOMContentLoaded", go);
     else go();

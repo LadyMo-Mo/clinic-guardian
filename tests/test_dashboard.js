@@ -671,6 +671,20 @@ function shonaTests() {
   ok(missing.length === 0, "every alarm message in the replays has a Shona line" + (missing.length ? " (missing: " + missing.slice(0, 3).join(" | ") + ")" : ""));
   const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
   ok(html.includes('src="js/i18n.js"') && html.includes('id="lang-btn"'), "the EN/SN switch is on the page");
+
+  // isiNdebele: same format, its own file, hidden from the switch until checked
+  const ND = JSON.parse(fs.readFileSync(path.join(ROOT, "i18n", "nd.json"), "utf8"));
+  ok(Array.isArray(ND.strings) && /draft/i.test(ND.status) && ND.show === false, "nd.json holds the isiNdebele lines, marked as a draft and hidden");
+  ok(ND.strings.every((s) => typeof s.en === "string" && typeof s.nd === "string" && typeof s.checked === "boolean"), "every isiNdebele line sits next to its English");
+  ok(ND.strings.map((s) => s.en).join("\n") === SN.strings.map((s) => s.en).join("\n"), "nd.json has the same English lines as sn.json, in the same order");
+  ok(ND.strings.every((s) => !s.nd || holes(s.nd) === holes(s.en)), "isiNdebele lines keep the same {n}/{x} places as the English");
+  const DN = I.compile(ND, "nd");
+  ok(I.tr(DN, " Medicine ") === " Imithi ", "an isiNdebele line is swapped and keeps its spaces");
+  ok(I.tr(DN, "Running low: Oxytocin (4 left) - order more") === "Oxytocin isincane (4 esele) - oda eminye", "an isiNdebele line with a name and a number is swapped");
+  const missingNd = [...msgs].filter((m) => I.tr(DN, m) === null);
+  ok(missingNd.length === 0, "every alarm message in the replays has an isiNdebele line" + (missingNd.length ? " (missing: " + missingNd.slice(0, 3).join(" | ") + ")" : ""));
+  ok(I.offered("en", false).join() === "en,sn" && I.offered("sn", false).join() === "en,sn", "ND is hidden from the switch until it is checked");
+  ok(I.offered("nd", false).join() === "en,sn,nd" && I.offered("en", true).join() === "en,sn,nd", "ND shows with ?lang=nd, or once nd.json says show");
 }
 
 smoke().then(() => {
