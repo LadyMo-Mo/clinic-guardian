@@ -879,11 +879,13 @@
             " and is back in " + f.alarm_service.last_restart_ms.toFixed(2) + " ms.</div>";
       }
       setHtml("r-kill",
-        '<div class="kill-row killed">' + icon("alert") + '<span class="svc">alarm-service</span><b>KILLED</b><time>' + utcTime(sm.killed_utc) + "</time></div>" +
+        '<div class="kill-row killed">' + icon("bang") + '<span class="svc">alarm-service</span><b>KILLED</b><time>' + utcTime(sm.killed_utc) + "</time></div>" +
         '<div class="kill-arrow">↓</div>' +
-        '<div class="kill-row back">' + icon("check") + '<span class="svc">alarm-service</span><b>RESTARTED</b><time>' + utcTime(sm.ready_utc) + "<small>" + sm.restart_ms.toFixed(2) + " ms later</small></time></div>" +
-        '<div class="kill-line"><i class="k"></i><i class="r"></i></div>' +
-        '<div class="kill-sum">' + icon("shield", "ks-logo") + '<div><div><span class="zero">' + R.alarms_lost + "</span> alarms lost</div><small>" +
+        '<div class="kill-row back">' + icon("check") + '<span class="svc">alarm-service</span><b>RESTARTED</b><time>' + utcTime(sm.ready_utc) + "<small>(" + sm.restart_ms.toFixed(2) + " ms)</small></time></div>" +
+        '<div class="kill-line"><span class="kl-track"></span><span class="kl-pt k"><i></i><time>' + utcTime(sm.killed_utc) + '</time><em>killed</em></span>' +
+          '<span class="kl-pt r"><i></i><time>' + utcTime(sm.ready_utc) + '</time><em>back</em></span></div>' +
+        '<div class="kill-sum">' + icon("shieldok", "ks-logo") + '<div><div class="ks-big"><span class="zero">' + R.alarms_lost + "</span> alarms lost</div>" +
+          '<div class="ks-sub">Continuous protection, even during faults.</div><small>' +
           R.alarms_delivered + " of " + R.alarms_sent + " alarms delivered across " + R.rounds + " kills. " + R.alarms_resent + " were sent while the service was down and re-sent when it came back.</small></div></div>" +
         '<div class="kill-stats"><div><b>' + R.restart_ms.avg.toFixed(2) + " ms</b><span>average restart</span></div><div><b>" + R.restart_ms.max.toFixed(2) +
           " ms</b><span>worst of " + R.rounds + "</span></div></div>" +
@@ -907,7 +909,7 @@
     RACE.key = key;
     var isQnx = /qnx/i.test(sum.measuredOn || "");
     var P = ["min_us", "p50_us", "p99_us", "p999_us", "max_us"], NAMES = ["fastest", "median", "99%", "99.9%", "worst"];
-    var W = 520, Hh = 220, L = 58, Rr = 16, T = 18, Bt = 30;
+    var W = 520, Hh = 240, L = 70, Rr = 16, T = 18, Bt = 44;
     var lg = function (us) { return Math.log10(Math.max(1, us)); };
     var lo = lg(10), hi = lg(Math.max(10000, n.max_us * 1.3));
     var y = function (us) { return T + (hi - lg(us)) / (hi - lo) * (Hh - T - Bt); };
@@ -916,12 +918,25 @@
     [10, 100, 1000, 10000].forEach(function (us) {
       g += '<path d="M' + L + " " + y(us).toFixed(1) + "H" + (W - Rr) + '" class="grid-l"/><text x="' + (L - 6) + '" y="' + (y(us) + 4).toFixed(1) + '" text-anchor="end" class="ax">' + C.fmtUs(us) + "</text>";
     });
-    P.forEach(function (p, i) { g += '<text x="' + x(i).toFixed(1) + '" y="' + (Hh - 10) + '" text-anchor="middle" class="ax">' + NAMES[i] + "</text>"; });
+    P.forEach(function (p, i) {
+      g += '<path d="M' + x(i).toFixed(1) + " " + T + "V" + (Hh - Bt) + '" class="grid-l"/><text x="' + x(i).toFixed(1) + '" y="' + (Hh - Bt + 16) + '" text-anchor="middle" class="ax">' + NAMES[i] + "</text>";
+    });
+    g += '<text x="' + ((L + W - Rr) / 2) + '" y="' + (Hh - 6) + '" text-anchor="middle" class="ax-t">Alarms, from fastest to slowest</text>' +
+      '<text transform="translate(14 ' + ((T + Hh - Bt) / 2) + ') rotate(-90)" text-anchor="middle" class="ax-t">Time to raise the alarm</text>';
     var curve = function (st, cls) {
       var d = P.map(function (p, i) { return (i ? "L" : "M") + x(i).toFixed(1) + " " + y(st[p]).toFixed(1); }).join("");
       return '<path d="' + d + '" class="race-curve ' + cls + '"/>' + P.map(function (p, i) {
         return '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(st[p]).toFixed(1) + '" r="3.5" class="race-pt ' + cls + '"/>';
-      }).join("") + '<text x="' + (x(4) - 8).toFixed(1) + '" y="' + (y(st.max_us) - 9).toFixed(1) + '" text-anchor="end" class="race-lbl ' + cls + '">' + C.fmtUs(st.max_us) + " worst case</text>";
+      }).join("");
+    };
+    // a boxed call-out at the end of each line, like the design
+    var callout = function (st, cls, above) {
+      var cx = x(4), cy = y(st.max_us), bw = 92, bh = 34, bx = cx - bw - 10, by = above && cy - bh - 8 >= 2 ? cy - bh - 8 : cy + 8;
+      by = Math.max(2, Math.min(Hh - Bt - bh, by));
+      return '<g class="race-box ' + cls + '"><rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + bw + '" height="' + bh + '" rx="7"/>' +
+        '<text x="' + (bx + bw / 2).toFixed(1) + '" y="' + (by + 15).toFixed(1) + '" text-anchor="middle" class="rb-v">' + C.fmtUs(st.max_us) + "</text>" +
+        '<text x="' + (bx + bw / 2).toFixed(1) + '" y="' + (by + 28).toFixed(1) + '" text-anchor="middle" class="rb-s">(worst case)</text></g>' +
+        '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="6" class="race-end ' + cls + '"/>';
     };
     var ratio = n.max_us / r.max_us;
     setHtml("l-body",
@@ -931,9 +946,9 @@
         '<div class="race-foot"><button class="again" id="race-again">Race again</button><span class="muted small">Worst case of ' + num(sum.samples) +
         " alarms each, slowed down so you can see it.</span></div>" +
       "</div>" +
-      '<svg viewBox="0 0 ' + W + " " + Hh + '" class="race-chart" role="img" aria-label="Time to raise the alarm, from fastest to worst">' + g + curve(n, "nm") + curve(r, "rt") + "</svg>" +
-      '<div class="race-sum"><div>' + icon("check") + '<span><b class="green">' + C.fmtUs(r.max_us) + "</b> worst case<small>real-time guardian (" + esc(sum.realtime.policy) +
-        ")</small></span></div><div>" + icon("alert") + '<span><b class="amber">' + C.fmtUs(n.max_us) + "</b> worst case<small>same code at normal priority</small></span></div></div>" +
+      '<svg viewBox="0 0 ' + W + " " + Hh + '" class="race-chart" role="img" aria-label="Time to raise the alarm, from fastest to worst">' + g + curve(n, "nm") + curve(r, "rt") + callout(n, "nm", true) + callout(r, "rt", true) + "</svg>" +
+      '<div class="race-sum"><div>' + icon("stopwatch") + '<span><small class="rs-k">Real-time guardian</small><b class="green">' + C.fmtUs(r.max_us) + "</b> worst case<small>real-time guardian (" + esc(sum.realtime.policy) +
+        ")</small></span></div><div>" + icon("gauge") + '<span><small class="rs-k">Normal priority</small><b class="amber">' + C.fmtUs(n.max_us) + "</b> worst case<small>same code, shares the CPU</small></span></div></div>" +
       '<div class="measured">Measured on ' + esc(sum.measuredOn) + ", " + esc((sum.when || "").slice(0, 10)) + ", with other work flooding every CPU. " +
         (isQnx ? "" : "These are Linux numbers; the QNX numbers come later, from the same test on QNX. ") +
         "Real-time was " + Math.round(ratio) + "x faster in the worst case.</div>");
