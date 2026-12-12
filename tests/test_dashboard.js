@@ -313,6 +313,11 @@ async function smoke() {
       items.forEach((it, j) => { if (hit(p.r, { x: it.x - 8, y: it.y - 8, w: 16, h: 16 })) clash++; });
     });
     ok(clash === 0, "no clinic label covers another label or a clinic dot on a phone (" + clash + " clashes)");
+    const g = M.groupMoves([{ from: [1, 2], to: [3, 4], qty: 32, what: "tablets Amoxicillin" }, { from: [1, 2], to: [3, 4], qty: 3, what: "sachets ORS + zinc" }, { from: [3, 4], to: [1, 2], qty: 5, what: "doses Oxytocin" }]);
+    ok(g.length === 2 && g[0].lines.length === 2 && g[1].lines.length === 1, "two transfers on the same road share one arc and one label");
+    const arc = Array.from({ length: 19 }, (_, i) => [i * 10, 100]);
+    const sp = M.spotOnArc(arc, 40, 20, [{ x: 80, y: 90, w: 30, h: 20 }]);
+    ok(sp.i !== 9 && !hit(sp.r, { x: 80, y: 90, w: 30, h: 20 }), "a transfer label slides along its arc off a clinic dot");
     ok(placed.every((p) => p.r.x >= 0 && p.r.x + p.r.w <= W && p.r.y >= 0 && p.r.y + p.r.h <= Hh - 18), "every clinic label stays inside the phone map");
   }
 

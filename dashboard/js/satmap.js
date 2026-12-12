@@ -117,15 +117,45 @@
     box.setAttribute("aria-label", c.name + (c.label ? ", " + c.label : ""));
   }
 
-  // a transfer's label: "5 doses Oxytocin"; where it goes is in its title
+  // a transfer's label: "5 doses Oxytocin"; where it goes is in its title.
+  // Two transfers on the same road share one label, one line each.
   function moveLabel(mv) {
     var q = el("span", "sm-move-lbl");
-    q.appendChild(el("b", null, String(mv.qty)));
-    q.appendChild(document.createTextNode(" " + (mv.what || "")));
-    var full = mv.qty + " " + (mv.what || "") + (mv.fromName ? " from " + mv.fromName : "") + (mv.toName ? " to " + mv.toName : "");
+    var lines = mv.lines || [{ qty: mv.qty, what: mv.what }];
+    lines.forEach(function (l) {
+      var row = el("span", "ml-row");
+      row.appendChild(el("b", null, String(l.qty)));
+      row.appendChild(document.createTextNode(" " + (l.what || "")));
+      q.appendChild(row);
+    });
+    var full = lines.map(function (l) { return l.qty + " " + (l.what || ""); }).join(" and ") +
+      (mv.fromName ? " from " + mv.fromName : "") + (mv.toName ? " to " + mv.toName : "");
     q.setAttribute("aria-label", full);
     q.title = full;
     return q;
+  }
+  // transfers between the same two clinics, the same way, become one arc
+  function groupMoves(moves) {
+    var out = [], by = {};
+    (moves || []).forEach(function (mv) {
+      var k = mv.from.join(",") + ">" + mv.to.join(",");
+      if (!by[k]) { by[k] = { from: mv.from, to: mv.to, fromName: mv.fromName, toName: mv.toName, lines: [] }; out.push(by[k]); }
+      by[k].lines.push({ qty: mv.qty, what: mv.what });
+    });
+    return out;
+  }
+  // where along its arc a transfer label sits: the middle if clear, else the
+  // clearest of a few spots either side. pts are screen points of the arc.
+  var ALONG = [0.5, 0.38, 0.62, 0.28, 0.72, 0.2, 0.8];
+  function spotOnArc(pts, w, h, taken) {
+    var best = 0, bestCost = Infinity;
+    ALONG.forEach(function (f, k) {
+      var p = pts[Math.round(f * (pts.length - 1))], r = { x: p[0] - w / 2, y: p[1] - h / 2, w: w, h: h }, cost = k * 0.5;
+      taken.forEach(function (t) { cost += overlap(r, t); });
+      if (cost < bestCost) { bestCost = cost; best = Math.round(f * (pts.length - 1)); }
+    });
+    var q = pts[best];
+    return { i: best, r: { x: q[0] - w / 2, y: q[1] - h / 2, w: w, h: h } };
   }
 
   /* Labels that never overlap. items: [{x, y, w, h, pin}] in screen pixels
@@ -257,9 +287,13 @@
       raf = 0;
       var W = container.clientWidth, Hh = container.clientHeight;
       if (!W) return;
-      var fixed = H.moveLbls.map(function (q) {
-        var p = map.project(q.ll), w = q.el.offsetWidth || 90, h = q.el.offsetHeight || 20;
-        return { x: p.x - w / 2, y: p.y - h / 2, w: w, h: h };
+      var dots = H.clinics.map(function (c) { var p = map.project([c.lon, c.lat]); return { x: p.x - 11, y: p.y - 11, w: 22, h: 22 }; });
+      var fixed = [];
+      H.moveLbls.forEach(function (q) {
+        var pts = q.pts.map(function (ll) { var p = map.project(ll); return [p.x, p.y]; });
+        var s = spotOnArc(pts, q.el.offsetWidth || 110, q.el.offsetHeight || 22, dots.concat(fixed));
+        q.marker.setLngLat(q.pts[s.i]);
+        fixed.push(s.r);
       });
       var items = H.clinics.filter(function (c) { return H.markers[c.id]; }).map(function (c) {
         var m = H.markers[c.id], p = map.project([c.lon, c.lat]), s = sizeOf(m.el.querySelector(".sm-tag"));
@@ -309,14 +343,15 @@
       H.moveKey = key;
       H.moveMarkers.forEach(function (m) { m.remove(); });
       H.moveMarkers = []; H.moveLbls = [];
-      var feats = (data.moves || []).map(function (mv) {
+      var feats = groupMoves(data.moves).map(function (mv) {
         var pts = curve(mv.from, mv.to);
         // stop the line short of the pins at both ends
         pts = pts.slice(3, pts.length - 3);
         var mid = pts[Math.floor(pts.length / 2)];
         var q = moveLabel(mv);
-        H.moveMarkers.push(new ml.Marker({ element: q }).setLngLat(mid).addTo(map));
-        H.moveLbls.push({ el: q, ll: mid });
+        var mk = new ml.Marker({ element: q }).setLngLat(mid).addTo(map);
+        H.moveMarkers.push(mk);
+        H.moveLbls.push({ el: q, pts: pts, marker: mk });
         // arrowhead at the end, turned to the direction of travel on screen
         var a = map.project(pts[pts.length - 2]), b = map.project(pts[pts.length - 1]);
         var deg = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
@@ -425,17 +460,18 @@
       var svg = '<defs><marker id="st-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto">' +
         '<path d="M0 0L10 5L0 10z" fill="#2ee6b0"/></marker></defs>';
       var fixed = [];
-      (data.moves || []).forEach(function (mv) {
+      var dots = (data.clinics || []).map(function (c) { var p = px([c.lon, c.lat]); return { x: p[0] - 11, y: p[1] - 11, w: 22, h: 22 }; });
+      groupMoves(data.moves).forEach(function (mv) {
         var pts = curve(mv.from, mv.to).slice(3, -3).map(px);
         var dpath = "M" + pts.map(function (p) { return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("L");
-        var mid = pts[Math.floor(pts.length / 2)];
         svg += '<path class="st-halo" d="' + dpath + '"/><path class="st-move" marker-end="url(#st-arrow)" d="' + dpath + '"/>' +
           '<path class="st-flow" d="' + dpath + '"/>';
         var q = moveLabel(mv);
-        q.style.left = mid[0].toFixed(1) + "px"; q.style.top = mid[1].toFixed(1) + "px";
         pins.appendChild(q);
-        var w = q.offsetWidth || 90, h = q.offsetHeight || 20;
-        fixed.push({ x: mid[0] - w / 2, y: mid[1] - h / 2, w: w, h: h });
+        var s = spotOnArc(pts, q.offsetWidth || 110, q.offsetHeight || 22, dots.concat(fixed));
+        var at = pts[s.i];
+        q.style.left = at[0].toFixed(1) + "px"; q.style.top = at[1].toFixed(1) + "px";
+        fixed.push(s.r);
       });
       over.innerHTML = svg;
       var items = (data.clinics || []).map(function (c) {
@@ -541,6 +577,6 @@
     return H;
   }
 
-  var api = { make: make, makeStill: makeStill, imagery: IMAGERY, fmtCoord: fmtCoord, place: place, boundsOf: boundsOf, why: "" };
+  var api = { make: make, makeStill: makeStill, imagery: IMAGERY, fmtCoord: fmtCoord, place: place, boundsOf: boundsOf, groupMoves: groupMoves, spotOnArc: spotOnArc, why: "" };
   root.CGSatMap = api;
 })(typeof window !== "undefined" ? window : this);
