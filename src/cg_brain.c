@@ -84,6 +84,26 @@ static void check_temperature(cg_brain *b, int dev, const cg_frame *f, int expec
     t = r->temp_c;
     tr->last_temp = t;
     track_push(tr, t);
+
+    /* --- stuck probe: a real thermometer always moves a little (the
+     * thermostat cycles, the air stirs). The exact same reading for a whole
+     * trend window means the probe has frozen on one value, so the guardian
+     * can no longer see the real temperature. */
+    if (tr->nhist >= CG_TREND_WINDOW) {
+        float lo = tr->hist[0], hi = tr->hist[0];
+        int i;
+        for (i = 1; i < tr->nhist; i++) {
+            if (tr->hist[i] < lo) lo = tr->hist[i];
+            if (tr->hist[i] > hi) hi = tr->hist[i];
+        }
+        if (hi - lo < CG_STUCK_SPAN_C) {
+            cg_alarm_set(a, m, ts, src, "SENSOR_STUCK", SEV_CRITICAL,
+                         "%s thermometer not working - it has shown exactly %.2f C for %d min. "
+                         "Check the temperature by hand now", label, t, CG_TREND_WINDOW);
+            return;    /* the reading cannot be trusted; judge nothing on it */
+        }
+    }
+    cg_alarm_clear(a, m, src, "SENSOR_STUCK");
     slope = cg_brain_trend(tr);
 
     /* --- power --- */

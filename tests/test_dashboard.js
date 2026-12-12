@@ -235,7 +235,7 @@ function runApp(opts) {
     Promise
   };
   sandbox.window = sandbox;
-  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/restart.js", "data/district.js", "data/proof.js"]
+  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/restart.js", "data/audit.js", "data/district.js", "data/proof.js"]
     .forEach((f) => loadScript(path.join(ROOT, f), sandbox));
   replayFiles.forEach((f) => loadScript(path.join(replayDir, f), sandbox));
   loadScript(path.join(ROOT, "js", "app.js"), sandbox);
@@ -243,6 +243,7 @@ function runApp(opts) {
 }
 
 // what the screens say must agree with itself
+function C_esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 function checkConsistent($, where) {
   const head = $("h-head").textContent, eye = $("h-eye").innerHTML;
   const anyBad = /eye-arc (amber|red)/.test(eye);
@@ -584,6 +585,57 @@ async function smoke() {
     app.sandbox.CG_RESTART = q;
     rq.onload();
     ok(app.sandbox.CG_RESTART === lin && $("r-kill").innerHTML.includes("QNX 8.0 on QEMU"), "kill test shows the QNX results when they exist");
+  }
+
+  // Night Audit (layer 4): the results, their seals, the home card and the proof tab
+  {
+    const A = app.sandbox.CG_AUDIT;
+    ok(A && A.schema === "clinic-guardian.audit.v1", "audit.js holds the Night Audit results");
+    const json = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "results", "audit.json"), "utf8"));
+    ok(JSON.stringify(json) === JSON.stringify(JSON.parse(JSON.stringify(A, (k, v) => (k === "__check" ? undefined : v)))), "audit.js and results/audit.json are the same run");
+    ok(typeof A.measured_on === "string" && A.measured_on.length > 3, "audit says where it was measured");
+    ok(A.tests.length === A.total && A.passed + A.failed + A.skipped === A.total && A.total >= 12, "audit counts add up (" + A.total + " tests)");
+    ok(A.tests.filter((t) => t.status === "pass").length === A.passed, "passed count matches the tests");
+    const svc = A.tests.filter((t) => t.group === "service");
+    ok(svc.length === 5, "five ways of attacking the alarm service");
+    ok(svc.reduce((a, t) => a + t.measured.alarms_lost, 0) === A.alarms_lost, "alarms lost = sum over the service tests");
+    ok(svc.reduce((a, t) => a + t.measured.alarms_sent, 0) === A.alarms_sent, "alarms sent = sum over the service tests");
+    ["sensor-stuck", "sensor-unplugged", "power-surge", "ledger-edit", "ledger-delete", "ledger-cut", "latency-flood"]
+      .forEach((id) => ok(A.tests.some((t) => t.id === id && t.result.length > 10), "audit has a result for " + id));
+    const chk = app.sandbox.CGSeal.verifyLedger(A.sealed.lines, A.sealed.demo_key);
+    ok(chk.ok && chk.head === A.sealed.head && chk.entries === A.total + 2, "audit results are sealed: start, one line per test, done");
+    A.tests.forEach((t, i) => ok(A.sealed.lines[i + 1].includes(t.id + ": " + t.result.slice(0, 40)), "sealed line says the same as test " + t.id));
+    const bad = A.sealed.lines.slice();
+    bad[3] = bad[3].replace("PASS", "PASZ").replace("FAIL", "FAIZ");
+    ok(!app.sandbox.CGSeal.verifyLedger(bad, A.sealed.demo_key).ok, "a changed audit line fails its seal");
+    // home card
+    const head = A.passed + " of " + A.total + " self-tests passed, " + A.alarms_lost + " alarm" + (A.alarms_lost === 1 ? "" : "s") + " lost";
+    const hc = $("h-audit").innerHTML;
+    const hh = new Date(Date.parse(A.timestamp_utc) + 7200000);
+    const clock = String(hh.getUTCHours()).padStart(2, "0") + ":" + String(hh.getUTCMinutes()).padStart(2, "0");
+    ok(hc.includes(clock + " - " + head), "home card: Harare time and the real counts (" + clock + " - " + head + ")");
+    ok(hc.includes("every night at " + A.schedule), "home card names the nightly schedule");
+    ok(A.failed ? hc.includes(A.failed + " failed") : hc.includes("All passed"), "home card says when a test failed");
+    $("h-audit").listeners.click[0]();
+    ok(app.sandbox.CGApp.state.view === "proof" && app.sandbox.CGApp.state.proofTab === "audit", "home card opens the Night Audit");
+    ok(!$("proof-audit").hidden && $("proof-crash").hidden && $("proof-chain").hidden, "only the Night Audit tab shows");
+    ok($("a-sum").innerHTML.includes(head) && $("a-sum").innerHTML.includes(A.measured_on), "audit summary: counts and where measured");
+    ok($("a-sealed").innerHTML.includes("chain verified"), "audit seal re-checked in the browser");
+    A.tests.forEach((t) => ok($("a-list").innerHTML.includes(C_esc(t.name)), "audit list shows " + t.id));
+    ok(($("a-list").innerHTML.match(/<details class="audit-test/g) || []).length === A.total, "every test can be opened");
+    ok($("a-list").innerHTML.includes("SIMULATED") && $("a-list").innerHTML.includes("Measured on " + A.measured_on), "each test says what was simulated and where it was measured");
+    const surge = A.tests.find((t) => t.id === "power-surge");
+    ok($("a-list").innerHTML.includes(C.fmtUs(surge.measured.decision_us.max)), "surge decision time is the measured one");
+    const aq = app.dom.document.body.children.find((c) => c.src === "data/audit-qnx.js");
+    ok(!!aq, "dashboard looks for data/audit-qnx.js");
+    if (aq) {
+      const q = JSON.parse(JSON.stringify(json));
+      q.measured_on = "QNX 8.0 on QEMU (test stand-in)";
+      const lin = app.sandbox.CG_AUDIT;
+      app.sandbox.CG_AUDIT = q;
+      aq.onload();
+      ok(app.sandbox.CG_AUDIT === lin && $("a-sum").innerHTML.includes("QNX 8.0 on QEMU"), "Night Audit shows the QNX results when they exist");
+    }
   }
 
   // wide screen: the overview layout draws the live clinic too

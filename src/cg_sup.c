@@ -300,7 +300,7 @@ uint32_t cg_sup_send(cg_sup *s, uint32_t sim_minute, const char *severity, const
     return seq;
 }
 
-long cg_sup_kill(cg_sup *s)
+long cg_sup_signal(cg_sup *s, int sig)
 {
     long pid;
     pthread_mutex_lock(&s->lock);
@@ -308,12 +308,17 @@ long cg_sup_kill(cg_sup *s)
     if (pid > 0 && s->to_child >= 0) {
         s->t_down_ns = cg_now_ns();
         s->ready = 0;            /* nothing more goes to the old process */
-        kill((pid_t)pid, SIGKILL);
+        kill((pid_t)pid, sig);
     } else {
         pid = -1;
     }
     pthread_mutex_unlock(&s->lock);
     return pid;
+}
+
+long cg_sup_kill(cg_sup *s)
+{
+    return cg_sup_signal(s, SIGKILL);
 }
 
 int cg_sup_wait_idle(cg_sup *s, unsigned timeout_ms)

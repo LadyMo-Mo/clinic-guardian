@@ -19,6 +19,8 @@
 #include "cg_types.h"
 
 #define CG_TREND_WINDOW 15
+/* readings that move less than this over a whole trend window = stuck probe */
+#define CG_STUCK_SPAN_C 0.001f
 
 typedef struct {
     float lo_c, hi_c;          /* safe band                                */

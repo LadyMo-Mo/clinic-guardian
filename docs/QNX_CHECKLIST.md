@@ -10,8 +10,9 @@ For setting up the SDP and the QEMU target on Windows, see
 ## 1. Build
 
 - [ ] `source ~/qnx800/qnxsdp-env.sh`, then `make qnx`.
-- [ ] Five programs appear in `build/qnx-x86_64/`: `clinic-guardian`,
-      `cg-verify`, `cg-latency`, `cg-alarmd`, `cg-district`.
+- [ ] Seven programs appear in `build/qnx-x86_64/`: `clinic-guardian`,
+      `cg-verify`, `cg-latency`, `cg-alarmd`, `cg-district`, `cg-restart`,
+      `cg-audit`.
 - [ ] No warnings. If there are, note them; the host build has none.
 - [ ] If linking fails with "cannot find -lsocket", remove `-lsocket` from the
       `LDLIBS` line in the QNX part of the `Makefile` and run `make qnx` again.
@@ -80,6 +81,21 @@ target, into one folder.
       crashes screen then shows QNX first, labelled. Save the JSON as
       `results/restart-qnx.json` (do not overwrite the Linux
       `results/restart.json`). Never edit the numbers by hand.
+
+## 3c. Night Audit on QNX
+
+- [ ] Copy `cg-audit`, `cg-alarmd` and `cg-latency` into one folder on QNX
+      (the audit finds the other two next to itself).
+- [ ] `./cg-audit --label "QNX 8.0 on QEMU" --ledger audit-ledger.log --json audit-qnx.json --js audit-qnx.js`
+      (with make on the QNX shell: `make audit LABEL="QNX 8.0 on QEMU"`, then
+      rename the outputs as below).
+- [ ] It prints 12 tests. Note any FAIL and its numbers; do not rerun just to
+      get a pass.
+- [ ] Copy `audit-qnx.js` to `dashboard/data/audit-qnx.js` - the home card
+      and Proof > Night Audit then show the QNX run first. Save the JSON as
+      `results/audit-qnx.json` (do not overwrite the Linux
+      `results/audit.json`). Never edit the numbers by hand.
+- [ ] Optional: `./cg-audit --at 06:00 ...` leaves it running every night.
 
 ## 4. Status server and dashboard
 

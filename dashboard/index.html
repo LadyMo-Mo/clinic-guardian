@@ -30,6 +30,7 @@
     <symbol id="i-stopwatch" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 2.5h4M12 2.5V6M18.2 6.8l1.4-1.4M12 13.5V9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="13.5" r="1.3" fill="currentColor"/></symbol>
     <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M3.5 17a8.5 8.5 0 1 1 17 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 17l4.2-5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.6" fill="currentColor"/><path d="M6 11.5l1 .8M12 7.2v1.3M18 11.5l-1 .8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
     <symbol id="i-shieldok" viewBox="0 0 24 24"><path d="M12 2.5 4 5.5v6c0 5 3.4 9 8 10 4.6-1 8-5 8-10v-6z" fill="rgba(46,230,176,0.12)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.3 12 2.6 2.6 4.9-5.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
     <symbol id="i-bang" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M12 6.5v7M12 16.8v.4" stroke="#14070a" stroke-width="2.6" stroke-linecap="round"/></symbol>
   </defs>
 </svg>
@@ -98,6 +99,7 @@
           <ol class="events" id="n-events"></ol>
         </div>
         <div class="insight" id="h-insight"></div>
+        <button class="audit-card" id="h-audit" type="button"></button>
       </section>
 
       <!-- 2 POWER CUT: the clinic at night -->
@@ -181,6 +183,7 @@
         <div class="seg proof-seg" role="group" aria-label="Which proof">
           <button data-proof="chain" aria-pressed="true">Cold chain record</button>
           <button data-proof="crash" aria-pressed="false">Never crashes</button>
+          <button data-proof="audit" aria-pressed="false">Night Audit</button>
         </div>
 
         <div id="proof-chain">
@@ -226,6 +229,16 @@
           </div>
           <div class="note" id="r-note"></div>
         </div>
+
+        <div id="proof-audit" hidden>
+          <div class="proof-head">
+            <div><h1>Night Audit</h1><div class="muted">Every night Guardian attacks itself. No human needed.</div></div>
+            <div class="verified" id="a-sealed"></div>
+          </div>
+          <div class="card audit-sum" id="a-sum"></div>
+          <div class="audit-list" id="a-list"></div>
+          <div class="note" id="a-note"></div>
+        </div>
       </section>
     </main>
 
@@ -262,6 +275,7 @@
   <script src="js/scene.js"></script>
 <script src="data/latency.js"></script>
 <script src="data/restart.js"></script>
+<script src="data/audit.js"></script>
 <script src="data/district.js"></script>
 <script src="data/proof.js"></script>
 <script src="replay/hornbill.js"></script>

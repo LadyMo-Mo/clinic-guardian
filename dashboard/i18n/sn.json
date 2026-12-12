@@ -781,6 +781,86 @@
    "en": "fridge too warm",
    "sn": "firiji yanyanya kudziya",
    "checked": false
+  },
+  {
+   "en": "Night Audit",
+   "sn": "Ongororo yeUsiku",
+   "checked": false
+  },
+  {
+   "en": "Every night Guardian attacks itself. No human needed.",
+   "sn": "Husiku hwega hwega Guardian inozviedza yega. Hapana munhu anodiwa.",
+   "checked": false
+  },
+  {
+   "en": "{x} - {n} of {m} self-tests passed, {k} alarms lost",
+   "sn": "{x} - {n} pa{m} miedzo yapfuura, maalarm {k} akarasika",
+   "checked": false
+  },
+  {
+   "en": "All passed ›",
+   "sn": "Dzose dzapfuura ›",
+   "checked": false
+  },
+  {
+   "en": "The alarm service is attacked",
+   "sn": "Basa rekurira alarm rinorwiswa",
+   "checked": false
+  },
+  {
+   "en": "Thermometers fail",
+   "sn": "Mathermometer anokanganisika",
+   "checked": false
+  },
+  {
+   "en": "The grid attacks",
+   "sn": "Magetsi egrid anokwira zvakanyanya",
+   "checked": false
+  },
+  {
+   "en": "Someone tampers with the record",
+   "sn": "Mumwe munhu anochinja rekodhi",
+   "checked": false
+  },
+  {
+   "en": "The CPU is flooded",
+   "sn": "CPU inoremedzwa nebasa",
+   "checked": false
+  },
+  {
+   "en": "passed",
+   "sn": "yapfuura",
+   "checked": false
+  },
+  {
+   "en": "FAILED",
+   "sn": "YAKUNDIKANA",
+   "checked": false
+  },
+  {
+   "en": "not run",
+   "sn": "haina kuitwa",
+   "checked": false
+  },
+  {
+   "en": "Results sealed - chain verified",
+   "sn": "Mhedzisiro yakavharwa - cheni yaongororwa",
+   "checked": false
+  },
+  {
+   "en": "{n} sealed lines re-checked in this browser just now",
+   "sn": "mitsetse {n} yakavharwa yaongororwa zvakare mubrowser ino izvozvi",
+   "checked": false
+  },
+  {
+   "en": "alarms sent while it was attacked",
+   "sn": "maalarm akatumirwa painorwiswa",
+   "checked": false
+  },
+  {
+   "en": "the whole audit took",
+   "sn": "ongororo yose yakatora",
+   "checked": false
   }
  ]
 }

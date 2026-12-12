@@ -2,6 +2,17 @@
 
 **One real-time safety brain on QNX for a clinic's life-critical equipment.**
 
+## Why this exists
+
+At night a rural clinic has one nurse and machines that keep people alive.
+When the power fails or a fridge quietly freezes, nobody notices until
+vaccines are ruined or a baby is at risk. Clinic Guardian is the colleague
+that never sleeps: it watches every machine, decides in milliseconds what gets
+power, warns the nurse in her language, and keeps proof nobody can fake.
+
+Who it is for: the nurse on duty, the district health officer, donors and the
+ministry, and the patient who never sees it but lives because of it.
+
 In many clinics the power goes off for hours at a time. When it does, vaccines
 spoil in warm fridges, newborns in incubators get cold, and oxygen
 concentrators stop. Often nobody notices until it is too late, and nobody can
@@ -32,7 +43,7 @@ suppliers and the district are simulated; the brain, the power triage, the
 alarms, the ledger, the alarm service restart, the pack checks and the
 latency measurements are real code doing real work.
 
-> Status: layers 1, 2 and 3. Host build and all tests pass on Linux. The QNX 8.0
+> Status: layers 1, 2 and 3, and layer 4 in progress (Night Audit done). Host build and all tests pass on Linux. The QNX 8.0
 > build uses the SDP's `qcc` and has not yet been compiled or run on QNX - see
 > [Testing status](#testing-status) and [docs/QNX_CHECKLIST.md](docs/QNX_CHECKLIST.md).
 
@@ -71,6 +82,18 @@ latency measurements are real code doing real work.
   sign of an outbreak) - compared over one simulated month against the same
   clinics working alone,
 - a **Medicines view** on the dashboard for both.
+
+**Layer 4 adds (in progress):**
+
+- a **Night Audit** (`cg-audit`): every night at 06:00, and on demand, the
+  guardian attacks itself with 12 self-tests - it kills the alarm service five
+  different ways, freezes and unplugs a thermometer, sends a voltage surge,
+  edits, deletes and cuts off records in a scratch copy of the ledger, and
+  floods the CPU while timing alarms. It seals the results into the
+  tamper-proof record and the dashboard shows them on the home screen and
+  under Proof > Night Audit - [details](#night-audit),
+- a **stuck thermometer rule**: a probe that shows exactly the same reading
+  for 15 minutes is reported as "thermometer not working - check by hand".
 
 Everything on the dashboard is labelled SIMULATED. The demo is set in a
 **simulated rural health network in Chiweshe, Mazowe District, Zimbabwe**,
@@ -255,9 +278,9 @@ loads from switching on and off repeatedly.
 
 | Equipment | Watches for |
 | --- | --- |
-| Vaccine fridge (2-8 C) | out of range (critical after 60 min, at 12 C or at freezing), predicted breach within 45 min, door open over 3 min, compressor running but still warming, probe failure, lost power |
+| Vaccine fridge (2-8 C) | out of range (critical after 60 min, at 12 C or at freezing), predicted breach within 45 min, door open over 3 min, compressor running but still warming, probe failure, a stuck probe (exactly the same reading for 15 min), lost power |
 | Blood fridge (2-6 C) | the same, critical after 30 min |
-| Newborn incubator (36-37.5 C) | out of range (critical after 15 min or beyond 35.5 / 38 C), predicted breach, probe failure, lost power |
+| Newborn incubator (36-37.5 C) | out of range (critical after 15 min or beyond 35.5 / 38 C), predicted breach, probe failure, a stuck probe, lost power |
 | Oxygen concentrator | purity below 87% (warning) and 82% (critical, the WHO alarm point), no flow, lost power |
 | Power | grid lost, battery below 30% / 15% |
 
@@ -530,6 +553,46 @@ priority. These are Linux numbers from a virtual machine; the QNX numbers
 will be measured on QEMU and labelled as such (see the checklist). The full
 results, with histograms, are in `results/latency.json`.
 
+## Night Audit
+
+`cg-audit` is a self-test the guardian runs on itself every night (default
+06:00, `--at HH:MM`) and on demand (`make audit`). It needs no person. Each
+test attacks one part with the real code and measures what happens:
+
+| Group | Tests | What passes |
+| --- | --- | --- |
+| The alarm service is attacked | killed (SIGKILL), crashed (SIGSEGV), aborted (SIGABRT), stopped (SIGTERM), killed twice in a row | a new process is ready and every alarm sent before, during and after the kill is delivered - none lost |
+| Thermometers fail | stuck at one value, unplugged | the brain raises "thermometer not working - check by hand" (stuck: after 15 simulated minutes) |
+| The grid attacks | a 290 V surge, 1000 tries | the brain cuts the grid off on the surge reading every time; decision time measured |
+| Someone tampers with the record | edit a line, delete a line, cut off the end | the verifier catches each one (the cut-off end against the saved anchor) on a scratch copy |
+| The CPU is flooded | `cg-latency` with every CPU flooded | real-time worst case under the limit (default 1000 us, one sensor reading period) |
+
+It writes `results/audit.json` and `dashboard/data/audit.js`, and seals every
+result into the ledger (`AUDIT_START`, one `AUDIT_TEST` line per test,
+`AUDIT_DONE`), so the dashboard re-checks the seal in the browser. Exit code 3
+means a test failed.
+
+Honest limits:
+
+- Only the alarm service runs as a separate process. The safety brain and the
+  status server are threads inside the guardian, so "kill each service" means
+  the alarm service is attacked five different ways. Making the brain its own
+  QNX process is a later step.
+- The surge test times the brain's decision. There is no physical relay, so
+  the relay's switching time is not included.
+- On the Linux cloud machine used for development, the real-time worst case
+  moves between about 0.7 ms and 3 ms from run to run, so the latency test
+  sometimes fails the 1 ms limit there. The committed result is the last run,
+  unedited. Linux on a shared virtual machine is not a real-time system; the
+  QNX run (`make audit LABEL="QNX 8.0 on QEMU"`, saved as
+  `dashboard/data/audit-qnx.js`) is the one that counts, and the dashboard
+  shows it first once it exists.
+
+QNX files for the Night Audit: `tools/cg_audit.c` (the audit), `src/cg_sup.c`
+(`cg_sup_signal`, the kill and restart), `src/cg_brain.c` (the stuck
+thermometer rule), `tools/cg_alarmd.c` and `tools/cg_latency.c` (run by the
+audit). All plain C99 and POSIX, built by `make qnx` with `qcc`.
+
 ## Project layout
 
 ```
@@ -558,6 +621,7 @@ tools/
   cg_alarmd.c       the alarm service process
   cg_district.c     runs the district month, writes results/district.json
   cg_restart.c      kills the alarm service 50 times, writes results/restart.json
+  cg_audit.c        the Night Audit: 12 self-tests, sealed, writes results/audit.json
   coldchain_proof.py seals a 30-day fridge record for the Cold Chain Proof
   compact_replay.py turns a recorded run into a small replay file
 dashboard/          the five screens (index.html, js/app.js), the QR check page
@@ -569,7 +633,7 @@ dashboard/          the five screens (index.html, js/app.js), the QR check page
 design/             the seven design pictures the screens follow
 results/            measured latency and restart results, the simulated district
                     month, the sealed fridge record
-tests/              unit tests (C), tamper test, status server test, dashboard tests (node)
+tests/              unit tests (C), tamper test, status server test, Night Audit test, dashboard tests (node)
 docs/               QNX checklist, Windows setup guide
 scripts/            demo helpers
 ```
@@ -577,8 +641,8 @@ scripts/            demo helpers
 ## Testing status
 
 - **Tested here (Linux, GCC 13):** builds with no warnings. `make test` runs
-  51 core checks (SHA-256 and HMAC test vectors, ledger edit/delete detection,
-  power triage, alarm rules, 1000 message-passing round trips, the demo day),
+  55 core checks (SHA-256 and HMAC test vectors, ledger edit/delete detection,
+  power triage, alarm rules, the stuck thermometer, 1000 message-passing round trips, the demo day),
   59 layer 2 checks (latency statistics, surge guard, acknowledgement,
   medicine store, status JSON, the full night, and killing and restarting the
   alarm service without losing an alarm), 80 layer 3 checks (dates, GS1
@@ -586,7 +650,8 @@ scripts/            demo helpers
   delivery notes, every pack verdict, earliest-expiry-first, the midnight
   expiry, movement records, forged notes, the outbreak rule, the planner,
   network vs alone, determinism), the ledger tamper test, a status server test
-  over real HTTP, and 234 dashboard checks in node (replay files, the full
+  over real HTTP, a Night Audit run (all 12 self-tests, results sealed), and
+  287 dashboard checks in node (replay files, the full
   night story, the triage cut, headline / eye / tiles always agreeing,
   medicine badges matching their days left on every recorded frame, the
   district month, the kill test, the sealed record and its tamper check, the
@@ -617,7 +682,7 @@ already there:
 - the district network over real links, with each guardian sending its daily
   stock and use (it is one program simulating five clinics today)
 - QNX resource manager (`/dev/guardian`) and `name_attach` so dashboards and other processes connect over message passing
-- failure prediction
+- failure prediction (layer 4, next)
 - donor storage proof built on the ledger's hourly readings
 - offline SMS alerts and sync, spoken alerts in local languages
 - Guardian-in-a-box for mobile clinics

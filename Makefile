@@ -32,9 +32,9 @@ CORE := cg_types cg_clock cg_ipc cg_sha256 cg_auth cg_ledger cg_alarm cg_power c
 CORE_OBJS := $(addprefix $(OUT)/,$(addsuffix .o,$(CORE)))
 HEADERS := $(wildcard src/*.h)
 
-.PHONY: all qnx test clean demo replays district proof restart
+.PHONY: all qnx test clean demo replays district proof restart audit
 
-all: $(OUT)/clinic-guardian $(OUT)/cg-verify $(OUT)/cg-latency $(OUT)/cg-alarmd $(OUT)/cg-district $(OUT)/cg-restart
+all: $(OUT)/clinic-guardian $(OUT)/cg-verify $(OUT)/cg-latency $(OUT)/cg-alarmd $(OUT)/cg-district $(OUT)/cg-restart $(OUT)/cg-audit
 
 qnx:
 	$(MAKE) PLATFORM=qnx QNX_ARCH=$(QNX_ARCH) all
@@ -55,6 +55,9 @@ $(OUT)/cg-latency: tools/cg_latency.c $(CORE_OBJS) | $(OUT)
 	$(CC) $(CFLAGS) -Isrc -o $@ $^ $(LDLIBS)
 
 $(OUT)/cg-restart: tools/cg_restart.c $(CORE_OBJS) | $(OUT)
+	$(CC) $(CFLAGS) -Isrc -o $@ $^ $(LDLIBS)
+
+$(OUT)/cg-audit: tools/cg_audit.c $(CORE_OBJS) | $(OUT)
 	$(CC) $(CFLAGS) -Isrc -o $@ $^ $(LDLIBS)
 
 $(OUT)/cg-alarmd: tools/cg_alarmd.c | $(OUT)
@@ -78,6 +81,7 @@ test: all $(OUT)/test_core $(OUT)/test_layer2 $(OUT)/test_layer3
 	$(OUT)/test_layer3
 	sh tests/test_ledger_tamper.sh $(OUT)
 	sh tests/test_http.sh $(OUT)
+	sh tests/test_audit.sh $(OUT)
 	@if command -v node >/dev/null 2>&1; then node tests/test_dashboard.js; \
 	 else echo "dashboard tests skipped: node not installed"; fi
 
@@ -135,3 +139,14 @@ proof: all
 	$(OUT)/cg-verify $(OUT)/proof/month.log
 	python3 tools/coldchain_proof.py $(OUT)/proof/month.log $(OUT)/proof/month.raw.js \
 	  --start $(PROOF_START) --json results/coldchain.json --js dashboard/data/proof.js
+
+# The Night Audit (Layer 4): Guardian attacks itself and seals the result.
+# Real processes, signals, timings and checks; fridges and grid SIMULATED.
+# The repo copy is sealed into its own fresh ledger so the dashboard can
+# re-check every seal. On a clinic device: cg-audit --at 06:00 (every night)
+# with --ledger pointing at the guardian's own ledger.
+audit: all
+	mkdir -p results
+	rm -f results/audit-ledger.log
+	$(OUT)/cg-audit --ledger results/audit-ledger.log $(if $(LABEL),--label "$(LABEL)") \
+	  --json results/audit.json --js dashboard/data/audit.js

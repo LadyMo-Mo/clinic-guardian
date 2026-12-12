@@ -782,6 +782,86 @@
    "en": "fridge too warm",
    "nd": "ifriji ifudumele kakhulu",
    "checked": false
+  },
+  {
+   "en": "Night Audit",
+   "nd": "Ukuhlolwa Kobusuku",
+   "checked": false
+  },
+  {
+   "en": "Every night Guardian attacks itself. No human needed.",
+   "nd": "Ubusuku ngabunye iGuardian iyazihlola yona. Akudingeki umuntu.",
+   "checked": false
+  },
+  {
+   "en": "{x} - {n} of {m} self-tests passed, {k} alarms lost",
+   "nd": "{x} - {n} kwezi-{m} zokuzihlola kuphumelele, ama-alarm alahlekileyo {k}",
+   "checked": false
+  },
+  {
+   "en": "All passed ›",
+   "nd": "Konke kuphumelele ›",
+   "checked": false
+  },
+  {
+   "en": "The alarm service is attacked",
+   "nd": "Umsebenzi we-alarm uyahlaselwa",
+   "checked": false
+  },
+  {
+   "en": "Thermometers fail",
+   "nd": "Amathemomitha ayehluleka",
+   "checked": false
+  },
+  {
+   "en": "The grid attacks",
+   "nd": "Amandla egridi ayakhuphuka kakhulu",
+   "checked": false
+  },
+  {
+   "en": "Someone tampers with the record",
+   "nd": "Omunye uguqula irekhodi",
+   "checked": false
+  },
+  {
+   "en": "The CPU is flooded",
+   "nd": "I-CPU igcwaliswa ngomsebenzi",
+   "checked": false
+  },
+  {
+   "en": "passed",
+   "nd": "kuphumelele",
+   "checked": false
+  },
+  {
+   "en": "FAILED",
+   "nd": "KWEHLULEKILE",
+   "checked": false
+  },
+  {
+   "en": "not run",
+   "nd": "akwenziwanga",
+   "checked": false
+  },
+  {
+   "en": "Results sealed - chain verified",
+   "nd": "Imiphumela ivaliwe - iketane ihloliwe",
+   "checked": false
+  },
+  {
+   "en": "{n} sealed lines re-checked in this browser just now",
+   "nd": "imigqa evaliweyo engu-{n} ihlolwe kabutsha kule browser khathesi",
+   "checked": false
+  },
+  {
+   "en": "alarms sent while it was attacked",
+   "nd": "ama-alarm athunyelwe ngesikhathi ihlaselwa",
+   "checked": false
+  },
+  {
+   "en": "the whole audit took",
+   "nd": "ukuhlola konke kuthathe",
+   "checked": false
   }
  ]
 }

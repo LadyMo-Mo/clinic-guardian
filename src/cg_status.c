@@ -222,7 +222,7 @@ void cg_plain_message(const char *src, const char *code, cg_severity sev,
             snprintf(out, len, "%s door is open - please close it", f);
         else if (!strcmp(code, "COOLING_FAULT"))
             snprintf(out, len, "%s is not cooling - call the fridge technician", f);
-        else if (!strcmp(code, "SENSOR_FAULT"))
+        else if (!strcmp(code, "SENSOR_FAULT") || !strcmp(code, "SENSOR_STUCK"))
             snprintf(out, len, "%s thermometer not working - check the temperature by hand", f);
         else if (!strcmp(code, "NO_POWER"))
             snprintf(out, len, "%s has no power - check the plug and the switch", f);
@@ -235,7 +235,7 @@ void cg_plain_message(const char *src, const char *code, cg_severity sev,
             snprintf(out, len, "Incubator too cold - keep the baby warm and check the incubator now");
         else if (!strcmp(code, "TEMP_HIGH") || !strcmp(code, "TREND"))
             snprintf(out, len, "Incubator too hot - check the baby and the setting now");
-        else if (!strcmp(code, "SENSOR_FAULT"))
+        else if (!strcmp(code, "SENSOR_FAULT") || !strcmp(code, "SENSOR_STUCK"))
             snprintf(out, len, "Incubator thermometer not working - check the baby by hand");
         else if (!strcmp(code, "NO_POWER"))
             snprintf(out, len, "Incubator has no power - keep the baby warm, skin to skin");

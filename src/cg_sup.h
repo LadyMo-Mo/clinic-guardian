@@ -39,6 +39,11 @@ uint32_t cg_sup_send(cg_sup *s, uint32_t sim_minute, const char *severity, const
  * service" moment). Returns the pid killed, or -1. */
 long cg_sup_kill(cg_sup *s);
 
+/* Send any signal to the running service (the night audit crashes it with
+ * SIGSEGV, SIGABRT and SIGTERM as well as SIGKILL). The down time is counted
+ * from this call. Returns the pid signalled, or -1. */
+long cg_sup_signal(cg_sup *s, int sig);
+
 /* Wait up to timeout_ms until the service is running and has confirmed
  * every alarm. 1 = yes, 0 = timed out. */
 int cg_sup_wait_idle(cg_sup *s, unsigned timeout_ms);

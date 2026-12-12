@@ -14,7 +14,7 @@
  * as a public demo.
  *
  * URL options: ?mode=live|replay &view=home|power|district|medicine|proof
- *              &proof=chain|crash &clinic=hornbill &speed=4 &t=0 &paused=1
+ *              &proof=chain|crash|audit &clinic=hornbill &speed=4 &t=0 &paused=1
  *              &day=N &run=alone
  *
  * Every clinic number comes from the simulation; every timing number from a
@@ -33,7 +33,7 @@
   var S = {
     mode: null,
     view: params.get("view") || "home",
-    proofTab: params.get("proof") === "crash" || params.get("view") === "latency" ? "crash" : "chain",
+    proofTab: params.get("proof") === "crash" || params.get("view") === "latency" ? "crash" : params.get("proof") === "audit" ? "audit" : "chain",
     clinics: {}, order: [],
     selected: params.get("clinic") || "hornbill",
     t: parseFloat(params.get("t") || "0") || 0,
@@ -44,6 +44,7 @@
     prevPower: null, cutUntil: {}, lastCaption: "", captionAt: 0,
     latencySets: [], latencyKey: null,
     restartSets: [], restartKey: null,
+    auditSets: [], auditKey: null,
     dDay: parseFloat(params.get("day") || "0") || 0,
     dRun: params.get("run") === "alone" ? "without_network" : "with_network",
     dPlaying: false,
@@ -303,6 +304,7 @@
     $("n-name").textContent = st.clinic.name;
     $("n-clock").textContent = st.clock;
     setHtml("h-tiles", homeTiles(st, cs, hist));
+    setHtml("h-audit", auditCard());
 
     // wide screens: stat row, live clinic, trend, levels, insight
     var p = st.power || {};
@@ -337,7 +339,7 @@
 
     var evs = currentEvents().slice(-8).reverse();
     /* "power/GRID_LOST cleared after 340 min" reads as code; say it in words */
-    var CLEAR_WORDS = { DOOR_OPEN: "door left open", SENSOR_FAULT: "sensor fault", TEMP_HIGH: "too warm", TEMP_LOW: "too cold",
+    var CLEAR_WORDS = { DOOR_OPEN: "door left open", SENSOR_FAULT: "sensor fault", SENSOR_STUCK: "thermometer stuck", TEMP_HIGH: "too warm", TEMP_LOW: "too cold",
       TREND: "temperature drifting", EXPIRED: "out-of-date medicine", FREEZE_EXPOSED: "medicine exposed to freezing",
       SUSPECT_PACK: "suspect medicine pack", PURITY: "low oxygen purity", BATTERY_LOW: "battery low", GRID_LOST: "mains power off",
       SURGE: "power surge", COOLING_FAULT: "fridge not cooling" };
@@ -974,8 +976,123 @@
     });
     $("proof-chain").hidden = S.proofTab !== "chain";
     $("proof-crash").hidden = S.proofTab !== "crash";
+    $("proof-audit").hidden = S.proofTab !== "audit";
     if (S.proofTab === "chain") renderProofChain();
+    else if (S.proofTab === "audit") renderAudit();
     else renderCrash();
+  }
+
+
+  /* ---------------- Night Audit (layer 4) ---------------- */
+
+  /* "2026-12-12T20:46:19Z" -> Harare time (UTC+2, no daylight saving) */
+  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function harare(iso) {
+    var d = new Date(Date.parse(iso) + 2 * 3600 * 1000);
+    if (isNaN(d.getTime())) return { date: "", clock: "" };
+    var h = d.getUTCHours(), m = d.getUTCMinutes();
+    return { date: d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear(),
+             clock: (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m };
+  }
+  function auditData() {
+    var set = S.auditSets.filter(function (x) { return x.key === S.auditKey; })[0] || S.auditSets[0];
+    return set ? set.data : null;
+  }
+  function auditLevel(A) { return A.failed ? "bad" : A.skipped ? "part" : "ok"; }
+  function auditCheck(A) {
+    if (!A.__check) {
+      A.__check = A.sealed && A.sealed.lines && A.sealed.demo_key && window.CGSeal
+        ? window.CGSeal.verifyLedger(A.sealed.lines, A.sealed.demo_key) : null;
+    }
+    return A.__check;
+  }
+  function auditHeadline(A) {
+    return A.passed + " of " + A.total + " self-tests passed, " + A.alarms_lost + " alarm" + (A.alarms_lost === 1 ? "" : "s") + " lost";
+  }
+  function auditCard() {
+    var A = auditData();
+    if (!A) return "";
+    var h = harare(A.timestamp_utc);
+    return '<span class="am">' + icon("moon") + '</span><span class="at"><b>' + esc(h.clock) + " - " + esc(auditHeadline(A)) + "</b><span>Night Audit · " +
+      esc(h.date) + " (Harare time), " + (A.trigger === "nightly" ? "nightly run" : "run on demand") + " · runs every night at " + esc(A.schedule) +
+      '</span></span><span class="ago">' + (A.failed ? A.failed + " failed ›" : A.skipped ? A.skipped + " not run ›" : "All passed ›") + "</span>";
+  }
+  var AUDIT_GROUPS = [["service", "The alarm service is attacked"], ["sensor", "Thermometers fail"], ["power", "The grid attacks"],
+    ["ledger", "Someone tampers with the record"], ["latency", "The CPU is flooded"]];
+  var AUDIT_WORDS = {
+    signal: "Signal sent", restart_ms: "New process ready after", old_pid: "Process killed", new_pid: "New process", kills: "Kills",
+    pids: "Processes, in order", alarms_sent: "Alarms sent", alarms_delivered: "Alarms delivered", alarms_lost: "Alarms lost",
+    frozen_value_c: "Thermometer stuck at", detected_after_sim_min: "Caught after (simulated minutes)", window_min: "Rule: no change for (minutes)",
+    false_alarm_before: "False alarm before the fault", surge_v: "Surge", limit_v: "Cut-off above", trials: "Tries",
+    cut_off_on_first_reading: "Cut off on the surge reading", decision_us: "Decision time", note: "Note", lines: "Records in the scratch ledger",
+    edited_line: "Record edited", deleted_line: "Record deleted", kept: "Records kept", verifier_result: "Verifier answer",
+    caught_at_line: "Caught at line", reason: "Verifier says", chain_alone_checks: "Chain alone still checks",
+    head_matches_anchor: "Newest seal matches the anchor", samples: "Alarms timed", limit_us: "Limit", rt_granted: "Real-time priority granted",
+    realtime_avg_us: "Average, real-time", realtime_worst_us: "Worst, real-time", normal_worst_us: "Worst, normal priority", tool: "Tool"
+  };
+  var AUDIT_HOW = {
+    service: "Real processes, real signals and real timing; the siren is simulated (alarms are written to a file).",
+    sensor: "The real safety brain; the fridge and its readings are SIMULATED.",
+    power: "The real safety brain and power triage; the grid is SIMULATED. No physical relay, so its switching time is not included.",
+    ledger: "The real ledger and verifier, on a scratch copy - the clinic's own record is never touched.",
+    latency: "Real timing with every CPU flooded, by the cg-latency tool."
+  };
+  function auditVal(k, v) {
+    if (v === true) return "yes";
+    if (v === false) return "no";
+    if (v === null || v === undefined) return "-";
+    if (Array.isArray(v)) return v.map(function (x) { return /_ms$/.test(k) ? Number(x).toFixed(2) + " ms" : String(x); }).join(" · ");
+    if (typeof v === "object") return ["min", "avg", "max"].filter(function (q) { return v[q] !== undefined; })
+      .map(function (q) { return q.replace("avg", "average").replace("max", "worst").replace("min", "fastest") + " " + C.fmtUs(v[q]); }).join(" · ");
+    if (/_us$/.test(k) && typeof v === "number") return C.fmtUs(v);
+    if (/_ms$/.test(k) && typeof v === "number") return v.toFixed(2) + " ms";
+    if (k === "surge_v" || k === "limit_v") return v + " V";
+    if (k === "frozen_value_c") return Number(v).toFixed(2) + " °C";
+    if (k === "verifier_result") return v === 0 ? "intact" : v === 1 ? "tampered" : "could not read";
+    if (k === "cut_off_on_first_reading") return String(v);
+    return String(v);
+  }
+  function renderAudit() {
+    var A = auditData();
+    if (!A) {
+      setHtml("a-sum", '<div class="muted">No Night Audit results found (data/audit.js). Run <code>make audit</code>.</div>');
+      setHtml("a-list", ""); setHtml("a-sealed", ""); setHtml("a-note", "");
+      return;
+    }
+    var h = harare(A.timestamp_utc), lvl = auditLevel(A), chk = auditCheck(A);
+    var R = 34, circ = 2 * Math.PI * R, frac = A.total ? A.passed / A.total : 0;
+    var sealOk = chk && chk.ok && chk.head === A.sealed.head;
+    setHtml("a-sealed", chk ? '<div class="vbadge ' + (sealOk ? "green" : "red") + '">' + icon(sealOk ? "check" : "alert") + "<span><b>" +
+      (sealOk ? "Results sealed - chain verified" : "Results failed their seal check") + "</b><small>" +
+      (sealOk ? chk.entries + " sealed lines re-checked in this browser just now" : esc(chk.reason || "the newest seal does not match")) + "</small></span></div>" : "");
+    setHtml("a-sum", '<svg class="as-ring" viewBox="0 0 84 84" role="img" aria-label="' + esc(auditHeadline(A)) + '"><circle class="bg" cx="42" cy="42" r="' + R + '"/>' +
+      '<circle class="fg" cx="42" cy="42" r="' + R + '" stroke-dasharray="' + (circ * frac).toFixed(1) + " " + circ.toFixed(1) + '"/>' +
+      '<text x="42" y="48" text-anchor="middle">' + A.passed + "/" + A.total + "</text></svg>" +
+      '<div><div class="as-big"><b>' + esc(h.clock) + "</b> - " + esc(auditHeadline(A)) + "</div>" +
+      '<div class="as-sub">' + esc(h.date) + ", " + esc(h.clock) + " Harare time, " + (A.trigger === "nightly" ? "the nightly run" : "run on demand") +
+      ". Guardian runs it by itself every night at " + esc(A.schedule) + ". Measured on " + esc(A.measured_on) + ".</div></div>" +
+      '<div class="as-facts"><div><b>' + A.alarms_sent + "</b><span>alarms sent while it was attacked</span></div><div><b>" + A.alarms_lost +
+      "</b><span>alarms lost</span></div><div><b>" + (A.duration_ms / 1000).toFixed(1) + " s</b><span>the whole audit took</span></div></div>");
+    var tests = A.tests || [];
+    setHtml("a-list", AUDIT_GROUPS.map(function (g) {
+      var ts = tests.filter(function (t) { return t.group === g[0]; });
+      if (!ts.length) return "";
+      return '<div class="audit-group">' + esc(g[1]) + "</div>" + ts.map(function (t) {
+        var cls = t.status === "pass" ? "pass" : t.status === "fail" ? "fail" : "skip";
+        var rows = Object.keys(t.measured || {}).filter(function (k) { return k !== "note"; }).map(function (k) {
+          return "<tr><td>" + esc(AUDIT_WORDS[k] || k) + "</td><td>" + esc(auditVal(k, t.measured[k])) + "</td></tr>";
+        }).join("");
+        return '<details class="audit-test ' + cls + '"><summary>' + icon(cls === "pass" ? "check" : cls === "fail" ? "bang" : "alert") +
+          '<span class="tn">' + esc(t.name) + '</span><span class="tk">' + (cls === "pass" ? "passed" : cls === "fail" ? "FAILED" : "not run") + "</span></summary>" +
+          '<div class="tb"><p>' + esc(t.result) + "</p>" + (rows ? "<table>" + rows + "</table>" : "") +
+          (t.measured && t.measured.note ? '<p class="where">' + esc(t.measured.note) + "</p>" : "") +
+          '<div class="where">' + esc(AUDIT_HOW[t.group] || "") + " Measured on " + esc(A.measured_on) + ", " + esc(h.date) + " " + esc(h.clock) +
+          " Harare time, in " + (t.took_ms < 1 ? "under 1 ms" : t.took_ms < 1000 ? t.took_ms.toFixed(0) + " ms" : (t.took_ms / 1000).toFixed(1) + " s") + ".</div></div></details>";
+      }).join("");
+    }).join(""));
+    setHtml("a-note", "The results are sealed into the guardian's tamper-proof record (" + (A.sealed && A.sealed.lines ? A.sealed.lines.length : 0) +
+      " lines, newest seal " + esc(A.sealed && A.sealed.head ? A.sealed.head.slice(0, 16) : "-") + "…). Run it yourself: <code>make audit</code>, or " +
+      "<code>cg-audit --at 06:00</code> on the clinic device." + (/qnx/i.test(A.measured_on) ? "" : " QNX results show here first once they exist (data/audit-qnx.js)."));
   }
 
   /* ---------------- player ---------------- */
@@ -1115,6 +1232,7 @@
       b.addEventListener("click", function () { S.proofTab = b.dataset.proof; RACE.key = ""; render(); });
     });
     $("s-trail").addEventListener("click", function () { S.proofTab = "chain"; showView("proof"); });
+    $("h-audit").addEventListener("click", function () { S.proofTab = "audit"; showView("proof"); });
     $("view-proof").addEventListener("click", function (e) {
       var b = e.target.closest("button[data-lat]");
       if (b) { S.latencyKey = b.dataset.lat; RACE.key = ""; renderRace(); }
@@ -1130,6 +1248,7 @@
     loadReplays();
     loadMeasured("CG_LATENCY", "data/latency-qnx.js", "latencySets", "latencyKey", function () { RACE.key = ""; render(); });
     loadMeasured("CG_RESTART", "data/restart-qnx.js", "restartSets", "restartKey", function () { render(); });
+    loadMeasured("CG_AUDIT", "data/audit-qnx.js", "auditSets", "auditKey", function () { render(); });
     wireUi();
     decideMode().then(function (mode) {
       S.mode = mode;

@@ -279,6 +279,47 @@ static void test_brain(void)
     CHECK(cmd.load_on[LOAD_OXYGEN] && cmd.load_on[LOAD_INCUBATOR], "command keeps life support");
 }
 
+static void test_stuck_probe(void)
+{
+    cg_alarms al;
+    cg_brain b;
+    cg_frame f;
+    cg_command cmd;
+    uint32_t m;
+    int raised_early = 0;
+
+    cg_alarms_init(&al);
+    cg_brain_init(&b, &al);
+    /* a working probe always wobbles a little */
+    for (m = 0; m < 30; m++) {
+        base_frame(&f, 1, 1.0f);
+        f.sim_minute = m;
+        f.dev[DEV_VACCINE_FRIDGE].temp_c = 4.6f + ((m % 3) == 0 ? 0.02f : -0.01f);
+        cg_brain_process(&b, &f, &cmd);
+        if (cg_alarm_is_active(&al, "vaccine_fridge", "SENSOR_STUCK"))
+            raised_early = 1;
+    }
+    CHECK(!raised_early, "a probe that moves is not called stuck");
+    /* frozen value: same reading every minute */
+    for (; m < 30 + CG_TREND_WINDOW - 1; m++) {
+        base_frame(&f, 1, 1.0f);
+        f.sim_minute = m;
+        f.dev[DEV_VACCINE_FRIDGE].temp_c = 4.64f;
+        cg_brain_process(&b, &f, &cmd);
+    }
+    CHECK(!cg_alarm_is_active(&al, "vaccine_fridge", "SENSOR_STUCK"), "not stuck before the full window");
+    base_frame(&f, 1, 1.0f);
+    f.sim_minute = m++;
+    f.dev[DEV_VACCINE_FRIDGE].temp_c = 4.64f;
+    cg_brain_process(&b, &f, &cmd);
+    CHECK(cg_alarm_is_active(&al, "vaccine_fridge", "SENSOR_STUCK"), "same reading for the whole window = stuck");
+    base_frame(&f, 1, 1.0f);
+    f.sim_minute = m++;
+    f.dev[DEV_VACCINE_FRIDGE].temp_c = 4.80f;
+    cg_brain_process(&b, &f, &cmd);
+    CHECK(!cg_alarm_is_active(&al, "vaccine_fridge", "SENSOR_STUCK"), "probe moving again clears stuck");
+}
+
 static void test_trend(void)
 {
     cg_dev_track t;
@@ -374,6 +415,7 @@ int main(void)
     test_power();
     test_trend();
     test_brain();
+    test_stuck_probe();
     test_ipc();
     test_demo_scenario();
     printf("%d checks, %d failures\n", checks, failures);
