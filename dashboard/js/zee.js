@@ -35,6 +35,7 @@
     "What happened tonight?", "Did the Night Audit pass?"];
 
   function L(t, h) { return h ? { t: t, h: true } : { t: t }; }
+  function I(t) { return { t: t, i: true }; }   // an item in a short list: shown side by side
   function f1(x) { return (Math.round(x * 10) / 10).toFixed(1); }
   function clock(ctx, minute) {
     var sod = ctx.start_of_day || (ctx.status && ctx.status.start_of_day) || 0;
@@ -133,7 +134,7 @@
     if (!onGrid && p.runtime_h) out.push(L("At this load the battery lasts about " + f1(p.runtime_h) + " hours."));
     if (p.solar_w > 1) out.push(L("Solar now: " + Math.round(p.solar_w) + " W"));
     var cut = (st.loads || []).filter(function (l) { return !l.on && NAMES[l.id]; });
-    if (cut.length) { out.push(L("Cut by triage:", true)); cut.forEach(function (l) { out.push(L(NAMES[l.id])); }); }
+    if (cut.length) { out.push(L("Cut by triage:", true)); cut.forEach(function (l) { out.push(I(NAMES[l.id])); }); }
     var g = alarmsFor(st, "power").filter(function (a) { return a.code === "GRID_LOST" || a.code === "SURGE"; })[0];
     if (g) out.push(L("Since " + clock(ctx, g.since_minute) + " (" + (st.sim_minute - g.since_minute) + " min)"));
     return out;
@@ -145,7 +146,7 @@
     if (p.source === "grid") out.push(L("Mains power is on. If it fails, Guardian keeps these on first:"));
     else out.push(L("Guardian is protecting " + prot.length + " life-critical machine" + (prot.length === 1 ? "" : "s")));
     var list = p.source === "grid" ? (st.loads || []).filter(function (l) { return protectedLoad(l) && l.id !== "guardian"; }) : prot;
-    list.forEach(function (l) { out.push(L(NAMES[l.id] || l.id)); });
+    list.forEach(function (l) { out.push(I(NAMES[l.id] || l.id)); });
     if (p.source !== "grid" && p.runtime_h) out.push(L("At this load the battery lasts about " + f1(p.runtime_h) + " hours."));
     return out;
   }
@@ -279,9 +280,9 @@
       var cut = g.loads.filter(function (l, k) { return !l.on && F[gi - 1].loads[k] && F[gi - 1].loads[k].on; });
       var keep = g.loads.filter(function (l) { return l.on && protectedLoad(l) && l.id !== "guardian"; });
       var tl = [L("Triage cuts what can wait:", true)];
-      cut.forEach(function (l) { tl.push(L(NAMES[l.id] || l.id)); });
+      cut.forEach(function (l) { tl.push(I(NAMES[l.id] || l.id)); });
       tl.push(L("It keeps these on:", true));
-      keep.forEach(function (l) { tl.push(L(NAMES[l.id] || l.id)); });
+      keep.forEach(function (l) { tl.push(I(NAMES[l.id] || l.id)); });
       if (gp.runtime_h) tl.push(L("At this load the battery lasts about " + f1(gp.runtime_h) + " hours."));
       steps.push({ id: "triage", title: "Triage", go: { view: "power", t: g.sim_minute }, hi: "p-scene", lines: tl });
     }
@@ -366,10 +367,14 @@
     return I.tr(I.dict, t) || t;
   }
   function linesHtml(lines) {
-    return lines.map(function (l) {
-      if (l.c) return '<p class="zl ev"><time>' + esc(l.c) + "</time> <span>" + esc(l.t) + "</span></p>";
-      return '<p class="zl' + (l.h ? " zh" : "") + '">' + esc(l.t) + "</p>";
-    }).join("");
+    var out = "", row = "";
+    lines.forEach(function (l) {
+      if (l.i) { row += '<span class="zi">' + esc(l.t) + "</span>"; return; }
+      if (row) { out += '<div class="zrow">' + row + "</div>"; row = ""; }
+      if (l.c) out += '<p class="zl ev"><time>' + esc(l.c) + "</time> <span>" + esc(l.t) + "</span></p>";
+      else out += '<p class="zl' + (l.h ? " zh" : "") + '">' + esc(l.t) + "</p>";
+    });
+    return out + (row ? '<div class="zrow">' + row + "</div>" : "");
   }
   function speak(lines) {
     var ss = root.speechSynthesis;
