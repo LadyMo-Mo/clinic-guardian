@@ -437,7 +437,11 @@
     var banner;
     if (surge) banner = '<b class="t">' + esc(st.clock) + '</b> - <span class="amber">Surge on the grid (' + Math.round(p.grid_v || 0) + ' V).</span> The guardian has cut the clinic off the grid and runs it on the battery.';
     else if (onBat) banner = '<b class="t">' + esc(gridLostClock() || st.clock) + '</b> - <span class="green">Grid power lost.</span> Guardian protecting life-critical equipment.';
-    else if (p.source === "grid") banner = '<b class="t">' + esc(st.clock) + '</b> - Mains power on. Every machine is running and the battery is ' + ((p.battery_soc || 0) < 0.999 ? "charging." : "full.");
+    else if (p.source === "grid") banner = '<b class="t">' + esc(st.clock) + '</b> - Mains power on' +
+      (C.fridgeAlert(st, "vaccine_fridge") || C.fridgeAlert(st, "blood_fridge") ? " and the battery is " + ((p.battery_soc || 0) < 0.999 ? "charging" : "full") + "." :
+        ". Every machine is running and the battery is " + ((p.battery_soc || 0) < 0.999 ? "charging." : "full."));
+    var bfa = C.fridgeAlert(st, "vaccine_fridge") || C.fridgeAlert(st, "blood_fridge");
+    if (bfa) banner += ' <span class="' + bfa.level + '">' + esc(bfa.message) + ".</span>";
     else banner = '<b class="t">' + esc(st.clock) + '</b> - <span class="red">No power source.</span>';
     setHtml("p-banner", icon("shield", "banner-logo") + '<div class="banner-txt">' + banner + "</div>");
 
