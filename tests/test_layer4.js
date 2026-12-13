@@ -2,6 +2,7 @@
  * Layer 4 tests (node, no browser): the pure logic behind
  *   step 4 - fridge failure prediction (dashboard/js/predict.js)
  *   step 5 - approvals inbox and SMS alerts (dashboard/js/ops.js)
+ *   step 6 - Medicine Bridge: anonymous need, sealed steps, link (dashboard/js/bridge.js)
  * checked on hand-made readings and on every recorded night.
  *
  * Run: node tests/test_layer4.js   (or make test)
@@ -188,6 +189,64 @@ const line = (a, step, n) => Array.from({ length: n }, (_, i) => +(a + step * i)
   ok(out.length === 1 && out[0].to === p0[0].to && out[0].body === p0[0].body && out[0].minute === 150, "an approved suggestion becomes one text to that person, at that minute");
   dec = O.decide(dec, p0[0], "dismissed", 160, "x");
   ok(O.approvedTexts(dec).length === 0 && O.inbox(p0, dec).done[0].state === "dismissed", "dismiss: nothing is sent");
+}
+
+/* ---------- step 6: Medicine Bridge (dashboard/js/bridge.js) ---------- */
+{
+  const B = require("../dashboard/js/bridge.js");
+  const late = NIGHTS.hornbill[NIGHTS.hornbill.length - 1];
+  const needs = B.needs(late, false);
+  const ox = needs.find((n) => n.med === "Oxytocin");
+  const oxM = late.medicine.find((m) => m.name === "Oxytocin");
+  ok(ox && oxM.stock <= oxM.reorder_at, "Hornbill late night: oxytocin is short, so a need is posted");
+  ok(needs.every((n) => { const m = late.medicine.find((x) => x.name === n.med); return m && m.stock <= m.reorder_at; }), "a need only for medicines at or below their reorder level");
+  ok(/^MB-HH-\d{4}-\d{6}$/.test(ox.id), "need id: clinic initials, last digits of the GTIN, the date (" + ox.id + ")");
+  ok(Object.keys(NIGHTS).every((k) => NIGHTS[k].every((st) => { const ids = B.needs(st, true).map((n) => n.id); return ids.length === new Set(ids).size; })), "one need per medicine at any moment");
+  const wv = NIGHTS.weaverbird[NIGHTS.weaverbird.length - 1];
+  const wn = B.needs(wv, false), wp = B.needs(wv, true);
+  ok(wn.length === 0 && wp.length === 1 && wp[0].why === "practice", "Weaverbird has no shortage; a practice need is clearly marked");
+
+  let r = B.start(ox, "04:10");
+  ok(B.stage(r) === "NEED" && r.t.length === 1, "step 1: need posted");
+  r = B.step(r, late, "04:15");
+  ok(B.stage(r) === "FUNDED" && r.donor === B.DONOR && /simulated/.test(r.donor), "step 2: funded by a simulated donor");
+  r = B.step(r, late, "04:20");
+  const lot = oxM.lots.filter((l) => l.days_left >= 0).sort((a, b) => a.days_left - b.days_left)[0];
+  ok(B.stage(r) === "DISPENSED" && r.lot === lot.lot && r.exp === lot.expires && /^MB\d{7}$/.test(r.serial), "step 3: the earliest in-date lot is dispensed, with a serial");
+  ok(B.gs1(r) === "(01)" + r.gtin + "(17)" + r.exp.slice(2).replace(/-/g, "") + "(10)" + r.lot + "(21)" + r.serial, "the pack's GS1 code: GTIN, expiry, lot, serial");
+  r = B.step(r, late, "04:25");
+  ok(B.stage(r) === "SEALED" && r.t.length === 4, "step 4: sealed");
+  ok(B.step(r, late, "05:00").t.length === 4, "a sealed record takes no more steps");
+
+  const c = B.chain(r);
+  ok(c.length === 4 && c[0].prev === "0".repeat(64) && c.every((x, i) => i === 0 || x.prev === c[i - 1].mac), "four lines, each seal chained to the one before");
+  ok(c.every((x) => /^[0-9a-f]{64}$/.test(x.mac)), "each seal is an HMAC-SHA256 (64 hex)");
+  ok(!/patient name|DOB|\bage\b|price|cost|\$|USD/i.test(c.map((x) => x.line).join("\n").replace(/No patient details\.|No prices recorded\./g, "")), "the sealed lines hold no patient details and no prices");
+  ok(Object.keys(B.clean(Object.assign({ patient: "X", price: 5 }, r))).every((k) => B.FIELDS.includes(k)), "only the allowed fields are kept");
+
+  const url = B.link(r, "https://clinic-guardian.vercel.app/index.html?view=medicine");
+  ok(url.startsWith("https://clinic-guardian.vercel.app/bridge.html?d=") && url.length < 700, "the link opens bridge.html and fits a QR code (" + url.length + " characters)");
+  const q = url.slice(url.indexOf("?"));
+  const good = B.check(q);
+  ok(good.ok && good.head === B.head(r) && good.record.id === r.id, "check: the link verifies");
+  ok(B.unb64u(B.b64u("Oxytocin · ±2 °C")) === "Oxytocin · ±2 °C", "base64url round trip keeps every character");
+
+  const p = new URLSearchParams(q);
+  const rec = JSON.parse(B.unb64u(p.get("d")));
+  const tamper = (f, v) => { const x = Object.assign({}, rec); x[f] = v; return "?d=" + B.b64u(JSON.stringify(x)) + "&h=" + p.get("h"); };
+  const fields = { clinic: "Other Clinic", date: "2026-01-01", med: "Amoxicillin", gtin: "00000000000000", packs: 9, units: 99, unit: "tabs", donor: "someone", lot: "X1", exp: "2030-01-01", serial: "MB0000000", id: "MB-XX-0000-000000" };
+  const bad = Object.keys(fields).filter((f) => B.check(tamper(f, fields[f])).ok);
+  ok(bad.length === 0, "check: changing any one field breaks the seal" + (bad.length ? " (not: " + bad.join(", ") + ")" : ""));
+  ok(!B.check(tamper("t", ["04:10", "04:15", "04:20", "04:26"])).ok, "check: changing a step time breaks the seal");
+  ok(/never has \(patient\)/.test(B.check(tamper("patient", "Jane")).reason), "check: a record with a patient field is refused");
+  ok(/not sealed/.test(B.check("?d=" + B.b64u(JSON.stringify(Object.assign({}, rec, { t: rec.t.slice(0, 3) }))) + "&h=" + p.get("h")).reason), "check: an unsealed record is refused");
+  ok(!B.check("?d=@@@&h=abc").ok && !B.check("").ok, "check: a broken or empty link is refused");
+  ok(!B.check(q.replace(/h=[0-9a-f]+/, "h=" + "0".repeat(64))).ok, "check: a wrong last seal is refused");
+
+  // dispensing the wrong product is caught
+  const wrong = Object.assign({}, B.start(ox, "04:10"), { gtin: "09999999999999" });
+  const w2 = B.step(B.step(wrong, late, "04:15"), late, "04:20");
+  ok(w2.error && w2.t.length === 2, "dispense: no matching in-date pack for that product, so the step stops with a reason");
 }
 
 console.log("Layer 4 tests\n" + checks + " checks, " + fails + " failures");

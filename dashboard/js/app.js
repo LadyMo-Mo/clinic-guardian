@@ -6,6 +6,9 @@
  *   Power    - the clinic in 3D at night, what the guardian keeps on
  *   District - five fictional clinics in Chiweshe over a simulated month
  *   Medicine - the store: expiry, stock, pack checks, cold storage
+ *              and the Medicine Bridge (js/bridge.js): an anonymous need,
+ *              a simulated donor, the pack dispensed and scanned, the steps
+ *              sealed, and a proof card whose QR opens bridge.html. SIMULATED.
  *   Inbox    - Guardian Operations: what the guardian suggests (a person
  *              approves each one) and the SMS log to the nurse, with a
  *              simulated phone signal and queue (js/ops.js). SIMULATED.
@@ -19,7 +22,7 @@
  * as a public demo.
  *
  * URL options: ?mode=live|replay &view=home|power|district|medicine|inbox|proof
- *              &proof=chain|crash|audit &clinic=hornbill &speed=4 &t=0 &paused=1
+ *              &proof=chain|crash|audit &med=store|bridge &clinic=hornbill &speed=4 &t=0 &paused=1
  *              &day=N &run=alone
  *
  * Every clinic number comes from the simulation; every timing number from a
@@ -54,6 +57,7 @@
     dRun: params.get("run") === "alone" ? "without_network" : "with_network",
     dPlaying: false,
     decisions: {}, gaps: [], nurseLang: null,
+    medTab: params.get("med") === "bridge" ? "bridge" : "store", bridge: {}, bridgeSel: null, bridgePractice: false,
     proof: null
   };
   if (OLD[S.view]) S.view = OLD[S.view];
@@ -953,7 +957,116 @@
     S.gaps = OPS.setSignal(S.gaps, !OPS.signalOn(S.gaps), opsNow());
     render();
   }
-  function opsReset() { S.decisions = {}; S.gaps = []; }
+  function opsReset() { S.decisions = {}; S.gaps = []; S.bridge = {}; S.bridgeSel = null; S.bridgePractice = false; }
+
+  /* ---------------- Medicine Bridge (layer 4, step 6) - SIMULATED ---------------- */
+
+  var BR = window.CGBridge;
+  var BSTEP = [["NEED", "Need posted"], ["FUNDED", "Funded"], ["DISPENSED", "Dispensed"], ["SEALED", "Sealed"]];
+  var BNEXT = ["Fund (simulated donor)", "Dispense and scan the pack", "Seal the record"];
+
+  function bridgeNeeds(st) {
+    var list = BR.needs(st, S.bridgePractice);
+    var have = {};
+    list.forEach(function (n) { have[n.id] = true; });
+    // a need already started stays on the list even when stock is back up
+    Object.keys(S.bridge).forEach(function (id) {
+      if (!have[id]) { var r = S.bridge[id]; list.push({ id: id, med: r.med, packs: r.packs, units: r.units, unit: r.unit, why: "earlier" }); }
+    });
+    return list;
+  }
+  function needWhy(n) {
+    if (n.why === "out") return "Out of stock";
+    if (n.why === "low") return "Low: " + n.stock + " left, reorder at " + n.reorder;
+    if (n.why === "practice") return "Practice need - not from tonight's stock";
+    return "Posted earlier tonight";
+  }
+
+  function renderBridge() {
+    var st = currentStatus();
+    if (!st || !BR) return;
+    setHtml("b-name", simName(st.clinic.name) + " · " + esc(st.clock));
+    var list = bridgeNeeds(st);
+    var html = list.map(function (n) {
+      var r = S.bridge[n.id], done = r ? r.t.length : 0;
+      var track = BSTEP.map(function (s, i) {
+        return '<li class="' + (i < done ? "done" : i === done ? "next" : "") + '"><i></i><b>' + s[1] + "</b><time>" + (i < done ? esc(r.t[i]) : "") + "</time></li>";
+      }).join("");
+      var act = done < 4 ? '<button class="btn-approve" data-bridge="' + esc(n.id) + '">' + (done ? BNEXT[done - 1] : "Post the need") + "</button>"
+        : '<button class="btn-dismiss" data-bproof="' + esc(n.id) + '">Show the proof</button>';
+      return '<article class="need' + (n.why === "practice" ? " practice" : "") + (done === 4 ? " sealed" : "") + '"><div class="need-top"><div><div class="med-name">' + esc(n.med) +
+        '</div><div class="need-qty">' + n.packs + " pack (" + n.units + " " + esc(n.unit) + ")</div></div>" +
+        '<span class="need-id" translate="no">' + esc(n.id) + "</span></div>" +
+        '<div class="need-why">' + esc(needWhy(n)) + "</div>" +
+        '<ol class="b-track">' + track + "</ol>" +
+        (r && r.lot ? '<div class="need-pack">' + icon("scan") + '<span><span>Scanned</span> <code translate="no">' + esc(BR.gs1(r)) + "</code> <span>Product matches, in date</span></span></div>" : "") +
+        (r && r.error ? '<div class="need-err">' + esc(r.error) + "</div>" : "") +
+        '<div class="prop-act">' + act + "</div></article>";
+    }).join("");
+    if (!list.length) html = '<div class="prop-none">' + icon("shieldok") + "<span>No medicine is short at this clinic right now.</span></div>" +
+      '<div class="prop-act"><button class="btn-dismiss" data-bpractice="1">Post a practice need</button></div>';
+    setHtml("b-needs", html);
+    renderBridgeProof();
+  }
+
+  function renderBridgeProof() {
+    var ids = Object.keys(S.bridge).filter(function (id) { return S.bridge[id].t.length === 4; });
+    var id = ids.indexOf(S.bridgeSel) >= 0 ? S.bridgeSel : ids[ids.length - 1];
+    if (!id) {
+      setHtml("b-proof", '<div class="card-title">' + icon("proof") + "Proof card</div>" +
+        '<div class="muted small">The proof card appears here once a need has been funded, dispensed and sealed.</div>');
+      return;
+    }
+    var r = S.bridge[id], h = BR.head(r), url = BR.link(r, location.href);
+    var chk = BR.check(url.slice(url.indexOf("?"))), ok = chk.ok && chk.head === h;
+    var qr = "";
+    if (window.qrcode) {
+      var q = window.qrcode(0, "L");
+      q.addData(url);
+      q.make();
+      qr = q.createSvgTag({ cellSize: 3, margin: 2, scalable: true, alt: "QR code that opens the check page for Medicine Bridge record " + r.id });
+    }
+    var row = function (k, v, mono) { return "<div><dt>" + k + "</dt><dd" + (mono ? ' class="mono" translate="no"' : "") + ">" + v + "</dd></div>"; };
+    setHtml("b-proof", '<div class="card-title">' + icon("proof") + "Medicine Bridge proof</div>" +
+      (ok ? '<div class="vbadge green">' + icon("check") + "<span><b>Sealed - 4 steps chained</b><small>Re-checked in this browser just now</small></span></div>"
+          : '<div class="vbadge red">' + icon("alert") + "<span><b>Seal check failed</b><small>" + esc(chk.reason || "") + "</small></span></div>") +
+      '<dl class="b-rows">' +
+      row("Need", esc(r.id), true) +
+      row("Medicine", esc(r.med) + " · " + r.packs + " pack (" + r.units + " " + esc(r.unit) + ")") +
+      row("Clinic", simName(r.clinic)) +
+      row("Funded by", esc(r.donor)) +
+      row("Pack", esc(BR.gs1(r)), true) +
+      row("Steps", r.t.map(esc).join(" · ")) +
+      row("Last seal", esc(h.slice(0, 16)) + "…", true) +
+      "</dl>" +
+      '<div class="b-qr"><div class="qr">' + qr + '</div><div><b>Scan to check this record</b><div class="muted small">Opens a page that rebuilds the four lines and re-checks every seal on your phone.</div>' +
+      '<a class="verify-link" href="' + esc(url) + '">Open the check page ›</a></div></div>' +
+      '<div class="muted small">No patient name or details are in this record. No prices. Sealed with the published demo key, so anyone can re-check it. SIMULATED.</div>');
+  }
+
+  function bridgeAct(id) {
+    var st = currentStatus();
+    if (!st) return;
+    var r = S.bridge[id];
+    if (!r) {
+      var n = BR.needs(st, S.bridgePractice).filter(function (x) { return x.id === id; })[0];
+      if (!n) return;
+      S.bridge[id] = BR.start(n, st.clock);
+    } else {
+      S.bridge[id] = BR.step(r, st, st.clock);
+    }
+    if (S.bridge[id].t.length === 4) S.bridgeSel = id;
+    render();
+  }
+  function syncMedPanes() {
+    if ($("med-store").hidden !== (S.medTab !== "store")) $("med-store").hidden = S.medTab !== "store";
+    if ($("med-bridge").hidden !== (S.medTab !== "bridge")) $("med-bridge").hidden = S.medTab !== "bridge";
+    document.querySelectorAll(".med-seg button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.med === S.medTab ? "true" : "false"); });
+  }
+  function showMedTab(tab) {
+    S.medTab = tab === "bridge" ? "bridge" : "store";
+    render();
+  }
 
   /* ---------------- 6 cold chain proof ---------------- */
 
@@ -1395,7 +1508,7 @@
     if (S.view === "home") renderHome();
     else if (S.view === "power") renderPower();
     else if (S.view === "district") renderDistrict();
-    else if (S.view === "medicine") renderMedicine();
+    else if (S.view === "medicine") { syncMedPanes(); if (S.medTab === "bridge") renderBridge(); else renderMedicine(); }
     else if (S.view === "inbox") renderInbox();
     else if (S.view === "proof") renderProof();
     renderTabBadge();
@@ -1480,6 +1593,15 @@
       if (l) { S.nurseLang = l.dataset.lang; render(); }
       if (e.target.closest("#o-signal")) opsSignal();
     });
+    $("view-medicine").addEventListener("click", function (e) {
+      var t = e.target.closest("button[data-med]");
+      if (t) { showMedTab(t.dataset.med); return; }
+      var b = e.target.closest("button[data-bridge]");
+      if (b) { bridgeAct(b.dataset.bridge); return; }
+      var p = e.target.closest("button[data-bproof]");
+      if (p) { S.bridgeSel = p.dataset.bproof; render(); return; }
+      if (e.target.closest("button[data-bpractice]")) { S.bridgePractice = true; render(); }
+    });
     $("s-trail").addEventListener("click", function () { S.proofTab = "chain"; showView("proof"); });
     $("h-audit").addEventListener("click", function () { S.proofTab = "audit"; showView("proof"); });
     $("view-proof").addEventListener("click", function (e) {
@@ -1562,7 +1684,7 @@
   }
 
   // for the tests: the parts that decide what the screens say
-  window.CGApp = { clinicState: clinicState, medExpiry: medExpiry, expiryLevel: expiryLevel, state: S, show: showView, ops: opsState };
+  window.CGApp = { clinicState: clinicState, medExpiry: medExpiry, expiryLevel: expiryLevel, state: S, show: showView, ops: opsState, medTab: showMedTab };
 
   start();
 })();

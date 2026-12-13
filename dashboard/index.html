@@ -214,7 +214,12 @@
       </section>
 
       <!-- 4 MEDICINE STORE -->
-      <section class="view view-medicine" id="view-medicine" aria-label="Medicine store" hidden>
+      <section class="view view-medicine" id="view-medicine" aria-label="Medicine" hidden>
+        <div class="seg med-seg" role="group" aria-label="Store or Medicine Bridge">
+          <button data-med="store" aria-pressed="true">Store</button>
+          <button data-med="bridge" aria-pressed="false">Medicine Bridge</button>
+        </div>
+        <div id="med-store" class="med-pane">
         <div class="view-head"><h1>Medicine Store</h1><span class="muted" id="s-name"></span></div>
         <div class="med-grid">
           <div class="med-cards" id="s-items"></div>
@@ -227,6 +232,29 @@
           </div>
         </div>
         <button class="trail" id="s-trail"></button>
+        </div>
+
+        <!-- Medicine Bridge (layer 4, step 6): anonymous need, donor, dispense, seal - SIMULATED -->
+        <div id="med-bridge" class="med-pane" hidden>
+          <div class="view-head"><h1>Medicine Bridge</h1><span class="muted" id="b-name"></span></div>
+          <div class="ops-note"><svg class="ic"><use href="#i-alert"/></svg><span><b>SIMULATED - no real money, donors or medicine.</b> <span>Anonymous: no patient name or details are kept, and no prices.</span></span></div>
+          <div class="bridge-grid">
+            <div class="card">
+              <div class="card-title"><svg class="ic"><use href="#i-pill"/></svg>Needs tonight</div>
+              <div id="b-needs"></div>
+            </div>
+            <div class="card bridge-proof" id="b-proof"></div>
+          </div>
+          <div class="card bridge-how">
+            <div class="card-title"><svg class="ic"><use href="#i-shieldok"/></svg>How the bridge works</div>
+            <ol class="b-how">
+              <li><b>Need</b> <span>When a medicine runs low, the guardian posts what is needed: the medicine, how much, the clinic. Never who it is for.</span></li>
+              <li><b>Funded</b> <span>A donor funds it. The record keeps only that it was funded.</span></li>
+              <li><b>Dispensed</b> <span>The clinic scans the pack's GS1 code: product, lot, expiry and serial. It must be the product asked for, and in date.</span></li>
+              <li><b>Sealed</b> <span>Each step is sealed with HMAC-SHA256, chained to the step before. The QR code lets anyone re-check it.</span></li>
+            </ol>
+          </div>
+        </div>
       </section>
 
       <!-- 5 INBOX: Guardian Operations - approvals and SMS (simulated) -->
@@ -387,6 +415,7 @@
 <script src="js/intro.js"></script>
 <script src="js/predict.js"></script>
 <script src="js/ops.js"></script>
+<script src="js/bridge.js"></script>
 <script src="js/zee.js"></script>
 <script src="js/app.js"></script>
 <script src="js/i18n.js"></script>

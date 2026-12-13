@@ -248,6 +248,7 @@ function runApp(opts) {
     console, Date, Math, JSON, String, Number, Object, Array, Set, isNaN, parseFloat, parseInt, encodeURIComponent,
     setTimeout: (fn) => { if (opts.timers) opts.timers.push(fn); return 0; }, clearTimeout() {},
     URLSearchParams, URL,
+    btoa: (x) => Buffer.from(x, "binary").toString("base64"), atob: (x) => Buffer.from(x, "base64").toString("binary"),
     location: { search: opts.search || "", protocol: opts.protocol || "https:", href: "https://clinic-guardian.vercel.app/index.html" + (opts.search || "") },
     document: dom.document,
     performance: { now: () => now },
@@ -260,7 +261,7 @@ function runApp(opts) {
     Promise
   };
   sandbox.window = sandbox;
-  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/qnx-run.js", "data/restart.js", "data/audit.js", "data/district.js", "data/proof.js", "js/intro.js", "js/predict.js", "js/ops.js", "js/zee.js"]
+  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/qnx-run.js", "data/restart.js", "data/audit.js", "data/district.js", "data/proof.js", "js/intro.js", "js/predict.js", "js/ops.js", "js/bridge.js", "js/zee.js"]
     .forEach((f) => loadScript(path.join(ROOT, f), sandbox));
   replayFiles.forEach((f) => loadScript(path.join(replayDir, f), sandbox));
   loadScript(path.join(ROOT, "js", "app.js"), sandbox);
@@ -1009,6 +1010,48 @@ async function smoke() {
     ok(ow.dom.byId["tab-badge"].hidden && /Nothing waiting/.test(ow.dom.byId["o-waiting"].innerHTML) && /No texts yet tonight/.test(ow.dom.byId["o-log"].innerHTML), "a normal night: empty inbox, no texts");
   }
 
+  // step 6: Medicine Bridge - anonymous need, simulated donor, dispense, seal, proof with QR
+  {
+    const hf = C.expandReplay(allReplays.hornbill);
+    const lowAt = hf.find((f) => (f.medicine || []).some((m) => m.name === "Oxytocin" && m.stock <= m.reorder_at)).sim_minute;
+    const ab = runApp({ search: "?mode=replay&clinic=hornbill&t=" + (lowAt + 10) + "&paused=1&view=medicine&med=bridge" });
+    await new Promise((r) => setImmediate(r));
+    const $b = (id) => ab.dom.byId[id], SB = ab.sandbox.CGApp.state;
+    ok(SB.medTab === "bridge" && !$b("med-bridge").hidden && $b("med-store").hidden, "?med=bridge opens the Medicine Bridge pane, the store pane hides");
+    ok(/Oxytocin/.test($b("b-needs").innerHTML) && /Post the need/.test($b("b-needs").innerHTML) && /translate="no">MB-HH-/.test($b("b-needs").innerHTML), "Hornbill: an oxytocin need waits to be posted, with its id");
+    ok(/Low: \d+ left, reorder at \d+|Out of stock/.test($b("b-needs").innerHTML), "the need says why: how many are left");
+    ok(/once a need has been funded, dispensed and sealed/.test($b("b-proof").innerHTML), "no proof card before the record is sealed");
+    ok(/SIMULATED - no real money, donors or medicine/.test(ab.dom.html) && /no patient name or details are kept, and no prices/.test(ab.dom.html), "the screen says it is simulated, anonymous and has no prices");
+    const oxId = (/data-bridge="(MB-HH-[^"]+)"/.exec($b("b-needs").innerHTML) || [])[1];
+    const bclick = (sel, data) => $b("view-medicine").listeners.click.forEach((fn) => fn({ target: { closest: (s) => (s === sel ? { dataset: data || {} } : null) } }));
+    bclick("button[data-bridge]", { bridge: oxId });
+    ok(/Fund \(simulated donor\)/.test($b("b-needs").innerHTML) && /<li class="done"><i><\/i><b>Need posted<\/b>/.test($b("b-needs").innerHTML), "posted: the track shows step 1 done and offers the simulated donor");
+    bclick("button[data-bridge]", { bridge: oxId });
+    ok(/Dispense and scan the pack/.test($b("b-needs").innerHTML), "funded: next, dispense and scan");
+    bclick("button[data-bridge]", { bridge: oxId });
+    ok(/Scanned<\/span> <code translate="no">\(01\)\d{14}\(17\)\d{6}\(10\)[^(]+\(21\)MB\d{7}<\/code>/.test($b("b-needs").innerHTML), "dispensed: the GS1 code of the scanned pack is shown");
+    bclick("button[data-bridge]", { bridge: oxId });
+    const pf = $b("b-proof").innerHTML;
+    ok(/class="need[^"]* sealed"/.test($b("b-needs").innerHTML) && /Show the proof/.test($b("b-needs").innerHTML), "sealed: the need card is marked sealed");
+    ok(/Sealed - 4 steps chained/.test(pf) && /<svg/.test(pf) && /href="https:\/\/clinic-guardian\.vercel\.app\/bridge\.html\?d=[A-Za-z0-9_-]+&amp;h=[0-9a-f]{64}"/.test(pf), "proof card: verified badge, a QR code and the bridge.html check link");
+    ok(/a donor \(simulated\)/.test(pf) && /No patient name or details/.test(pf) && !/price:|\$\d/.test(pf), "proof card: simulated donor, no patient details, no prices");
+    const href = (/href="([^"]+bridge\.html[^"]+)"/.exec(pf) || [])[1].replace(/&amp;/g, "&");
+    const page = runBridgePage(href.slice(href.indexOf("?")));
+    ok(page.result.className.includes("green") && /Seal verified/.test(page.result.innerHTML) && /Oxytocin/.test(page.rows.innerHTML), "the QR link opens a check page that verifies this record");
+    ok(SB.decisions && Object.keys(SB.bridge).length === 1, "one record kept in the page, none sent anywhere");
+    ab.sandbox.CGApp.medTab("store");
+    ok(!$b("med-store").hidden && $b("med-bridge").hidden, "the Store tab brings the store back");
+    ab.sandbox.CGApp.show("home");
+    const bad6 = checkConsistent((id) => ab.dom.byId[id], "hornbill with the bridge");
+    ok(!bad6, bad6 || "screens still agree with the bridge in use");
+    const wb = runApp({ search: "?mode=replay&clinic=weaverbird&t=300&paused=1&view=medicine&med=bridge" });
+    await new Promise((r) => setImmediate(r));
+    const wbn = wb.dom.byId["b-needs"];
+    ok(/No medicine is short at this clinic right now/.test(wbn.innerHTML) && /Post a practice need/.test(wbn.innerHTML), "a normal night: nothing short, a practice need can be posted");
+    wb.dom.byId["view-medicine"].listeners.click.forEach((fn) => fn({ target: { closest: (s) => (s === "button[data-bpractice]" ? { dataset: { bpractice: "1" } } : null) } }));
+    ok(/Practice need - not from tonight&#39;s stock|Practice need - not from tonight's stock/.test(wbn.innerHTML) && /class="need practice"/.test(wbn.innerHTML), "the practice need is clearly marked");
+  }
+
   // live mode against a fake server that serves a recorded frame
   const frames = C.expandReplay(allReplays.hornbill);
   const live = JSON.parse(JSON.stringify(frames[120]));
@@ -1052,6 +1095,41 @@ function runVerify(search, ledger) {
   const inline = vhtml.match(/<script>([\s\S]*?)<\/script>/)[1];
   vm.runInNewContext(inline, sb);
   return { result: els["v-result"], rows: els["v-rows"], html: vhtml };
+}
+/* ---------- bridge.html: the page the Medicine Bridge QR code opens ---------- */
+function runBridgePage(search) {
+  const html = fs.readFileSync(path.join(ROOT, "bridge.html"), "utf8");
+  const els = {};
+  const mk = () => ({ className: "", innerHTML: "" });
+  const sb = { URLSearchParams, location: { search }, Math, String, JSON, Date, Object, Array };
+  sb.document = { getElementById: (id) => (els[id] = els[id] || mk()) };
+  sb.btoa = (x) => Buffer.from(x, "binary").toString("base64");
+  sb.atob = (x) => Buffer.from(x, "base64").toString("binary");
+  sb.window = sb;
+  loadScript(path.join(ROOT, "js", "seal.js"), sb);
+  loadScript(path.join(ROOT, "js", "bridge.js"), sb);
+  const inline = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  vm.runInNewContext(inline, sb);
+  return { result: els["v-result"], rows: els["v-rows"], steps: els["v-steps"], html };
+}
+function bridgePage() {
+  const B = require("../dashboard/js/bridge.js");
+  const hf = C.expandReplay(allReplays.hornbill), late = hf[hf.length - 1];
+  const n = B.needs(late, false)[0];
+  let r = B.start(n, "04:10");
+  ["04:15", "04:20", "04:25"].forEach((t) => { r = B.step(r, late, t); });
+  const q = B.link(r).replace(/^bridge\.html/, "");
+  const good = runBridgePage(q);
+  ok(good.result.className.includes("green") && /Seal verified/.test(good.result.innerHTML), "bridge check page: a sealed record verifies");
+  ok(good.rows.innerHTML.includes(B.head(r)) && /\(simulated\)/.test(good.rows.innerHTML) && /No patient name or details are kept/.test(good.rows.innerHTML), "bridge check page: the last seal, the clinic marked simulated, no patient details");
+  ok((good.steps.innerHTML.match(/<li>/g) || []).length === 4 && /Need posted/.test(good.steps.innerHTML) && /Sealed/.test(good.steps.innerHTML), "bridge check page lists the four sealed lines");
+  const p = new URLSearchParams(q), rec = JSON.parse(B.unb64u(p.get("d")));
+  rec.packs = 5;
+  const bad = runBridgePage("?d=" + B.b64u(JSON.stringify(rec)) + "&h=" + p.get("h"));
+  ok(bad.result.className.includes("red") && /changed/.test(bad.result.innerHTML), "bridge check page: a changed record fails");
+  ok(runBridgePage("").result.className.includes("red"), "bridge check page: no record, no green");
+  ok(/SIMULATED/.test(good.html) && /Powered by <b>Zeesoo<\/b>/.test(good.html) && /not a certified medical device/.test(good.html) && /demo the key is published/.test(good.html), "bridge check page: brand, footer, SIMULATED and honest about the demo key");
+  ok(!/<script[^>]+src="https?:/.test(good.html) && !/<link[^>]+href="https?:/.test(good.html), "bridge check page uses no CDNs");
 }
 function verifyPage() {
   const good = runVerify("?r=" + PROOF.record_id);
@@ -1126,6 +1204,7 @@ function shonaTests() {
 
 smoke().then(() => {
   verifyPage();
+  bridgePage();
   shonaTests();
   console.log("Dashboard tests\n" + checks + " checks, " + fails + " failures");
   process.exit(fails ? 1 : 0);

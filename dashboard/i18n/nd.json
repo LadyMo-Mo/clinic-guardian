@@ -1987,6 +1987,216 @@
    "en": "Simulated alert",
    "nd": "Isexwayiso sokulingisa",
    "checked": false
+  },
+  {
+   "en": "Store",
+   "nd": "Isitolo",
+   "checked": false
+  },
+  {
+   "en": "Medicine Bridge",
+   "nd": "IBhuloho leMithi",
+   "checked": false
+  },
+  {
+   "en": "Needs tonight",
+   "nd": "Okudingekayo kulobubusuku",
+   "checked": false
+  },
+  {
+   "en": "How the bridge works",
+   "nd": "IBhuloho lisebenza njani",
+   "checked": false
+  },
+  {
+   "en": "SIMULATED - no real money, donors or medicine.",
+   "nd": "OKOKULINGISA - akulamali yeqiniso, abaphi kumbe imithi.",
+   "checked": false
+  },
+  {
+   "en": "Anonymous: no patient name or details are kept, and no prices.",
+   "nd": "Akwaziwa: alikho ibizo loba imininingwane yomguli egcinwayo, futhi akulamanani.",
+   "checked": false
+  },
+  {
+   "en": "Need posted",
+   "nd": "Okudingekayo kubekiwe",
+   "checked": false
+  },
+  {
+   "en": "Funded",
+   "nd": "Kuhlawuliwe",
+   "checked": false
+  },
+  {
+   "en": "Dispensed",
+   "nd": "Kunikiwe",
+   "checked": false
+  },
+  {
+   "en": "Sealed",
+   "nd": "Kuvaliwe",
+   "checked": false
+  },
+  {
+   "en": "Post the need",
+   "nd": "Beka okudingekayo",
+   "checked": false
+  },
+  {
+   "en": "Fund (simulated donor)",
+   "nd": "Hlawula (umniki wokulingisa)",
+   "checked": false
+  },
+  {
+   "en": "Dispense and scan the pack",
+   "nd": "Nika uhlole iphakethe",
+   "checked": false
+  },
+  {
+   "en": "Seal the record",
+   "nd": "Vala irekhodi",
+   "checked": false
+  },
+  {
+   "en": "Show the proof",
+   "nd": "Tshengisa ubufakazi",
+   "checked": false
+  },
+  {
+   "en": "Low: {n} left, reorder at {m}",
+   "nd": "Kuncane: {n} kusele, oda futhi ku{m}",
+   "checked": false
+  },
+  {
+   "en": "Practice need - not from tonight's stock",
+   "nd": "Okudingekayo kokuzijwayeza - akuveli esitolo salobubusuku",
+   "checked": false
+  },
+  {
+   "en": "Posted earlier tonight",
+   "nd": "Kubekwe ngaphambili lobubusuku",
+   "checked": false
+  },
+  {
+   "en": "{n} pack ({m} {x})",
+   "nd": "iphakethe {n} ({m} {x})",
+   "checked": false
+  },
+  {
+   "en": "Scanned",
+   "nd": "Kuhloliwe",
+   "checked": false
+  },
+  {
+   "en": "Product matches, in date",
+   "nd": "Umkhiqizo uyafanana, usesikhathini",
+   "checked": false
+  },
+  {
+   "en": "No medicine is short at this clinic right now.",
+   "nd": "Akulamuthi oswelekayo kulumtholampilo khathesi.",
+   "checked": false
+  },
+  {
+   "en": "Post a practice need",
+   "nd": "Beka okudingekayo kokuzijwayeza",
+   "checked": false
+  },
+  {
+   "en": "Proof card",
+   "nd": "Ikhadi lobufakazi",
+   "checked": false
+  },
+  {
+   "en": "The proof card appears here once a need has been funded, dispensed and sealed.",
+   "nd": "Ikhadi lobufakazi liyavela lapha nxa okudingekayo sekuhlawuliwe, kwanikwa, kwavalwa.",
+   "checked": false
+  },
+  {
+   "en": "Medicine Bridge proof",
+   "nd": "Ubufakazi beBhuloho leMithi",
+   "checked": false
+  },
+  {
+   "en": "Sealed - 4 steps chained",
+   "nd": "Kuvaliwe - izinyathelo ezi-4 zihlanganisiwe",
+   "checked": false
+  },
+  {
+   "en": "Re-checked in this browser just now",
+   "nd": "Kuhlolwe futhi kule browser khathesi",
+   "checked": false
+  },
+  {
+   "en": "Seal check failed",
+   "nd": "Ukuhlola uphawu kwehlulekile",
+   "checked": false
+  },
+  {
+   "en": "Need",
+   "nd": "Okudingekayo",
+   "checked": false
+  },
+  {
+   "en": "Funded by",
+   "nd": "Kuhlawulwe ngu",
+   "checked": false
+  },
+  {
+   "en": "Pack",
+   "nd": "Iphakethe",
+   "checked": false
+  },
+  {
+   "en": "Steps",
+   "nd": "Izinyathelo",
+   "checked": false
+  },
+  {
+   "en": "Last seal",
+   "nd": "Uphawu lokucina",
+   "checked": false
+  },
+  {
+   "en": "Scan to check this record",
+   "nd": "Hlola ukuze uqinisekise le rekhodi",
+   "checked": false
+  },
+  {
+   "en": "Opens a page that rebuilds the four lines and re-checks every seal on your phone.",
+   "nd": "Ivula ikhasi elakha kutsha imigqa emine lihlole futhi uphawu ngalunye efonini yakho.",
+   "checked": false
+  },
+  {
+   "en": "No patient name or details are in this record. No prices. Sealed with the published demo key, so anyone can re-check it. SIMULATED.",
+   "nd": "Alikho ibizo loba imininingwane yomguli kule rekhodi. Akulamanani. Ivalwe ngesihluthulelo sokubonisa esishicilelweyo, ngakho loba ngubani angayihlola. OKOKULINGISA.",
+   "checked": false
+  },
+  {
+   "en": "a donor (simulated)",
+   "nd": "umniki (wokulingisa)",
+   "checked": false
+  },
+  {
+   "en": "When a medicine runs low, the guardian posts what is needed: the medicine, how much, the clinic. Never who it is for.",
+   "nd": "Nxa umuthi usuphela, i-guardian ibeka okudingekayo: umuthi, ubunengi, umtholampilo. Hatshi ukuthi ngokabani.",
+   "checked": false
+  },
+  {
+   "en": "A donor funds it. The record keeps only that it was funded.",
+   "nd": "Umniki uyahlawula. Irekhodi igcina kuphela ukuthi kuhlawuliwe.",
+   "checked": false
+  },
+  {
+   "en": "The clinic scans the pack's GS1 code: product, lot, expiry and serial. It must be the product asked for, and in date.",
+   "nd": "Umtholampilo uhlola ikhodi ye-GS1 yephakethe: umkhiqizo, ilothi, ukuphela lenombolo. Kumele kube ngumkhiqizo ocelwayo, usesikhathini.",
+   "checked": false
+  },
+  {
+   "en": "Each step is sealed with HMAC-SHA256, chained to the step before. The QR code lets anyone re-check it.",
+   "nd": "Isinyathelo ngasinye sivalwa nge-HMAC-SHA256, sihlanganiswe lesangaphambili. Ikhodi ye-QR ivumela loba ngubani ukukuhlola.",
+   "checked": false
   }
  ]
 }

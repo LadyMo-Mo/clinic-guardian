@@ -43,7 +43,7 @@ suppliers and the district are simulated; the brain, the power triage, the
 alarms, the ledger, the alarm service restart, the pack checks and the
 latency measurements are real code doing real work.
 
-> Status: layers 1, 2 and 3, and layer 4 in progress (Night Audit, the opening, About, Zee the guide, failure prediction, and approvals and SMS done; Medicine Bridge next). Host build and all tests pass on Linux. On 13 Dec 2026
+> Status: layers 1, 2 and 3, and layer 4 (Night Audit, the opening, About, Zee the guide, failure prediction, approvals and SMS, and the Medicine Bridge). Host build and all tests pass on Linux. On 13 Dec 2026
 > Mo ran it on QNX 8.0 in QEMU (software emulation, no KVM): the full night ran,
 > the alarm service came back from SIGKILL with no alarm lost, and the ledger
 > checked intact - see [Testing status](#testing-status) and
@@ -115,7 +115,13 @@ latency measurements are real code doing real work.
   order more oxytocin, report a suspect pack) and a person approves or
   dismisses each one; every alarm also goes to the nurse on duty as an SMS in
   her language, with a simulated phone signal and a waiting queue. All
-  SIMULATED: no real SMS leaves the page - [details](#guardian-operations).
+  SIMULATED: no real SMS leaves the page - [details](#guardian-operations),
+- the **Medicine Bridge** (a tab on the Medicine screen): when a medicine runs
+  short the guardian posts an anonymous need (the medicine and the amount,
+  never the patient), a simulated donor funds it, the nurse dispenses and
+  scans the pack, and the four steps are sealed; the proof card's QR code
+  opens a page that re-checks every seal. SIMULATED: no real money, donors or
+  medicine, and no prices - [details](#medicine-bridge).
 
 Everything on the dashboard is labelled SIMULATED. The demo is set in a
 **simulated rural health network in Chiweshe, Mazowe District, Zimbabwe**,
@@ -785,6 +791,50 @@ Tests: `tests/test_layer4.js` (SMS size rules, the three languages, the
 queue, every suggestion on every recorded night, approve and dismiss) and
 the dashboard checks for the Inbox screen.
 
+## Medicine Bridge
+
+When a clinic runs short of a medicine, someone has to pay for more and
+everyone wants to know it reached the shelf. The Medicine Bridge
+(`dashboard/js/bridge.js`, the Bridge tab on the Medicine screen) shows that
+journey in four sealed steps. **SIMULATED - no real money, donors or
+medicine.**
+
+1. **Need posted.** For every medicine at or below its reorder level the
+   guardian posts an anonymous need: the medicine, how many packs, the clinic
+   and the date. Never a patient name or any patient detail. On a night with
+   no shortage (Weaverbird) a practice need can be posted, clearly marked.
+2. **Funded** by "a donor (simulated)". The record keeps only that it was
+   funded: no prices, no amounts of money, no subscription or payment terms.
+3. **Dispensed.** One pack is taken from the earliest in-date lot and its GS1
+   code is scanned: GTIN, expiry, lot and serial, e.g.
+   `(01)…(17)YYMMDD(10)lot(21)serial`. The step stops if no in-date pack of
+   that product is there.
+4. **Sealed.** Each step is a line sealed with HMAC-SHA256 over the line and
+   the seal before it, the same method as the cold chain record.
+
+A record only ever holds these fields: id, clinic, date, medicine, GTIN,
+packs, units, donor, lot, expiry, serial and the four step times. The proof
+card's QR code carries them and the last seal (a link of about 500
+characters). `dashboard/bridge.html` rebuilds the four lines on the phone,
+re-checks every seal and shows green only if the last one matches. Change
+any field, add a field (say, a patient name), or open an unsealed record, and
+it shows red. The demo key is published so anyone can re-check it, which also
+means anyone could re-seal a changed copy: it proves the method, not who
+made the record.
+
+QNX files: none new. The needs come from the medicine store in
+`src/cg_meds.c` (stock, reorder level, lots and expiry) served through
+`src/cg_status.c` and `/api/status`; the GS1 codes follow `src/cg_auth.c`;
+the seal is the HMAC-SHA256 from `src/cg_sha256.c` that seals the ledger
+(`src/cg_ledger.c`).
+
+Tests: `tests/test_layer4.js` (needs on every recorded night, the four
+steps, the chain, a changed field / step time / extra field / unsealed
+record / wrong seal all refused, the link length, no patient fields or
+prices) and the dashboard checks (the Bridge tab end to end, the proof card
+and QR link, and `bridge.html` passing a good record and failing a changed
+one).
+
 ## Project layout
 
 ```
@@ -817,10 +867,11 @@ tools/
   coldchain_proof.py seals a 30-day fridge record for the Cold Chain Proof
   compact_replay.py turns a recorded run into a small replay file
 dashboard/          the five screens (index.html, js/app.js), the QR check page
-                    (verify.html), js/scene.js the Power scene on img/clinic-night.jpg,
+                    (verify.html) and the Medicine Bridge check page (bridge.html), js/scene.js the Power scene on img/clinic-night.jpg,
                     js/iso.js the 3D clinic on wide home screens, js/seal.js the seal
                     check, js/satmap.js the satellite map, js/intro.js the opening,
-                    js/zee.js Zee the guide, js/i18n.js the language switch; replay/ holds recorded
+                    js/zee.js Zee the guide, js/predict.js the fridge forecast,
+                    js/ops.js the Inbox, js/bridge.js the Medicine Bridge, js/i18n.js the language switch; replay/ holds recorded
                     runs, data/ the measured results, the district month and the
                     sealed fridge record; vendor/ MapLibre GL JS and qrcode-generator
 design/             the seven design pictures the screens follow
@@ -844,7 +895,7 @@ scripts/            demo helpers
   expiry, movement records, forged notes, the outbreak rule, the planner,
   network vs alone, determinism), the ledger tamper test, a status server test
   over real HTTP, a Night Audit run (all 12 self-tests, results sealed), and
-  445 dashboard checks in node (replay files, the full
+  469 dashboard checks in node (replay files, the full
   night story, the triage cut, headline / eye / tiles always agreeing,
   medicine badges matching their days left on every recorded frame, the
   district month, the kill test, the sealed record and its tamper check, the
@@ -855,10 +906,12 @@ scripts/            demo helpers
   in the state, medical questions refused, the voice note, a Shona and
   isiNdebele line for every line Zee says, and the QNX results beside Linux
   with their emulated labels, the fridge forecast card and Zee's forecast
-  answers, and the Inbox screen: approve, dismiss, the signal queue), 68
+  answers, and the Inbox screen: approve, dismiss, the signal queue; the Medicine
+  Bridge and its check page), 93
   layer 4 checks (the fridge forecast on hand-made readings and all five
   recorded nights, with its backtest; the SMS size rules, texts in three
-  languages, the queue and every suggestion on every recorded night). The layer 3 tests and a full
+  languages, the queue and every suggestion on every recorded night; the
+  Medicine Bridge needs, seals and link checks). The layer 3 tests and a full
   night also run clean under AddressSanitizer and UndefinedBehaviorSanitizer.
 - **Checked in a browser:** the published site in a cloud browser, at phone
   width (all five screens, both Proof tabs and the check page) and at

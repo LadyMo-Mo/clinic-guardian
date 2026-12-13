@@ -1136,3 +1136,47 @@ body.zee-touring.has-player main { padding-bottom: calc(46vh + 20px); }
 @media (min-width: 860px) {
   .ops-grid { grid-template-columns: 1.1fr 1fr; align-items: start; }
 }
+
+/* ---------- Medicine Bridge (layer 4, step 6) ---------- */
+.med-seg { justify-self: start; }
+.med-pane { display: grid; gap: 12px; }
+.bridge-grid { display: grid; gap: 12px; }
+.need { padding: 13px; border-radius: 14px; border: 1px solid var(--line2); background: rgba(255, 255, 255, 0.03); display: grid; gap: 10px; }
+.need + .need { margin-top: 10px; }
+.need.practice { border-style: dashed; }
+.need.sealed { border-color: rgba(46, 230, 176, 0.45); background: rgba(16, 185, 129, 0.06); }
+.need-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.need-qty { color: var(--muted); font-size: 0.82rem; }
+.need-id { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); padding: 3px 7px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); white-space: nowrap; }
+.need-why { font-size: 0.84rem; color: var(--amber); }
+.need.practice .need-why { color: var(--muted); }
+.b-track { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.b-track li { position: relative; display: grid; justify-items: center; gap: 3px; text-align: center; font-size: 0.68rem; color: var(--faint); }
+.b-track li i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line2); background: var(--bg2); z-index: 1; }
+.b-track li::before { content: ""; position: absolute; top: 6px; left: -50%; width: 100%; height: 2px; background: var(--line2); }
+.b-track li:first-child::before { display: none; }
+.b-track li.done { color: var(--text); }
+.b-track li.done i { border-color: var(--green); background: var(--green); box-shadow: 0 0 10px rgba(46, 230, 176, 0.5); }
+.b-track li.done::before { background: var(--green); }
+.b-track li.next { color: var(--amber); }
+.b-track li.next i { border-color: var(--amber); }
+.b-track time { font-family: var(--mono); font-size: 0.64rem; color: var(--muted); min-height: 0.8rem; }
+.need-pack { display: flex; gap: 8px; align-items: flex-start; font-size: 0.78rem; color: var(--muted); }
+.need-pack .ic { color: var(--green); }
+.need-pack code { color: var(--text); word-break: break-all; }
+.need-err { font-size: 0.82rem; color: var(--red); }
+.bridge-proof .vbadge { margin-bottom: 12px; }
+.b-rows { display: grid; gap: 8px; margin: 0 0 12px; }
+.b-rows div { display: grid; grid-template-columns: 90px 1fr; gap: 10px; font-size: 0.84rem; }
+.b-rows dt { color: var(--muted); }
+.b-rows dd { margin: 0; word-break: break-word; }
+.b-rows .mono { font-family: var(--mono); font-size: 0.76rem; }
+.b-qr { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
+.b-qr .qr { width: 132px; flex: none; background: #fff; border-radius: 10px; padding: 4px; }
+.b-qr .qr svg { display: block; width: 100%; height: auto; }
+.b-qr b { display: block; margin-bottom: 4px; }
+.b-how { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 0.84rem; color: var(--muted); }
+.b-how b { color: var(--text); }
+@media (min-width: 860px) {
+  .bridge-grid { grid-template-columns: 1.1fr 1fr; align-items: start; }
+}

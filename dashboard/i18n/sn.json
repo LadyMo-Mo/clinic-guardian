@@ -1986,6 +1986,216 @@
    "en": "Simulated alert",
    "sn": "Yambiro yekuedza",
    "checked": false
+  },
+  {
+   "en": "Store",
+   "sn": "Chitoro",
+   "checked": false
+  },
+  {
+   "en": "Medicine Bridge",
+   "sn": "Bhiriji reMishonga",
+   "checked": false
+  },
+  {
+   "en": "Needs tonight",
+   "sn": "Zvinodiwa husiku huno",
+   "checked": false
+  },
+  {
+   "en": "How the bridge works",
+   "sn": "Bhiriji rinoshanda sei",
+   "checked": false
+  },
+  {
+   "en": "SIMULATED - no real money, donors or medicine.",
+   "sn": "ZVEKUEDZA - hapana mari chaiyo, vapi kana mishonga.",
+   "checked": false
+  },
+  {
+   "en": "Anonymous: no patient name or details are kept, and no prices.",
+   "sn": "Hazvizivikanwe: hapana zita kana ruzivo rwemurwere runochengetwa, uye hapana mitengo.",
+   "checked": false
+  },
+  {
+   "en": "Need posted",
+   "sn": "Chinodiwa chaiswa",
+   "checked": false
+  },
+  {
+   "en": "Funded",
+   "sn": "Chabhadharwa",
+   "checked": false
+  },
+  {
+   "en": "Dispensed",
+   "sn": "Chapihwa",
+   "checked": false
+  },
+  {
+   "en": "Sealed",
+   "sn": "Chakavharwa",
+   "checked": false
+  },
+  {
+   "en": "Post the need",
+   "sn": "Isa chinodiwa",
+   "checked": false
+  },
+  {
+   "en": "Fund (simulated donor)",
+   "sn": "Bhadhara (mupi wekuedza)",
+   "checked": false
+  },
+  {
+   "en": "Dispense and scan the pack",
+   "sn": "Ipa uye uverenge pakiti",
+   "checked": false
+  },
+  {
+   "en": "Seal the record",
+   "sn": "Vhara rekodhi",
+   "checked": false
+  },
+  {
+   "en": "Show the proof",
+   "sn": "Ratidza humbowo",
+   "checked": false
+  },
+  {
+   "en": "Low: {n} left, reorder at {m}",
+   "sn": "Zvashoma: {n} zvasara, odha zvakare pa{m}",
+   "checked": false
+  },
+  {
+   "en": "Practice need - not from tonight's stock",
+   "sn": "Chinodiwa chekudzidzira - hachisi chechitoro chanhasi",
+   "checked": false
+  },
+  {
+   "en": "Posted earlier tonight",
+   "sn": "Chakaiswa husiku huno",
+   "checked": false
+  },
+  {
+   "en": "{n} pack ({m} {x})",
+   "sn": "pakiti {n} ({m} {x})",
+   "checked": false
+  },
+  {
+   "en": "Scanned",
+   "sn": "Zvaverengwa",
+   "checked": false
+  },
+  {
+   "en": "Product matches, in date",
+   "sn": "Chigadzirwa chakakodzera, hachisati chapera nguva",
+   "checked": false
+  },
+  {
+   "en": "No medicine is short at this clinic right now.",
+   "sn": "Hapana mushonga uri shoma pakiriniki iyi parizvino.",
+   "checked": false
+  },
+  {
+   "en": "Post a practice need",
+   "sn": "Isa chinodiwa chekudzidzira",
+   "checked": false
+  },
+  {
+   "en": "Proof card",
+   "sn": "Kadhi rehumbowo",
+   "checked": false
+  },
+  {
+   "en": "The proof card appears here once a need has been funded, dispensed and sealed.",
+   "sn": "Kadhi rehumbowo rinooneka pano kana chinodiwa chabhadharwa, chapihwa uye chavharwa.",
+   "checked": false
+  },
+  {
+   "en": "Medicine Bridge proof",
+   "sn": "Humbowo hweBhiriji reMishonga",
+   "checked": false
+  },
+  {
+   "en": "Sealed - 4 steps chained",
+   "sn": "Zvakavharwa - nhanho 4 dzakabatanidzwa",
+   "checked": false
+  },
+  {
+   "en": "Re-checked in this browser just now",
+   "sn": "Zvatariswazve mubrowser iyi izvozvi",
+   "checked": false
+  },
+  {
+   "en": "Seal check failed",
+   "sn": "Kutarisa chisimbiso kwakundikana",
+   "checked": false
+  },
+  {
+   "en": "Need",
+   "sn": "Chinodiwa",
+   "checked": false
+  },
+  {
+   "en": "Funded by",
+   "sn": "Chakabhadharwa na",
+   "checked": false
+  },
+  {
+   "en": "Pack",
+   "sn": "Pakiti",
+   "checked": false
+  },
+  {
+   "en": "Steps",
+   "sn": "Nhanho",
+   "checked": false
+  },
+  {
+   "en": "Last seal",
+   "sn": "Chisimbiso chekupedzisira",
+   "checked": false
+  },
+  {
+   "en": "Scan to check this record",
+   "sn": "Verenga kuti utarise rekodhi iyi",
+   "checked": false
+  },
+  {
+   "en": "Opens a page that rebuilds the four lines and re-checks every seal on your phone.",
+   "sn": "Inovhura peji rinovakazve mitsetse mina uye rinotarisazve chisimbiso chimwe nechimwe pafoni yako.",
+   "checked": false
+  },
+  {
+   "en": "No patient name or details are in this record. No prices. Sealed with the published demo key, so anyone can re-check it. SIMULATED.",
+   "sn": "Hapana zita kana ruzivo rwemurwere murekodhi iyi. Hapana mitengo. Yakavharwa nekiyi yekuratidza yakaburitswa, saka chero ani zvake anogona kuitarisa. ZVEKUEDZA.",
+   "checked": false
+  },
+  {
+   "en": "a donor (simulated)",
+   "sn": "mupi (wekuedza)",
+   "checked": false
+  },
+  {
+   "en": "When a medicine runs low, the guardian posts what is needed: the medicine, how much, the clinic. Never who it is for.",
+   "sn": "Kana mushonga wava shoma, guardian inoisa chinodiwa: mushonga, huwandu, kiriniki. Kwete kuti ndewaani.",
+   "checked": false
+  },
+  {
+   "en": "A donor funds it. The record keeps only that it was funded.",
+   "sn": "Mupi anobhadhara. Rekodhi inochengeta chete kuti chakabhadharwa.",
+   "checked": false
+  },
+  {
+   "en": "The clinic scans the pack's GS1 code: product, lot, expiry and serial. It must be the product asked for, and in date.",
+   "sn": "Kiriniki inoverenga kodhi yeGS1 yepakiti: chigadzirwa, lot, kupera uye nhamba. Inofanira kuva chigadzirwa chakakumbirwa, uye chisati chapera nguva.",
+   "checked": false
+  },
+  {
+   "en": "Each step is sealed with HMAC-SHA256, chained to the step before. The QR code lets anyone re-check it.",
+   "sn": "Nhanho imwe neimwe inovharwa neHMAC-SHA256, yakabatanidzwa neyapfuura. Kodhi yeQR inobvumira chero ani kuzvitarisa.",
+   "checked": false
   }
  ]
 }
