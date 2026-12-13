@@ -260,7 +260,7 @@ function runApp(opts) {
     Promise
   };
   sandbox.window = sandbox;
-  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/qnx-run.js", "data/restart.js", "data/audit.js", "data/district.js", "data/proof.js", "js/intro.js", "js/predict.js", "js/zee.js"]
+  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/qnx-run.js", "data/restart.js", "data/audit.js", "data/district.js", "data/proof.js", "js/intro.js", "js/predict.js", "js/ops.js", "js/zee.js"]
     .forEach((f) => loadScript(path.join(ROOT, f), sandbox));
   replayFiles.forEach((f) => loadScript(path.join(replayDir, f), sandbox));
   loadScript(path.join(ROOT, "js", "app.js"), sandbox);
@@ -969,6 +969,46 @@ async function smoke() {
     ok(/Cooling normally|Resting - its thermostat/.test(aw.dom.byId["h-forecast"].innerHTML) && !/until 8 °C/.test(aw.dom.byId["h-forecast"].innerHTML), "a normal night: the forecast says the fridges are fine, with no estimate");
   }
 
+  // step 5: Guardian Operations - the approvals inbox and the SMS log (simulated)
+  {
+    const ao = runApp({ search: "?mode=replay&clinic=kingfisher&t=150&paused=1" });
+    await new Promise((r) => setImmediate(r));
+    const $o = (id) => ao.dom.byId[id], SO = ao.sandbox.CGApp.state;
+    ok(!$o("tab-badge").hidden && $o("tab-badge").textContent === "1", "the Inbox tab shows how many suggestions wait (1)");
+    ao.sandbox.CGApp.show("inbox");
+    ok(!$o("view-inbox").hidden && SO.view === "inbox", "the Inbox screen opens");
+    const wv = $o("o-waiting").innerHTML;
+    ok(/Call the fridge technician/.test(wv) && /<span>Fridge technician<\/span>/.test(wv) && /\(fictional\)/.test(wv) && /Approve and send/.test(wv) && /Dismiss/.test(wv), "the suggestion: what, to whom (fictional), approve or dismiss");
+    ok(/translate="no">Clinic Guardian - Kingfisher Maternity Unit: the vaccine fridge is running but not cooling/.test(wv), "the message that would go out is shown in full before anyone approves");
+    ok(/SIMULATED - no real SMS leaves this page/.test(ao.dom.html) && /Guardian suggests; a person approves/.test(ao.dom.html), "the screen says it is simulated and that a person decides");
+    ok(/CHECK: Vaccine fridge is not cooling - call the fridge technician/.test($o("o-log").innerHTML) && /<span class="tag ok">Sent<\/span>/.test($o("o-log").innerHTML), "the nurse got a text for the alarm");
+    const click = (sel, data) => $o("view-inbox").listeners.click[0]({ target: { closest: (s) => (s === sel ? { dataset: data || {} } : null) } });
+    click("button[data-act]", { act: "approve", id: "vaccine_fridge:fix" });
+    ok($o("tab-badge").hidden && /Nothing waiting/.test($o("o-waiting").innerHTML), "approved: nothing left waiting, the badge goes");
+    ok(/Call the fridge technician<\/span><span class="tag ok">Sent/.test($o("o-done").innerHTML), "approved: listed as decided and sent");
+    ok(/<span>Fridge technician<\/span><\/span><span class="tag ok">Sent/.test($o("o-log").innerHTML), "approved: the text to the technician is in the log");
+    SO.t = 160; ao.sandbox.CGApp.show("inbox");
+    click("#o-signal");
+    ok(SO.gaps.length === 1 && /No phone signal/.test($o("o-signal").innerHTML) && $o("o-signal").attrs["aria-pressed"] === "false", "phone signal off");
+    const alarmAt = SO.clinics.kingfisher.frames.find((f) => (f.alarms || []).some((a) => a.code === "TEMP_HIGH")).sim_minute;
+    const kfr = SO.clinics.kingfisher.frames, nowM = kfr[C.frameIndexAt(kfr, alarmAt + 5)].sim_minute;
+    SO.t = nowM; ao.sandbox.CGApp.show("inbox");
+    const queued = C.eventsUpTo(SO.clinics.kingfisher.frames, C.frameIndexAt(SO.clinics.kingfisher.frames, SO.t)).filter((e) => (e.kind === "alarm" || e.kind === "escalate") && e.minute >= 160);
+    const worst = nowM - Math.min(...queued.map((e) => e.minute));
+    ok(queued.length >= 1 && /Waiting for signal/.test($o("o-log").innerHTML) && new RegExp(queued.length + " waiting for signal").test($o("o-sum").innerHTML), "new alarms with no signal wait in the queue (" + queued.length + ")");
+    ok(/Tell the immunisation officer/.test($o("o-waiting").innerHTML), "the fridge too warm: a new suggestion to tell the immunisation officer");
+    click("#o-signal");
+    ok(new RegExp("Sent " + (nowM - alarmAt) + " min late").test($o("o-log").innerHTML) && new RegExp(queued.length + " sent late, worst " + worst + " min").test($o("o-sum").innerHTML), "signal back: the queue goes out, each text marked how late (" + (nowM - alarmAt) + " min, worst " + worst + " min)");
+    SO.t = 100; ao.sandbox.CGApp.show("inbox");
+    ok(/Call the fridge technician/.test($o("o-waiting").innerHTML) && !/Fridge technician<\/span><\/span>/.test($o("o-log").innerHTML), "rewound before the approval: the suggestion waits again, nothing sent yet");
+    ao.sandbox.CGApp.show("home");
+    const bad5 = checkConsistent((id) => ao.dom.byId[id], "kingfisher with the inbox");
+    ok(!bad5, bad5 || "screens still agree with the inbox in use");
+    const ow = runApp({ search: "?mode=replay&clinic=weaverbird&t=300&paused=1&view=inbox" });
+    await new Promise((r) => setImmediate(r));
+    ok(ow.dom.byId["tab-badge"].hidden && /Nothing waiting/.test(ow.dom.byId["o-waiting"].innerHTML) && /No texts yet tonight/.test(ow.dom.byId["o-log"].innerHTML), "a normal night: empty inbox, no texts");
+  }
+
   // live mode against a fake server that serves a recorded frame
   const frames = C.expandReplay(allReplays.hornbill);
   const live = JSON.parse(JSON.stringify(frames[120]));
@@ -992,7 +1032,7 @@ async function smoke() {
   threw = null;
   try {
     const tb = app2.dom.document.querySelectorAll(".tabs button");
-    [1, 2, 3, 4, 0].forEach((i) => { tb[i].listeners.click[0](); app2.rafs.length && app2.rafs.shift()(1000 * (i + 1)); });
+    [1, 2, 3, 4, 5, 0].forEach((i) => { tb[i].listeners.click[0](); app2.rafs.length && app2.rafs.shift()(1000 * (i + 1)); });
   } catch (e) { threw = e; }
   ok(!threw, "live run of every view throws nothing" + (threw ? ": " + threw.stack : ""));
   ok(($2("d-tonight").innerHTML.match(/LIVE/g) || []).length >= 1, "district view marks the live clinic");

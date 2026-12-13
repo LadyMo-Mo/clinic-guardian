@@ -1751,6 +1751,241 @@
    "en": "now",
    "sn": "izvozvi",
    "checked": false
+  },
+  {
+   "en": "Inbox",
+   "sn": "Mameseji",
+   "checked": false
+  },
+  {
+   "en": "Guardian Operations",
+   "sn": "Mabasa eGuardian",
+   "checked": false
+  },
+  {
+   "en": "SIMULATED - no real SMS leaves this page.",
+   "sn": "ZVAKAEDZERWA - hapana SMS chaiyo inobuda papeji rino.",
+   "checked": false
+  },
+  {
+   "en": "Guardian suggests; a person approves.",
+   "sn": "Guardian inokurudzira; munhu ndiye anobvumira.",
+   "checked": false
+  },
+  {
+   "en": "Waiting for approval",
+   "sn": "Zvakamirira kubvumirwa",
+   "checked": false
+  },
+  {
+   "en": "Decided",
+   "sn": "Zvasarudzwa",
+   "checked": false
+  },
+  {
+   "en": "SMS to the nurse on duty",
+   "sn": "SMS kuna mukoti ari pabasa",
+   "checked": false
+  },
+  {
+   "en": "Texts go in the nurse's language. Shona and isiNdebele lines are drafts until a speaker checks them. With no signal, texts wait and go when it is back.",
+   "sn": "Mameseji anoenda nemutauro wemukoti. Mitsara yechiShona neyechiNdebele ndeyekuedza kusvikira mutauri ayiongorora. Kana pasina network, mameseji anomirira oenda kana yadzoka.",
+   "checked": false
+  },
+  {
+   "en": "To:",
+   "sn": "Kuna:",
+   "checked": false
+  },
+  {
+   "en": "(fictional)",
+   "sn": "(hazvisi zvechokwadi)",
+   "checked": false
+  },
+  {
+   "en": "Message in English",
+   "sn": "Meseji iri muChirungu",
+   "checked": false
+  },
+  {
+   "en": "Approve and send",
+   "sn": "Bvumira utumire",
+   "checked": false
+  },
+  {
+   "en": "Dismiss",
+   "sn": "Rega",
+   "checked": false
+  },
+  {
+   "en": "Nothing waiting. The guardian has nothing to ask anyone outside the clinic right now.",
+   "sn": "Hapana chakamirira. Guardian haina chekukumbira kumunhu ari kunze kwekiriniki izvozvi.",
+   "checked": false
+  },
+  {
+   "en": "Dismissed",
+   "sn": "Zvaregwa",
+   "checked": false
+  },
+  {
+   "en": "Approved",
+   "sn": "Zvabvumirwa",
+   "checked": false
+  },
+  {
+   "en": "No decisions yet.",
+   "sn": "Hapana zvasarudzwa parizvino.",
+   "checked": false
+  },
+  {
+   "en": "Phone signal on",
+   "sn": "Network iripo",
+   "checked": false
+  },
+  {
+   "en": "No phone signal",
+   "sn": "Hapana network",
+   "checked": false
+  },
+  {
+   "en": "{n} sent ({m} SMS)",
+   "sn": "{n} dzatumirwa ({m} SMS)",
+   "checked": false
+  },
+  {
+   "en": "{n} waiting for signal",
+   "sn": "{n} dzakamirira network",
+   "checked": false
+  },
+  {
+   "en": "{n} sent late, worst {m} min",
+   "sn": "{n} dzatumirwa dzanonoka, yakanyanya {m} min",
+   "checked": false
+  },
+  {
+   "en": "Waiting for signal",
+   "sn": "Yakamirira network",
+   "checked": false
+  },
+  {
+   "en": "Sent {n} min late",
+   "sn": "Yatumirwa yanonoka {n} min",
+   "checked": false
+  },
+  {
+   "en": "Sent",
+   "sn": "Yatumirwa",
+   "checked": false
+  },
+  {
+   "en": "{n} SMS, {m} characters",
+   "sn": "{n} SMS, mavara {m}",
+   "checked": false
+  },
+  {
+   "en": "No texts yet tonight.",
+   "sn": "Hapana mameseji husiku huno parizvino.",
+   "checked": false
+  },
+  {
+   "en": "Call the fridge technician",
+   "sn": "Daidza nyanzvi yemafiriji",
+   "checked": false
+  },
+  {
+   "en": "Tell the immunisation officer",
+   "sn": "Udza mukuru wekudzivirira zvirwere",
+   "checked": false
+  },
+  {
+   "en": "Report a suspect pack",
+   "sn": "Zivisa nezvepaketi inofungirwa",
+   "checked": false
+  },
+  {
+   "en": "Arrange the return of expired stock",
+   "sn": "Ronga kudzoserwa kwemishonga yapfuura zuva",
+   "checked": false
+  },
+  {
+   "en": "Tell the district health officer",
+   "sn": "Udza mukuru wehutano wedunhu",
+   "checked": false
+  },
+  {
+   "en": "Call the oxygen technician",
+   "sn": "Daidza nyanzvi yeokisijeni",
+   "checked": false
+  },
+  {
+   "en": "Order more {x}",
+   "sn": "Odha imwe {x}",
+   "checked": false
+  },
+  {
+   "en": "Running low: {x} ({n} left)",
+   "sn": "{x} yave shoma ({n} yasara)",
+   "checked": false
+  },
+  {
+   "en": "Fridge forecast: may pass {n} °C in about {x}",
+   "sn": "Fungidziro yefiriji: inogona kupfuura {n} °C mukati me{x}",
+   "checked": false
+  },
+  {
+   "en": "Nurse on duty",
+   "sn": "Mukoti ari pabasa",
+   "checked": false
+  },
+  {
+   "en": "Fridge technician",
+   "sn": "Nyanzvi yemafiriji",
+   "checked": false
+  },
+  {
+   "en": "District medical stores",
+   "sn": "Chitoro chemishonga chedunhu",
+   "checked": false
+  },
+  {
+   "en": "District pharmacist",
+   "sn": "Mufamasisti wedunhu",
+   "checked": false
+  },
+  {
+   "en": "District health officer",
+   "sn": "Mukuru wehutano wedunhu",
+   "checked": false
+  },
+  {
+   "en": "District immunisation officer",
+   "sn": "Mukuru wekudzivirira zvirwere wedunhu",
+   "checked": false
+  },
+  {
+   "en": "Oxygen technician",
+   "sn": "Nyanzvi yeokisijeni",
+   "checked": false
+  },
+  {
+   "en": "ACT NOW",
+   "sn": "ITA IZVOZVI",
+   "checked": false
+  },
+  {
+   "en": "CHECK",
+   "sn": "TARISA",
+   "checked": false
+  },
+  {
+   "en": "STILL NOT FIXED",
+   "sn": "HAZVISATI ZVAGADZIRWA",
+   "checked": false
+  },
+  {
+   "en": "Simulated alert",
+   "sn": "Yambiro yekuedza",
+   "checked": false
   }
  ]
 }

@@ -31,6 +31,8 @@
     <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M3.5 17a8.5 8.5 0 1 1 17 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 17l4.2-5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.6" fill="currentColor"/><path d="M6 11.5l1 .8M12 7.2v1.3M18 11.5l-1 .8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
     <symbol id="i-shieldok" viewBox="0 0 24 24"><path d="M12 2.5 4 5.5v6c0 5 3.4 9 8 10 4.6-1 8-5 8-10v-6z" fill="rgba(46,230,176,0.12)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m8.3 12 2.6 2.6 4.9-5.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13.5 5.5 4h13l2.5 9.5V20H3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M3 13.5h5l1.5 2.5h5l1.5-2.5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-signal" viewBox="0 0 24 24"><path d="M4 20v-3M9 20v-6M14 20v-9M19 20V6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
     <symbol id="i-bang" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M12 6.5v7M12 16.8v.4" stroke="#14070a" stroke-width="2.6" stroke-linecap="round"/></symbol>
   </defs>
 </svg>
@@ -89,6 +91,7 @@
       <button role="tab" data-view="power" aria-selected="false"><svg><use href="#i-bolt"/></svg><span>Power</span></button>
       <button role="tab" data-view="district" aria-selected="false"><svg><use href="#i-pin"/></svg><span>District</span></button>
       <button role="tab" data-view="medicine" aria-selected="false"><svg><use href="#i-pill"/></svg><span>Medicine</span></button>
+      <button role="tab" data-view="inbox" aria-selected="false"><svg><use href="#i-inbox"/></svg><span>Inbox</span><b class="tab-badge" id="tab-badge" hidden></b></button>
       <button role="tab" data-view="proof" aria-selected="false"><svg><use href="#i-proof"/></svg><span>Proof</span></button>
     </nav>
     <div class="side-zeesoo">Powered by <b>Zeesoo</b><span>Land. People. Health.</span></div>
@@ -226,6 +229,32 @@
         <button class="trail" id="s-trail"></button>
       </section>
 
+      <!-- 5 INBOX: Guardian Operations - approvals and SMS (simulated) -->
+      <section class="view view-inbox" id="view-inbox" aria-label="Guardian Operations" hidden>
+        <div class="view-head"><h1>Guardian Operations</h1><span class="muted" id="o-name"></span></div>
+        <div class="ops-note"><svg class="ic"><use href="#i-alert"/></svg><span><b>SIMULATED - no real SMS leaves this page.</b> <span>Guardian suggests; a person approves.</span></span></div>
+        <div class="ops-grid">
+          <div class="card ops-approvals">
+            <div class="card-title"><svg class="ic"><use href="#i-inbox"/></svg>Waiting for approval <span id="o-count"></span></div>
+            <div id="o-waiting"></div>
+            <div class="card-title second"><svg class="ic"><use href="#i-check"/></svg>Decided</div>
+            <div id="o-done"></div>
+          </div>
+          <div class="card ops-sms">
+            <div class="card-title"><svg class="ic"><use href="#i-signal"/></svg>SMS to the nurse on duty</div>
+            <div class="ops-controls">
+              <div class="seg" id="o-lang" role="group" aria-label="The nurse's language">
+                <button data-lang="en" aria-pressed="true">EN</button><button data-lang="sn" aria-pressed="false">SN</button><button data-lang="nd" aria-pressed="false">ND</button>
+              </div>
+              <button class="signal-btn" id="o-signal" type="button" aria-pressed="true"></button>
+            </div>
+            <div class="muted small">Texts go in the nurse's language. Shona and isiNdebele lines are drafts until a speaker checks them. With no signal, texts wait and go when it is back.</div>
+            <div class="ops-sum" id="o-sum"></div>
+            <ol class="sms-log" id="o-log"></ol>
+          </div>
+        </div>
+      </section>
+
       <!-- 5 + 6 PROOF: cold chain record, never crashes -->
       <section class="view view-proof" id="view-proof" aria-label="Proof" hidden>
         <div class="seg proof-seg" role="group" aria-label="Which proof">
@@ -357,6 +386,7 @@
 <script src="replay/sunbird.js"></script>
 <script src="js/intro.js"></script>
 <script src="js/predict.js"></script>
+<script src="js/ops.js"></script>
 <script src="js/zee.js"></script>
 <script src="js/app.js"></script>
 <script src="js/i18n.js"></script>

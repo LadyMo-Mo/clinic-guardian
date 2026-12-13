@@ -43,7 +43,7 @@ suppliers and the district are simulated; the brain, the power triage, the
 alarms, the ledger, the alarm service restart, the pack checks and the
 latency measurements are real code doing real work.
 
-> Status: layers 1, 2 and 3, and layer 4 in progress (Night Audit, the opening, About and Zee the guide done; failure prediction, approvals and SMS, and Medicine Bridge next). Host build and all tests pass on Linux. On 13 Dec 2026
+> Status: layers 1, 2 and 3, and layer 4 in progress (Night Audit, the opening, About, Zee the guide, failure prediction, and approvals and SMS done; Medicine Bridge next). Host build and all tests pass on Linux. On 13 Dec 2026
 > Mo ran it on QNX 8.0 in QEMU (software emulation, no KVM): the full night ran,
 > the alarm service came back from SIGKILL with no alarm lost, and the ledger
 > checked intact - see [Testing status](#testing-status) and
@@ -109,7 +109,13 @@ latency measurements are real code doing real work.
 - a **fridge forecast** (layer 4): an estimate of how long each fridge has
   before it leaves its safe range, with a range and a confidence, labelled
   Estimate everywhere and checked against every recorded night -
-  [details](#fridge-forecast).
+  [details](#fridge-forecast),
+- **Guardian Operations** (the Inbox screen): the guardian suggests the next
+  step that needs someone outside the clinic (call the fridge technician,
+  order more oxytocin, report a suspect pack) and a person approves or
+  dismisses each one; every alarm also goes to the nurse on duty as an SMS in
+  her language, with a simulated phone signal and a waiting queue. All
+  SIMULATED: no real SMS leaves the page - [details](#guardian-operations).
 
 Everything on the dashboard is labelled SIMULATED. The demo is set in a
 **simulated rural health network in Chiweshe, Mazowe District, Zimbabwe**,
@@ -727,9 +733,57 @@ short 15-minute TREND alarm), `src/cg_status.c` (status JSON) and
 `src/cg_http.c` (`/api/status`) - so in live mode it runs on the guardian's
 own readings, and in replay mode on the recorded nights.
 
-Tests: `tests/test_layer4.js` (33 checks: the line fit, each fridge state,
+Tests: `tests/test_layer4.js` (the line fit, each fridge state,
 noisy readings, the five recorded nights and the backtest) and the dashboard
 checks for the card, the Medicine line and Zee.
+
+## Guardian Operations
+
+The guardian sees problems first, but some fixes need a person outside the
+clinic: the fridge technician, the district medical stores, the district
+pharmacist. The Inbox screen (`dashboard/js/ops.js`) does two things, both
+**SIMULATED - no real SMS leaves the page**.
+
+**1. Approvals: Guardian suggests; a person approves.** From the alarms (and
+the fridge forecast) the guardian writes the message it would send, shows it
+in full, and waits. The nurse taps Approve and send or Dismiss. Nothing goes
+out without that tap. What it suggests:
+
+| Problem | Suggestion | To (a role, fictional, no numbers) |
+| --- | --- | --- |
+| fridge running but not cooling (alarm or forecast), broken thermometer | Call the fridge technician | Fridge technician |
+| vaccine fridge critically too warm or too cold, vaccines may have frozen | Tell the immunisation officer | District immunisation officer |
+| a medicine at or below its reorder level | Order more (back up to its full level) | District medical stores |
+| a pack failed the authenticity check, expired stock | Report it / arrange the return | District pharmacist |
+| mains power off, battery low | Tell the district health officer | District health officer |
+| oxygen purity falling | Call the oxygen technician | Oxygen technician |
+
+Each suggestion has a stable name (where it came from + what), so one
+problem gives one suggestion, and a decision sticks while the problem lasts.
+The most urgent come first. On the five recorded nights the guardian makes
+16 suggestions (none on the normal night).
+
+**2. SMS to the nurse on duty, in her language.** Every alarm, and every
+alarm that gets worse, becomes a short text: the clinic, the time, ACT NOW /
+CHECK / STILL NOT FIXED, and the alarm's own words, in English, Shona or
+isiNdebele (the Shona and isiNdebele lines are drafts until a speaker checks
+them). Texts are kept in the plain GSM character set (8 °C is written 8C),
+so they fit 160 characters a message; the screen shows how many SMS each one
+takes. 32 texts on the five recorded nights, each one SMS.
+Switch the **phone signal** off and new texts wait in a queue; switch it on
+and they go, each marked how many minutes late it was. Approved messages go
+through the same queue.
+
+QNX files: none new yet. The suggestions and texts are built from what the
+guardian already serves - the alarms and events from `src/cg_alarm.c` and
+`src/cg_brain.c`, the medicine store from `src/cg_meds.c`, all through
+`src/cg_status.c` and `/api/status` (`src/cg_http.c`). On a real device the
+SMS would be one more output of the alarm manager (`cg_alarm.*` already has
+pluggable outputs) behind a GSM modem; that is not built.
+
+Tests: `tests/test_layer4.js` (SMS size rules, the three languages, the
+queue, every suggestion on every recorded night, approve and dismiss) and
+the dashboard checks for the Inbox screen.
 
 ## Project layout
 
@@ -790,7 +844,7 @@ scripts/            demo helpers
   expiry, movement records, forged notes, the outbreak rule, the planner,
   network vs alone, determinism), the ledger tamper test, a status server test
   over real HTTP, a Night Audit run (all 12 self-tests, results sealed), and
-  429 dashboard checks in node (replay files, the full
+  445 dashboard checks in node (replay files, the full
   night story, the triage cut, headline / eye / tiles always agreeing,
   medicine badges matching their days left on every recorded frame, the
   district month, the kill test, the sealed record and its tamper check, the
@@ -801,8 +855,10 @@ scripts/            demo helpers
   in the state, medical questions refused, the voice note, a Shona and
   isiNdebele line for every line Zee says, and the QNX results beside Linux
   with their emulated labels, the fridge forecast card and Zee's forecast
-  answers), 33 layer 4 checks (the fridge forecast on hand-made readings and
-  all five recorded nights, with its backtest). The layer 3 tests and a full
+  answers, and the Inbox screen: approve, dismiss, the signal queue), 68
+  layer 4 checks (the fridge forecast on hand-made readings and all five
+  recorded nights, with its backtest; the SMS size rules, texts in three
+  languages, the queue and every suggestion on every recorded night). The layer 3 tests and a full
   night also run clean under AddressSanitizer and UndefinedBehaviorSanitizer.
 - **Checked in a browser:** the published site in a cloud browser, at phone
   width (all five screens, both Proof tabs and the check page) and at
@@ -840,7 +896,7 @@ already there:
   stock and use (it is one program simulating five clinics today)
 - QNX resource manager (`/dev/guardian`) and `name_attach` so dashboards and other processes connect over message passing
 - donor storage proof built on the ledger's hourly readings
-- offline SMS alerts and sync, spoken alerts in local languages
+- real SMS through a GSM modem on the device (the Inbox simulates it today), spoken alerts in local languages
 - Guardian-in-a-box for mobile clinics
 
 ## Licence

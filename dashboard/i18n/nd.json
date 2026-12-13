@@ -1752,6 +1752,241 @@
    "en": "now",
    "nd": "khathesi",
    "checked": false
+  },
+  {
+   "en": "Inbox",
+   "nd": "Imilayezo",
+   "checked": false
+  },
+  {
+   "en": "Guardian Operations",
+   "nd": "Imisebenzi yeGuardian",
+   "checked": false
+  },
+  {
+   "en": "SIMULATED - no real SMS leaves this page.",
+   "nd": "KULINGISWA - akukho SMS yeqiniso ephuma kulelikhasi.",
+   "checked": false
+  },
+  {
+   "en": "Guardian suggests; a person approves.",
+   "nd": "IGuardian iyaphakamisa; umuntu uyavuma.",
+   "checked": false
+  },
+  {
+   "en": "Waiting for approval",
+   "nd": "Kulindele ukuvunyelwa",
+   "checked": false
+  },
+  {
+   "en": "Decided",
+   "nd": "Sekunqunyiwe",
+   "checked": false
+  },
+  {
+   "en": "SMS to the nurse on duty",
+   "nd": "I-SMS kumongikazi osemsebenzini",
+   "checked": false
+  },
+  {
+   "en": "Texts go in the nurse's language. Shona and isiNdebele lines are drafts until a speaker checks them. With no signal, texts wait and go when it is back.",
+   "nd": "Imilayezo ihamba ngolimi lukamongikazi. Imitsho yesiShona leyesiNdebele iyizilingo kuze kube yisikhulumi siyihlole. Nxa kungela network, imilayezo iyalinda ihambe nxa isibuyile.",
+   "checked": false
+  },
+  {
+   "en": "To:",
+   "nd": "Ku:",
+   "checked": false
+  },
+  {
+   "en": "(fictional)",
+   "nd": "(akusiko kweqiniso)",
+   "checked": false
+  },
+  {
+   "en": "Message in English",
+   "nd": "Umlayezo ungesiNgisi",
+   "checked": false
+  },
+  {
+   "en": "Approve and send",
+   "nd": "Vuma uthumele",
+   "checked": false
+  },
+  {
+   "en": "Dismiss",
+   "nd": "Yekela",
+   "checked": false
+  },
+  {
+   "en": "Nothing waiting. The guardian has nothing to ask anyone outside the clinic right now.",
+   "nd": "Akukho okulindileyo. IGuardian ayilalutho lokucela kumuntu ongaphandle kwekliniki khathesi.",
+   "checked": false
+  },
+  {
+   "en": "Dismissed",
+   "nd": "Kuyekiwe",
+   "checked": false
+  },
+  {
+   "en": "Approved",
+   "nd": "Kuvunyiwe",
+   "checked": false
+  },
+  {
+   "en": "No decisions yet.",
+   "nd": "Akukho okunqunyiweyo khathesi.",
+   "checked": false
+  },
+  {
+   "en": "Phone signal on",
+   "nd": "I-network ikhona",
+   "checked": false
+  },
+  {
+   "en": "No phone signal",
+   "nd": "Akukho network",
+   "checked": false
+  },
+  {
+   "en": "{n} sent ({m} SMS)",
+   "nd": "{n} ithunyelwe ({m} SMS)",
+   "checked": false
+  },
+  {
+   "en": "{n} waiting for signal",
+   "nd": "{n} ilindele i-network",
+   "checked": false
+  },
+  {
+   "en": "{n} sent late, worst {m} min",
+   "nd": "{n} ithunyelwe isephuzile, okubi kakhulu {m} min",
+   "checked": false
+  },
+  {
+   "en": "Waiting for signal",
+   "nd": "Ilindele i-network",
+   "checked": false
+  },
+  {
+   "en": "Sent {n} min late",
+   "nd": "Ithunyelwe isephuzile ngo-{n} min",
+   "checked": false
+  },
+  {
+   "en": "Sent",
+   "nd": "Ithunyelwe",
+   "checked": false
+  },
+  {
+   "en": "{n} SMS, {m} characters",
+   "nd": "{n} SMS, izinhlamvu ezingu-{m}",
+   "checked": false
+  },
+  {
+   "en": "No texts yet tonight.",
+   "nd": "Akukho milayezo ebusuku lobu khathesi.",
+   "checked": false
+  },
+  {
+   "en": "Call the fridge technician",
+   "nd": "Biza ingcitshi yamafriji",
+   "checked": false
+  },
+  {
+   "en": "Tell the immunisation officer",
+   "nd": "Tshela isikhulu sokugomela",
+   "checked": false
+  },
+  {
+   "en": "Report a suspect pack",
+   "nd": "Bika iphakethe elisolakalayo",
+   "checked": false
+  },
+  {
+   "en": "Arrange the return of expired stock",
+   "nd": "Hlela ukubuyiselwa kwemithi esiphelelwe yisikhathi",
+   "checked": false
+  },
+  {
+   "en": "Tell the district health officer",
+   "nd": "Tshela isikhulu sezempilo sesiqiwu",
+   "checked": false
+  },
+  {
+   "en": "Call the oxygen technician",
+   "nd": "Biza ingcitshi ye-oxygen",
+   "checked": false
+  },
+  {
+   "en": "Order more {x}",
+   "nd": "Odela okunye {x}",
+   "checked": false
+  },
+  {
+   "en": "Running low: {x} ({n} left)",
+   "nd": "{x} isiphela ({n} esele)",
+   "checked": false
+  },
+  {
+   "en": "Fridge forecast: may pass {n} °C in about {x}",
+   "nd": "Isilinganiso sefriji: ingadlula {n} °C kungakapheli {x}",
+   "checked": false
+  },
+  {
+   "en": "Nurse on duty",
+   "nd": "Umongikazi osemsebenzini",
+   "checked": false
+  },
+  {
+   "en": "Fridge technician",
+   "nd": "Ingcitshi yamafriji",
+   "checked": false
+  },
+  {
+   "en": "District medical stores",
+   "nd": "Isitolo semithi sesiqiwu",
+   "checked": false
+  },
+  {
+   "en": "District pharmacist",
+   "nd": "Usokhemisi wesiqiwu",
+   "checked": false
+  },
+  {
+   "en": "District health officer",
+   "nd": "Isikhulu sezempilo sesiqiwu",
+   "checked": false
+  },
+  {
+   "en": "District immunisation officer",
+   "nd": "Isikhulu sokugomela sesiqiwu",
+   "checked": false
+  },
+  {
+   "en": "Oxygen technician",
+   "nd": "Ingcitshi ye-oxygen",
+   "checked": false
+  },
+  {
+   "en": "ACT NOW",
+   "nd": "YENZA KHATHESI",
+   "checked": false
+  },
+  {
+   "en": "CHECK",
+   "nd": "HLOLA",
+   "checked": false
+  },
+  {
+   "en": "STILL NOT FIXED",
+   "nd": "AKUKALUNGISWA",
+   "checked": false
+  },
+  {
+   "en": "Simulated alert",
+   "nd": "Isexwayiso sokulingisa",
+   "checked": false
   }
  ]
 }

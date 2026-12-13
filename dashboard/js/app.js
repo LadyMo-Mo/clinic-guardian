@@ -6,6 +6,9 @@
  *   Power    - the clinic in 3D at night, what the guardian keeps on
  *   District - five fictional clinics in Chiweshe over a simulated month
  *   Medicine - the store: expiry, stock, pack checks, cold storage
+ *   Inbox    - Guardian Operations: what the guardian suggests (a person
+ *              approves each one) and the SMS log to the nurse, with a
+ *              simulated phone signal and queue (js/ops.js). SIMULATED.
  *   (Clinic and Medicine also show the fridge forecast: an ESTIMATE of how
  *   long each fridge has before it leaves its safe range, from js/predict.js)
  *   Proof    - the sealed 30-day cold chain record (with a QR code that opens
@@ -15,7 +18,7 @@
  * plays recorded runs (replay/*.js) with no backend, so the page also works
  * as a public demo.
  *
- * URL options: ?mode=live|replay &view=home|power|district|medicine|proof
+ * URL options: ?mode=live|replay &view=home|power|district|medicine|inbox|proof
  *              &proof=chain|crash|audit &clinic=hornbill &speed=4 &t=0 &paused=1
  *              &day=N &run=alone
  *
@@ -29,7 +32,7 @@
   var C = window.CGCore, SEAL = window.CGSeal, PR = window.CGPredict;
   var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search);
-  var VIEWS = ["home", "power", "district", "medicine", "proof"];
+  var VIEWS = ["home", "power", "district", "medicine", "inbox", "proof"];
   var OLD = { nurse: "home", map: "power", meds: "medicine", latency: "proof" };
 
   var S = {
@@ -50,6 +53,7 @@
     dDay: parseFloat(params.get("day") || "0") || 0,
     dRun: params.get("run") === "alone" ? "without_network" : "with_network",
     dPlaying: false,
+    decisions: {}, gaps: [], nurseLang: null,
     proof: null
   };
   if (OLD[S.view]) S.view = OLD[S.view];
@@ -843,6 +847,114 @@
       '<span class="conf ' + f.confidence + '">Confidence ' + f.confidence + "</span></div>";
   }
 
+  /* ---------------- 5 Guardian Operations: approvals + SMS (simulated) ---------------- */
+
+  var OPS = window.CGOps;
+  var LANG_NAMES = { en: "English", sn: "Shona", nd: "isiNdebele" };
+
+  function nurseLang() {
+    if (!S.nurseLang) S.nurseLang = (window.CGI18n && window.CGI18n.lang) || "en";
+    return S.nurseLang;
+  }
+  /* the nurse's language file, loaded once; English until it arrives */
+  function nurseTr(lang) {
+    if (lang === "en" || !window.CGI18n) return null;
+    S.opsDict = S.opsDict || {};
+    if (S.opsDict[lang]) return S.opsDict[lang] === "none" ? null : function (s) { return window.CGI18n.tr(S.opsDict[lang], s); };
+    if (S.opsDict[lang] === undefined && window.CGI18n.load) {
+      S.opsDict[lang] = null;
+      window.CGI18n.load(lang).then(function (d) { S.opsDict[lang] = window.CGI18n.compile(d, lang); render(); })
+        .catch(function () { S.opsDict[lang] = "none"; });
+    }
+    return null;
+  }
+  function opsNow() { var st = currentStatus(); return st ? st.sim_minute : 0; }
+  /* decisions made later in a replay than where it now stands don't count yet */
+  function opsDecisions(now) {
+    var d = {};
+    Object.keys(S.decisions || {}).forEach(function (k) { if (S.decisions[k].minute <= now) d[k] = S.decisions[k]; });
+    return d;
+  }
+  function opsState() {
+    var st = currentStatus();
+    if (!OPS || !st) return null;
+    var now = st.sim_minute, lang = nurseLang();
+    var dec = opsDecisions(now);
+    var box = OPS.inbox(OPS.proposals(st, forecastsNow()), dec);
+    var texts = OPS.nurseTexts(currentEvents(), st.clinic.name, lang, nurseTr(lang)).concat(OPS.approvedTexts(dec));
+    var log = OPS.deliver(texts, S.gaps, now).sort(function (a, b) { return b.minute - a.minute || (a.id < b.id ? 1 : -1); });
+    return { st: st, now: now, lang: lang, box: box, log: log, sum: OPS.summary(log), signal: OPS.signalOn(S.gaps) };
+  }
+  function smsStatus(m) {
+    if (m.status === "waiting") return '<span class="tag wait">Waiting for signal</span>';
+    if (m.status === "sent_late") return '<span class="tag late">Sent ' + m.late + " min late</span>";
+    return '<span class="tag ok">Sent</span>';
+  }
+  function smsBody(text) { return esc(text).replace(/\n/g, "<br>"); }
+
+  function renderTabBadge() {
+    var b = $("tab-badge");
+    if (!b) return;
+    var o = opsState(), n = o ? o.box.waiting.length : 0;
+    b.hidden = !n;
+    if (b.dataset.n !== String(n)) { b.dataset.n = String(n); b.textContent = String(n); }
+  }
+
+  function renderInbox() {
+    var o = opsState();
+    if (!o) return;
+    setHtml("o-name", simName(o.st.clinic.name) + " · " + esc(o.st.clock));
+    var w = o.box.waiting;
+    setHtml("o-count", w.length ? '<span class="count">' + w.length + "</span>" : "");
+    setHtml("o-waiting", w.map(function (p) {
+      var lvl = p.severity === "CRITICAL" ? "red" : "amber";
+      return '<article class="prop ' + lvl + '"><div class="prop-top">' + icon(lvl === "red" ? "bang" : "alert") + "<b>" + esc(p.title) + "</b></div>" +
+        '<div class="prop-why">' + esc(p.why) + "</div>" +
+        '<div class="prop-to"><span>To:</span> <span>' + esc(p.role) + '</span> <span class="simtag">(fictional)</span></div>' +
+        '<div class="prop-msg" translate="no">' + esc(p.body) + "</div>" +
+        '<div class="prop-meta"><span>Message in English</span> · <span>' + p.segments + " SMS</span></div>" +
+        '<div class="prop-act"><button class="btn-approve" data-act="approve" data-id="' + esc(p.id) + '">' + icon("check") + "<span>Approve and send</span></button>" +
+        '<button class="btn-dismiss" data-act="dismiss" data-id="' + esc(p.id) + '">Dismiss</button></div></article>';
+    }).join("") || '<div class="prop-none">' + icon("shieldok") + "<span>Nothing waiting. The guardian has nothing to ask anyone outside the clinic right now.</span></div>");
+    var sent = {};
+    o.log.forEach(function (m) { if (m.kind === "approved") sent[m.id.slice(1)] = m; });
+    setHtml("o-done", o.box.done.map(function (d) {
+      var m = sent[d.p.id];
+      var how = d.state === "dismissed" ? '<span class="tag dim">Dismissed</span>' : m ? smsStatus(m) : '<span class="tag ok">Approved</span>';
+      return '<div class="done-row ' + d.state + '"><time>' + esc(d.clock) + "</time><span>" + esc(d.p.title) + "</span>" + how + "</div>";
+    }).join("") || '<div class="muted small">No decisions yet.</div>');
+
+    document.querySelectorAll("#o-lang button").forEach(function (b) {
+      b.setAttribute("aria-pressed", b.dataset.lang === o.lang ? "true" : "false");
+    });
+    var sig = $("o-signal");
+    sig.setAttribute("aria-pressed", o.signal ? "true" : "false");
+    setHtml("o-signal", icon("signal") + "<span>" + (o.signal ? "Phone signal on" : "No phone signal") + "</span>");
+    var s = o.sum;
+    setHtml("o-sum", "<span>" + s.sent + " sent (" + s.segments + " SMS)</span> · <span>" + s.waiting + " waiting for signal</span>" +
+      (s.late ? " · <span>" + s.late + " sent late, worst " + s.worstLate + " min</span>" : ""));
+    setHtml("o-log", o.log.slice(0, 40).map(function (m) {
+      return '<li class="sms ' + m.status + (m.kind === "approved" ? " out" : "") + '"><div class="sms-top"><time>' + esc(m.clock) + '</time><span class="sms-to"><span>To:</span> <span>' +
+        esc(m.role) + "</span></span>" + smsStatus(m) + "</div>" +
+        '<div class="sms-body" translate="no">' + smsBody(m.body) + "</div>" +
+        '<div class="sms-meta"><span translate="no">' + esc(m.lang.toUpperCase()) + "</span> · <span>" + m.segments + " SMS, " + m.chars + " characters</span></div></li>";
+    }).join("") || '<li class="sms-none muted">No texts yet tonight.</li>');
+  }
+
+  function opsAct(act, id) {
+    var o = opsState();
+    if (!o) return;
+    var p = o.box.waiting.filter(function (x) { return x.id === id; })[0];
+    if (!p) return;
+    S.decisions = OPS.decide(opsDecisions(o.now), p, act === "approve" ? "approved" : "dismissed", o.now, o.st.clock);
+    render();
+  }
+  function opsSignal() {
+    S.gaps = OPS.setSignal(S.gaps, !OPS.signalOn(S.gaps), opsNow());
+    render();
+  }
+  function opsReset() { S.decisions = {}; S.gaps = []; }
+
   /* ---------------- 6 cold chain proof ---------------- */
 
   function prepareProof() {
@@ -1239,15 +1351,16 @@
   }
 
   function togglePlay() {
-    if (!S.playing && S.t >= selectedLen()) { S.t = 0; S.acked = {}; S.prevPower = null; }
+    if (!S.playing && S.t >= selectedLen()) { S.t = 0; S.acked = {}; S.prevPower = null; opsReset(); }
     S.playing = !S.playing;
     render();
   }
 
   function selectClinic(id, restart) {
     if (!S.clinics[id]) return;
+    if (id !== S.selected) opsReset();
     S.selected = id;
-    if (restart) { S.t = 0; S.acked = {}; S.playing = true; }
+    if (restart) { S.t = 0; S.acked = {}; S.playing = true; opsReset(); }
     else S.t = Math.min(S.t, selectedLen());
     S.prevPower = null;
     S.cutUntil = {};
@@ -1283,7 +1396,9 @@
     else if (S.view === "power") renderPower();
     else if (S.view === "district") renderDistrict();
     else if (S.view === "medicine") renderMedicine();
+    else if (S.view === "inbox") renderInbox();
     else if (S.view === "proof") renderProof();
+    renderTabBadge();
     if (S.mode === "replay") syncPlayer();
   }
 
@@ -1358,6 +1473,13 @@
     document.querySelectorAll(".proof-seg button").forEach(function (b) {
       b.addEventListener("click", function () { S.proofTab = b.dataset.proof; RACE.key = ""; render(); });
     });
+    $("view-inbox").addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-act]");
+      if (b) opsAct(b.dataset.act, b.dataset.id);
+      var l = e.target.closest("#o-lang button");
+      if (l) { S.nurseLang = l.dataset.lang; render(); }
+      if (e.target.closest("#o-signal")) opsSignal();
+    });
     $("s-trail").addEventListener("click", function () { S.proofTab = "chain"; showView("proof"); });
     $("h-audit").addEventListener("click", function () { S.proofTab = "audit"; showView("proof"); });
     $("view-proof").addEventListener("click", function (e) {
@@ -1400,7 +1522,7 @@
         var id = fullNightId();
         if (S.mode === "replay" && id) {
           S.playing = false;
-          if (S.selected !== id) { S.selected = id; S.cutUntil = {}; }
+          if (S.selected !== id) { S.selected = id; S.cutUntil = {}; opsReset(); }
           if (typeof o.t === "number") { S.t = o.t; S.acked = {}; }
           S.prevPower = null;
         }
@@ -1440,7 +1562,7 @@
   }
 
   // for the tests: the parts that decide what the screens say
-  window.CGApp = { clinicState: clinicState, medExpiry: medExpiry, expiryLevel: expiryLevel, state: S, show: showView };
+  window.CGApp = { clinicState: clinicState, medExpiry: medExpiry, expiryLevel: expiryLevel, state: S, show: showView, ops: opsState };
 
   start();
 })();

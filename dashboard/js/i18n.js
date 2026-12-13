@@ -170,6 +170,7 @@
   }
 
   api.setLang = setLang;
+  api.load = load;
   api.translateTree = translateTree;
 
   // in a browser: read the choice, load its file, switch the page

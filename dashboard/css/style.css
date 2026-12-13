@@ -52,7 +52,7 @@ code { font-family: var(--mono); font-size: 0.9em; }
 .side-brand, .side-zeesoo { display: none; }
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: repeat(6, 1fr);
   height: calc(var(--tabs-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: rgba(6, 13, 19, 0.88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
@@ -453,7 +453,7 @@ table.cover td.red { background: rgba(255, 95, 95, 0.18); color: var(--red); }
 .st-credit a { color: var(--text); }
 
 /* ---------- 4 medicine store ---------- */
-.view-medicine { display: grid; gap: 12px; }
+.view-medicine, .view-inbox { display: grid; gap: 12px; }
 .view-head { display: flex; flex-direction: column; gap: 2px; }
 .view-head .muted { font-size: 0.85rem; }
 .med-grid { display: grid; gap: 12px; }
@@ -1076,3 +1076,63 @@ body.zee-touring.has-player main { padding-bottom: calc(46vh + 20px); }
 .cold-fc { margin-top: 4px; font-size: 0.78rem; color: var(--amber); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .cold-fc .est-tag { margin-left: 0; }
 .cold-fc.freezing { color: var(--teal); }
+
+/* ---------- Guardian Operations: approvals inbox + SMS (layer 4, step 5) ---------- */
+.tabs button { position: relative; }
+.tab-badge { position: absolute; top: 7px; left: calc(50% + 6px); min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px;
+  background: var(--amber); color: #1a1205; font-size: 0.64rem; font-weight: 800; line-height: 17px; text-align: center;
+  box-shadow: 0 0 0 2px rgba(6, 13, 19, 0.9); }
+.ops-note { display: flex; gap: 10px; align-items: flex-start; padding: 11px 13px; border-radius: 12px; font-size: 0.84rem; line-height: 1.4;
+  color: var(--amber); background: rgba(245, 165, 36, 0.08); border: 1px solid rgba(245, 165, 36, 0.28); }
+.ops-note .ic { margin-top: 1px; }
+.ops-note span span { color: var(--text); }
+.ops-grid { display: grid; gap: 12px; }
+.count { display: inline-block; min-width: 20px; padding: 1px 7px; border-radius: 999px; background: var(--amber); color: #1a1205;
+  font-size: 0.7rem; letter-spacing: 0; text-align: center; }
+.prop { padding: 13px; border-radius: 14px; border: 1px solid rgba(245, 165, 36, 0.45);
+  background: linear-gradient(180deg, rgba(70, 45, 8, 0.45), rgba(24, 18, 8, 0.6)); display: grid; gap: 8px; }
+.prop + .prop { margin-top: 10px; }
+.prop.red { border-color: rgba(255, 95, 95, 0.6); background: linear-gradient(180deg, rgba(80, 18, 22, 0.55), rgba(30, 10, 14, 0.7)); }
+.prop-top { display: flex; gap: 8px; align-items: center; font-size: 0.98rem; }
+.prop.amber .prop-top .ic { color: var(--amber); }
+.prop.red .prop-top .ic { color: var(--red); }
+.prop-why { font-size: 0.84rem; color: var(--text); opacity: 0.92; }
+.prop-to { font-size: 0.78rem; color: var(--muted); }
+.prop-msg { font-size: 0.82rem; line-height: 1.45; padding: 10px 12px; border-radius: 12px 12px 12px 4px;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); color: var(--text); }
+.prop-meta { font-size: 0.72rem; color: var(--muted); }
+.prop-act { display: flex; gap: 8px; flex-wrap: wrap; }
+.prop-act button { display: inline-flex; align-items: center; gap: 7px; padding: 10px 15px; border-radius: 999px; font-weight: 700; font-size: 0.86rem; }
+.btn-approve { border: 0; background: var(--green); color: #032119; box-shadow: 0 6px 18px rgba(46, 230, 176, 0.25); }
+.btn-approve .ic { width: 16px; height: 16px; }
+.btn-dismiss { border: 1px solid var(--line2); background: rgba(255, 255, 255, 0.03); color: var(--muted); }
+.prop-none { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 0.86rem; padding: 6px 2px; }
+.prop-none .ic { color: var(--green); width: 22px; height: 22px; }
+.done-row { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; align-items: center; font-size: 0.82rem; padding: 6px 0;
+  border-top: 1px solid var(--line); }
+.done-row:first-child { border-top: 0; }
+.done-row time, .sms-top time { font-family: var(--mono); color: var(--muted); font-size: 0.74rem; }
+.done-row.dismissed span:not(.tag) { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(141, 158, 171, 0.5); }
+.tag.wait { color: #1a1205; background: var(--amber); }
+.tag.late { color: var(--amber); background: rgba(245, 165, 36, 0.14); }
+.tag.dim { color: var(--muted); background: rgba(255, 255, 255, 0.06); }
+.ops-controls { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 8px; }
+.signal-btn { display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border-radius: 999px; font-size: 0.82rem; font-weight: 700;
+  border: 1px solid rgba(46, 230, 176, 0.4); background: rgba(46, 230, 176, 0.1); color: var(--green); }
+.signal-btn[aria-pressed="false"] { border-color: rgba(245, 165, 36, 0.55); background: rgba(245, 165, 36, 0.12); color: var(--amber); }
+.signal-btn[aria-pressed="false"] .ic { opacity: 0.45; }
+.ops-sum { margin: 10px 0 4px; font-size: 0.8rem; color: var(--text); }
+.sms-log { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 10px; }
+.sms { display: grid; gap: 6px; }
+.sms-top { display: flex; gap: 8px; align-items: center; font-size: 0.78rem; }
+.sms-to { flex: 1; min-width: 0; color: var(--muted); }
+.sms-body { justify-self: start; max-width: 100%; font-size: 0.84rem; line-height: 1.42; padding: 9px 12px; border-radius: 14px 14px 14px 4px;
+  background: rgba(72, 198, 220, 0.10); border: 1px solid rgba(72, 198, 220, 0.25); }
+.sms.out .sms-body { justify-self: end; border-radius: 14px 14px 4px 14px; background: rgba(46, 230, 176, 0.10); border-color: rgba(46, 230, 176, 0.28); }
+.sms.waiting .sms-body { opacity: 0.7; border-style: dashed; }
+.sms-meta { font-size: 0.7rem; color: var(--faint); }
+.sms.out .sms-meta { justify-self: end; }
+.sms-none { font-size: 0.84rem; }
+@media (min-width: 860px) {
+  .ops-grid { grid-template-columns: 1.1fr 1fr; align-items: start; }
+}
