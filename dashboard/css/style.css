@@ -701,7 +701,9 @@ body[data-view="district"].has-player, body[data-view="proof"].has-player { padd
   body[data-view="district"].has-player main, body[data-view="proof"].has-player main { padding-bottom: 18px; }
 
   .view-home { grid-template-columns: 330px minmax(0, 1fr) 330px;
-    grid-template-areas: "stats stats stats" "eye live alerts" "trend levels events" "insight insight insight" "audit audit audit"; }
+    grid-template-areas: "stats stats stats" "eye live alerts" "trend levels events" "insight insight insight" "fc fc fc" "audit audit audit"; }
+  .ov-forecast { grid-area: fc; }
+  .ov-forecast .fc-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .audit-card { grid-area: audit; }
   .ov-stats { display: grid; grid-area: stats; grid-template-columns: repeat(4, 1fr); gap: 12px; }
   .ov-live { display: block; grid-area: live; padding: 10px; }
@@ -1043,3 +1045,34 @@ body.zee-touring.has-player main { padding-bottom: calc(46vh + 20px); }
 .qr-row span { color: var(--muted); }
 .qr-row b { text-align: right; font-weight: 600; }
 @media (min-width: 1100px) { .qr-list { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- fridge forecast (an estimate, never a level) ---------- */
+.ov-forecast:empty { display: none; }
+.est-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--teal); border: 1px dashed rgba(72, 198, 220, 0.55); background: rgba(72, 198, 220, 0.06); vertical-align: middle; }
+.fc { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.02); margin-top: 8px; font-size: 0.86rem; }
+.fc .ic { width: 16px; height: 16px; color: var(--teal); flex: none; }
+.fc.ok .fc-state { color: var(--muted); margin-left: auto; text-align: right; }
+.fc.warn { display: block; border-color: rgba(245, 165, 36, 0.35); background: linear-gradient(180deg, rgba(245, 165, 36, 0.07), rgba(245, 165, 36, 0.02)); }
+.fc.warn.freezing { border-color: rgba(72, 198, 220, 0.4); background: linear-gradient(180deg, rgba(72, 198, 220, 0.08), rgba(72, 198, 220, 0.02)); }
+.fc-top { display: flex; align-items: center; gap: 8px; }
+.fc-top .conf { margin-left: auto; }
+.conf { font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line2); color: var(--muted); white-space: nowrap; }
+.conf.high { color: var(--green); border-color: rgba(46, 230, 176, 0.4); }
+.conf.medium { color: var(--amber); border-color: rgba(245, 165, 36, 0.4); }
+.fc-big { margin: 6px 0 4px; }
+.fc-big b { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; color: var(--amber); }
+.fc.freezing .fc-big b { color: var(--teal); }
+.fc-big span { color: var(--muted); }
+.fc-bar { position: relative; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); margin: 8px 0 18px; }
+.fc-band { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: rgba(245, 165, 36, 0.35); }
+.fc.freezing .fc-band { background: rgba(72, 198, 220, 0.35); }
+.fc-best { position: absolute; top: -4px; width: 3px; height: 16px; margin-left: -1px; border-radius: 2px; background: var(--amber); box-shadow: 0 0 8px rgba(245, 165, 36, 0.6); }
+.fc.freezing .fc-best { background: var(--teal); }
+.fc-now { position: absolute; left: 0; top: 11px; font-size: 0.66rem; color: var(--faint); }
+.fc-range, .fc-why { font-size: 0.8rem; color: var(--text); margin-top: 2px; }
+.fc-why { color: var(--muted); }
+.fc-foot { margin: 10px 0 0; line-height: 1.45; }
+.cold-fc { margin-top: 4px; font-size: 0.78rem; color: var(--amber); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cold-fc .est-tag { margin-left: 0; }
+.cold-fc.freezing { color: var(--teal); }

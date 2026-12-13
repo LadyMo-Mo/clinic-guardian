@@ -82,7 +82,7 @@ test: all $(OUT)/test_core $(OUT)/test_layer2 $(OUT)/test_layer3
 	sh tests/test_ledger_tamper.sh $(OUT)
 	sh tests/test_http.sh $(OUT)
 	sh tests/test_audit.sh $(OUT)
-	@if command -v node >/dev/null 2>&1; then node tests/test_dashboard.js; \
+	@if command -v node >/dev/null 2>&1; then node tests/test_dashboard.js && node tests/test_layer4.js; \
 	 else echo "dashboard tests skipped: node not installed"; fi
 
 demo: all

@@ -1576,6 +1576,181 @@
    "en": "Mo's own run on {x}, {y}. In an emulator every step runs in software, so these times are far slower than real hardware and are not clinic-grade figures.",
    "sn": "Zvakamhanyiswa naMo pa{x}, {y}. Mu-emulator nhanho yega yega inoitwa nesoftware, saka nguva idzi dzinonoka zvikuru kupfuura pahardware chaiyo uye hadzisi nhamba dzekiriniki.",
    "checked": false
+  },
+  {
+   "en": "Fridge forecast",
+   "sn": "Kufanofungidzira kwefiriji",
+   "checked": false
+  },
+  {
+   "en": "Estimate",
+   "sn": "Fungidziro",
+   "checked": false
+  },
+  {
+   "en": "Confidence high",
+   "sn": "Chivimbo: chakakwira",
+   "checked": false
+  },
+  {
+   "en": "Confidence medium",
+   "sn": "Chivimbo: chepakati",
+   "checked": false
+  },
+  {
+   "en": "Confidence low",
+   "sn": "Chivimbo: chakaderera",
+   "checked": false
+  },
+  {
+   "en": "until {n} °C",
+   "sn": "kusvika pa{n} °C",
+   "checked": false
+  },
+  {
+   "en": "until below {n} °C",
+   "sn": "kusvika pasi pe{n} °C",
+   "checked": false
+  },
+  {
+   "en": "Range: {x}",
+   "sn": "Pakati pe: {x}",
+   "checked": false
+  },
+  {
+   "en": "no power to the fridge",
+   "sn": "firiji haina magetsi",
+   "checked": false
+  },
+  {
+   "en": "compressor running but not cooling",
+   "sn": "compressor iri kushanda asi haisi kutonhodza",
+   "checked": false
+  },
+  {
+   "en": "door open",
+   "sn": "musuwo wakavhurika",
+   "checked": false
+  },
+  {
+   "en": "compressor will not stop",
+   "sn": "compressor iri kuramba ichishanda",
+   "checked": false
+  },
+  {
+   "en": "warming {n} °C an hour",
+   "sn": "iri kudziya {n} °C paawa",
+   "checked": false
+  },
+  {
+   "en": "cooling {n} °C an hour",
+   "sn": "iri kutonhora {n} °C paawa",
+   "checked": false
+  },
+  {
+   "en": "From {n} readings over the last {m} min, if nothing changes.",
+   "sn": "Kubva pazviverengwa {n} mumaminitsi {m} apfuura, kana pasina chinochinja.",
+   "checked": false
+  },
+  {
+   "en": "A straight-line estimate from the guardian's own readings, not a promise.",
+   "sn": "Fungidziro yemutsetse wakatwasuka kubva pazviverengwa zveGuardian, kwete vimbiso.",
+   "checked": false
+  },
+  {
+   "en": "Checked on the {n} recorded nights (simulated): {m} of {k} estimates landed inside their range; {j} times things changed first (power back, door closed).",
+   "sn": "Zvakaongororwa pausiku {n} hwakarekodhwa (simulated): fungidziro {m} pa{k} dzakawira mukati mepakati padzo; ka{j} zvinhu zvakachinja kutanga (magetsi adzoka, musuwo wavharwa).",
+   "checked": false
+  },
+  {
+   "en": "Checked on the {n} recorded nights (simulated): {m} of {k} estimates landed inside their range.",
+   "sn": "Zvakaongororwa pausiku {n} hwakarekodhwa (simulated): fungidziro {m} pa{k} dzakawira mukati mepakati padzo.",
+   "checked": false
+  },
+  {
+   "en": "Earliest warning: {x} before the {y} left its range.",
+   "sn": "Yambiro yekutanga: {x} firiji ({y}) isati yabuda mumwero wayo.",
+   "checked": false
+  },
+  {
+   "en": "Outside its safe range now - see the alarm",
+   "sn": "Yabuda mumwero wakachengeteka izvozvi - ona yambiro",
+   "checked": false
+  },
+  {
+   "en": "No power, but not warming yet",
+   "sn": "Hapana magetsi, asi haisati yadziya",
+   "checked": false
+  },
+  {
+   "en": "Cooling normally",
+   "sn": "Iri kutonhodza zvakanaka",
+   "checked": false
+  },
+  {
+   "en": "Resting - its thermostat will start cooling again",
+   "sn": "Yazorora - thermostat yayo ichatanga kutonhodza zvakare",
+   "checked": false
+  },
+  {
+   "en": "Passes {n} °C in about {x}",
+   "sn": "Inopfuura {n} °C mukati me{x}",
+   "checked": false
+  },
+  {
+   "en": "Below {n} °C in about {x}",
+   "sn": "Pasi pe{n} °C mukati me{x}",
+   "checked": false
+  },
+  {
+   "en": "{x}: may pass {n} °C in about {y}",
+   "sn": "{x}: inogona kupfuura {n} °C mukati me{y}",
+   "checked": false
+  },
+  {
+   "en": "{x}: may fall below {n} °C in about {y}",
+   "sn": "{x}: inogona kudzika pasi pe{n} °C mukati me{y}",
+   "checked": false
+  },
+  {
+   "en": "Why it is changing:",
+   "sn": "Sei ichichinja:",
+   "checked": false
+  },
+  {
+   "en": "{x}: already outside its safe range - see the alarm",
+   "sn": "{x}: yatobuda mumwero wakachengeteka - ona yambiro",
+   "checked": false
+  },
+  {
+   "en": "{x}: holding steady, no estimate needed",
+   "sn": "{x}: yakadzikama, hapana fungidziro inodiwa",
+   "checked": false
+  },
+  {
+   "en": "This is an estimate from a straight line, if nothing changes - not a promise.",
+   "sn": "Iyi ifungidziro yemutsetse wakatwasuka, kana pasina chinochinja - kwete vimbiso.",
+   "checked": false
+  },
+  {
+   "en": "On the recorded nights {n} of {m} estimates held.",
+   "sn": "Pausiku hwakarekodhwa fungidziro {n} pa{m} dzakabuda dzakarurama.",
+   "checked": false
+  },
+  {
+   "en": "I have no fridge readings to estimate from right now.",
+   "sn": "Handina zviverengwa zvefiriji zvekufungidzira nazvo izvozvi.",
+   "checked": false
+  },
+  {
+   "en": "How long has the vaccine fridge got?",
+   "sn": "Firiji yemajekiseni yasara nenguva yakareba sei?",
+   "checked": false
+  },
+  {
+   "en": "now",
+   "sn": "izvozvi",
+   "checked": false
   }
  ]
 }

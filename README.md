@@ -105,7 +105,11 @@ latency measurements are real code doing real work.
   and who it is for, the same words as `CLAUDE.md`,
 - **Zee, the guide** (the Zeesoo assistant): a tour of the whole night and
   "Ask Zee", which answers only from what Guardian measures, in English,
-  Shona or isiNdebele - [details](#zee-the-guide).
+  Shona or isiNdebele - [details](#zee-the-guide),
+- a **fridge forecast** (layer 4): an estimate of how long each fridge has
+  before it leaves its safe range, with a range and a confidence, labelled
+  Estimate everywhere and checked against every recorded night -
+  [details](#fridge-forecast).
 
 Everything on the dashboard is labelled SIMULATED. The demo is set in a
 **simulated rural health network in Chiweshe, Mazowe District, Zimbabwe**,
@@ -676,6 +680,57 @@ alert text) and `src/cg_http.c` (the `/api/status` server), so in live mode
 Zee answers from the running guardian, and in replay mode from the recorded
 night.
 
+## Fridge forecast
+
+The alarm tells the nurse a fridge *is* out of range. The forecast tells her,
+hours earlier, how long it has *if nothing changes* - so a technician can be
+called, or the vaccines moved to the other fridge, before anything is
+damaged.
+
+How it works, in plain words (`dashboard/js/predict.js`):
+
+- A fridge whose compressor is **resting** always warms a little. Its own
+  thermostat will start cooling again, so that is normal: no estimate.
+- A fridge whose compressor is **running and still warming** is not keeping
+  up (a gas leak, an open door, a dirty coil). A fridge with **no power**
+  warms until the power comes back. A fridge whose compressor **runs and
+  runs** while falling towards 2 °C is heading for freezing (a stuck
+  thermostat).
+- For those cases it fits a straight line to the latest stretch of readings
+  (up to two hours) and works out when the line crosses the safe limit. The
+  range comes from the fit's own uncertainty, never narrower than -15% / +25%
+  of the best guess, because a straight line is a simple model.
+- Confidence is high when the readings sit close to the line (R² 0.9 or more,
+  8 or more readings over 40 minutes or more), medium or low otherwise.
+- It says nothing more than a day ahead, and nothing once the fridge is
+  already out of range (the guardian's alarm speaks then).
+
+What the screen shows: Home has a Fridge forecast card (time to the limit,
+the range as a bar, the cause, the warming rate, how many readings it used,
+the confidence). Medicine > Cold storage shows the estimate under the fridge.
+Zee answers "How long has the vaccine fridge got?" in English, Shona and
+isiNdebele. Every one of them says **Estimate** and "if nothing changes", and
+an estimate **never changes a level**: the eye, the tiles and the alerts still
+come only from the guardian's alarms.
+
+How good is it? The dashboard checks it against all five recorded nights on
+load and shows the result, measured, not typed in: on the simulated nights
+62 of 65 estimates landed inside their range where the fridge really left it,
+18 more were overtaken by events (the power came back, the door was closed),
+and the earliest warning came 2 h 30 min before the Sunbird vaccine fridge
+left its range (2 h 25 min at Kingfisher).
+The normal night (Weaverbird) gives no estimate at all.
+
+QNX files: none new. The forecast reads the fridge readings and compressor
+state that the guardian already serves - `src/cg_brain.c` (readings, the
+short 15-minute TREND alarm), `src/cg_status.c` (status JSON) and
+`src/cg_http.c` (`/api/status`) - so in live mode it runs on the guardian's
+own readings, and in replay mode on the recorded nights.
+
+Tests: `tests/test_layer4.js` (33 checks: the line fit, each fridge state,
+noisy readings, the five recorded nights and the backtest) and the dashboard
+checks for the card, the Medicine line and Zee.
+
 ## Project layout
 
 ```
@@ -735,7 +790,7 @@ scripts/            demo helpers
   expiry, movement records, forged notes, the outbreak rule, the planner,
   network vs alone, determinism), the ledger tamper test, a status server test
   over real HTTP, a Night Audit run (all 12 self-tests, results sealed), and
-  411 dashboard checks in node (replay files, the full
+  429 dashboard checks in node (replay files, the full
   night story, the triage cut, headline / eye / tiles always agreeing,
   medicine badges matching their days left on every recorded frame, the
   district month, the kill test, the sealed record and its tamper check, the
@@ -745,7 +800,9 @@ scripts/            demo helpers
   and every answer checked against the replay, every number Zee says found
   in the state, medical questions refused, the voice note, a Shona and
   isiNdebele line for every line Zee says, and the QNX results beside Linux
-  with their emulated labels). The layer 3 tests and a full
+  with their emulated labels, the fridge forecast card and Zee's forecast
+  answers), 33 layer 4 checks (the fridge forecast on hand-made readings and
+  all five recorded nights, with its backtest). The layer 3 tests and a full
   night also run clean under AddressSanitizer and UndefinedBehaviorSanitizer.
 - **Checked in a browser:** the published site in a cloud browser, at phone
   width (all five screens, both Proof tabs and the check page) and at
@@ -782,7 +839,6 @@ already there:
 - the district network over real links, with each guardian sending its daily
   stock and use (it is one program simulating five clinics today)
 - QNX resource manager (`/dev/guardian`) and `name_attach` so dashboards and other processes connect over message passing
-- failure prediction (layer 4, next)
 - donor storage proof built on the ledger's hourly readings
 - offline SMS alerts and sync, spoken alerts in local languages
 - Guardian-in-a-box for mobile clinics

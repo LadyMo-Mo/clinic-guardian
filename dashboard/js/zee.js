@@ -19,7 +19,8 @@
  *   CGZee.tour(ctx)              -> [{ id, title, lines, go: {view, t, proofTab, day}, hi }]
  *   CGZee.mount(hooks)           -> wires the panel (hooks from app.js)
  *
- * ctx = { status, events, frames, audit, restart, proof, proofRec, district }
+ * ctx = { status, events, frames, audit, restart, proof, proofRec, district,
+ *         forecasts (CGPredict.forecast for each fridge now), forecastCheck }
  *
  * SPDX-License-Identifier: MIT
  */
@@ -31,8 +32,13 @@
   var DEVICES = ["vaccine_fridge", "blood_fridge", "incubator", "oxygen"];
   var CLINICIAN = "Please ask a clinician.";
 
-  var QUICK = ["Why is the vaccine fridge red?", "What is Guardian protecting?", "Is the power on?", "What needs me right now?",
-    "What happened tonight?", "Did the Night Audit pass?"];
+  var QUICK = ["Why is the vaccine fridge red?", "How long has the vaccine fridge got?", "What is Guardian protecting?", "Is the power on?",
+    "What needs me right now?", "What happened tonight?", "Did the Night Audit pass?"];
+
+  // "how long has the fridge got?" - the fridge forecast (an estimate)
+  var FORECAST = ["how long", "when will", "will it fail", "going to fail", "fail", "forecast", "predict", "estimate", "time left",
+    "kusvika rinhi", "nguva yakasara", "kuze kube nini", "isikhathi esisele"];
+  var FRIDGE_WORDS = ["fridge", "firiji", "ifriji", "vaccine", "blood", "cold chain", "jekiseni", "ropa", "igazi"];
 
   function L(t, h) { return h ? { t: t, h: true } : { t: t }; }
   function I(t) { return { t: t, i: true }; }   // an item in a short list: shown side by side
@@ -210,6 +216,33 @@
     return out;
   }
 
+  function fmtMin(m) {
+    m = Math.max(0, Math.round(m));
+    if (m < 60) return m + " min";
+    var h = Math.floor(m / 60), r = Math.round((m % 60) / 5) * 5;
+    if (r === 60) { h++; r = 0; }
+    return h + " h" + (r ? " " + r + " min" : "");
+  }
+  function forecastAnswer(ctx) {
+    var out = [L("Fridge forecast", true)], fs = ctx.forecasts || [];
+    if (!fs.length) { out.push(L("I have no fridge readings to estimate from right now.")); return out; }
+    fs.forEach(function (f) {
+      if (f.state === "warming" || f.state === "freezing") {
+        out.push(L(f.label + (f.state === "warming" ? ": may pass " : ": may fall below ") + f.limit + " °C in about " + fmtMin(f.minutes)));
+        if (isFinite(f.late) && fmtMin(f.early) !== fmtMin(f.late)) out.push(L("Range: " + fmtMin(f.early) + " to " + fmtMin(f.late)));
+        out.push(L("Why it is changing:", true));
+        out.push(L(({ no_power: "no power to the fridge", not_cooling: "compressor running but not cooling",
+          door_open: "door open", thermostat: "compressor will not stop" })[f.cause]));
+        out.push(L("Confidence " + f.confidence));
+      } else if (f.state === "out") out.push(L(f.label + ": already outside its safe range - see the alarm"));
+      else out.push(L(f.label + ": holding steady, no estimate needed"));
+    });
+    out.push(L("This is an estimate from a straight line, if nothing changes - not a promise."));
+    var ck = ctx.forecastCheck;
+    if (ck && ck.crossed) out.push(L("On the recorded nights " + ck.held + " of " + ck.crossed + " estimates held."));
+    return out;
+  }
+
   function proofAnswer(ctx) {
     var P = ctx.proof, r = ctx.proofRec, out = [L("Cold Chain Proof", true)];
     if (!P || !r) { out.push(L("No sealed record loaded.")); return out; }
@@ -239,6 +272,8 @@
         L("I can tell you what Guardian measures: the fridges, oxygen, the incubator, power and medicine stock.")] };
     }
     if (!st) return { kind: "nostate", lines: [L("I can't see the clinic right now, so I can't answer."), L("For anything else, please ask a clinician.")] };
+    if (has(q, FORECAST) && (has(q, FRIDGE_WORDS) || has(q, ["forecast", "predict", "estimate", "will it fail", "going to fail"])))
+      return { kind: "forecast", lines: forecastAnswer(ctx) };
     if (has(q, ["still use", "safe to use", "can i use", "ok to use", "okay to use", "throw away", "discard"])) return { kind: "use", lines: useAnswer(st) };
     var t = topicOf(q);
     if (t === "fridge") {

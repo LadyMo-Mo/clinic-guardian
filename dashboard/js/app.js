@@ -6,6 +6,8 @@
  *   Power    - the clinic in 3D at night, what the guardian keeps on
  *   District - five fictional clinics in Chiweshe over a simulated month
  *   Medicine - the store: expiry, stock, pack checks, cold storage
+ *   (Clinic and Medicine also show the fridge forecast: an ESTIMATE of how
+ *   long each fridge has before it leaves its safe range, from js/predict.js)
  *   Proof    - the sealed 30-day cold chain record (with a QR code that opens
  *              verify.html) and the alarm-service kill test + speed race
  *
@@ -24,7 +26,7 @@
  */
 (function () {
   "use strict";
-  var C = window.CGCore, SEAL = window.CGSeal;
+  var C = window.CGCore, SEAL = window.CGSeal, PR = window.CGPredict;
   var $ = function (id) { return document.getElementById(id); };
   var params = new URLSearchParams(location.search);
   var VIEWS = ["home", "power", "district", "medicine", "proof"];
@@ -293,6 +295,58 @@
     ].join("");
   }
 
+  /* ---------------- fridge forecast (an estimate, never a level) ---------------- */
+
+  var FRIDGES = ["vaccine_fridge", "blood_fridge"];
+  function forecastsNow() {
+    if (!PR) return [];
+    var h = history();
+    if (!h.length) return [];
+    return FRIDGES.map(function (id) { return PR.forecast(h, h.length - 1, id); }).filter(Boolean);
+  }
+  /* checked once against every recorded night */
+  function forecastCheck() {
+    if (!PR) return null;
+    if (!S.fcCheck) S.fcCheck = PR.checkAll(S.order.map(function (id) { return { name: S.clinics[id].meta.clinic_name, frames: S.clinics[id].frames }; }));
+    return S.fcCheck;
+  }
+  function fcState(f) {
+    if (f.state === "out") return "Outside its safe range now - see the alarm";
+    if (f.state === "normal") {
+      var d = devOf(currentStatus(), f.id);
+      return d && !d.powered ? "No power, but not warming yet" : d && d.running ? "Cooling normally" : "Resting - its thermostat will start cooling again";
+    }
+    return "";
+  }
+  function fcRow(f) {
+    if (f.state !== "warming" && f.state !== "freezing")
+      return '<div class="fc ok">' + icon("snow") + '<b class="fc-name">' + esc(f.label) + '</b><span class="fc-state">' + esc(fcState(f)) + "</span></div>";
+    var span = isFinite(f.late) ? f.late : f.minutes * 2, max = Math.max(span, f.minutes) * 1.08 || 1;
+    var x = function (m) { return Math.max(0, Math.min(100, m / max * 100)).toFixed(1) + "%"; };
+    var lim = f.state === "warming" ? "until " + f.limit + " °C" : "until below " + f.limit + " °C";
+    var rng = PR.rangeText(f);
+    return '<div class="fc warn ' + f.state + '"><div class="fc-top">' + icon("snow") + '<b class="fc-name">' + esc(f.label) + "</b>" +
+      '<span class="conf ' + f.confidence + '">Confidence ' + f.confidence + "</span></div>" +
+      '<div class="fc-big"><b>' + esc(PR.fmtMinutes(f.minutes)) + "</b> <span>" + esc(lim) + "</span></div>" +
+      '<div class="fc-bar" aria-hidden="true"><i class="fc-band" style="left:' + x(f.early) + ";width:calc(" + x(isFinite(f.late) ? f.late : max) + " - " + x(f.early) + ')"></i>' +
+        '<i class="fc-best" style="left:' + x(f.minutes) + '"></i><span class="fc-now">now</span></div>' +
+      (rng ? '<div class="fc-range">Range: ' + esc(rng) + "</div>" : "") +
+      '<div class="fc-why"><span>' + esc(PR.CAUSE_WORDS[f.cause]) + "</span> · <span>" + (f.rate > 0 ? "warming " : "cooling ") + Math.abs(f.rate).toFixed(1) + " °C an hour</span></div>" +
+      '<div class="muted small">From ' + f.basis.readings + " readings over the last " + f.basis.minutes + " min, if nothing changes.</div></div>";
+  }
+  function forecastCard() {
+    var fs = forecastsNow();
+    if (!fs.length) return "";
+    var ck = forecastCheck();
+    return '<div class="card-title">' + icon("thermo") + 'Fridge forecast <span class="est-tag">Estimate</span></div>' +
+      '<div class="fc-list">' + fs.map(fcRow).join("") + "</div>" +
+      '<p class="fc-foot muted small"><span>A straight-line estimate from the guardian\'s own readings, not a promise.</span>' +
+      (ck && ck.crossed ? " <span>Checked on the " + ck.nights + " recorded nights (simulated): " + ck.held + " of " + ck.crossed +
+        " estimates landed inside their range" + (ck.never ? "; " + ck.never + " times things changed first (power back, door closed)." : ".") + "</span>" : "") +
+      (ck && ck.bestLead ? " <span>Earliest warning: " + esc(PR.fmtMinutes(ck.bestLead.minutes)) + " before the " + esc(ck.bestLead.fridge.toLowerCase()) + " left its range.</span>" : "") +
+      "</p>";
+  }
+
   function renderHome() {
     var st = withAcks(currentStatus());
     if (!st) return;
@@ -304,6 +358,7 @@
     $("n-name").textContent = st.clinic.name;
     $("n-clock").textContent = st.clock;
     setHtml("h-tiles", homeTiles(st, cs, hist));
+    setHtml("h-forecast", forecastCard());
     setHtml("h-audit", auditCard());
 
     // wide screens: stat row, live clinic, trend, levels, insight
@@ -765,7 +820,7 @@
       var inside = meds.filter(function (m) { return m.store === id; }).map(function (m) { return m.name.replace(" vaccine", ""); });
       return '<div class="cold ' + (fa ? fa.level : ok ? "green" : "amber") + '">' + icon("snow") + '<div><div class="cold-name">' + esc(d.label) +
         '</div><div class="cold-val"><b>' + (t === null ? "-" : t.toFixed(1) + " °C") + "</b> " + word + ' <span class="muted">(safe ' + d.safe_lo + "-" + d.safe_hi + " °C)</span></div>" +
-        (inside.length ? '<div class="muted small">' + esc(inside.join(", ")) + "</div>" : "") + "</div></div>";
+        (inside.length ? '<div class="muted small">' + esc(inside.join(", ")) + "</div>" : "") + coldForecast(id) + "</div></div>";
     }).join(""));
     $("s-scan-sum").textContent = store.scans + " packs scanned tonight, " + store.scans_failed + " failed · " +
       store.notes + " signed delivery note" + (store.notes === 1 ? "" : "s");
@@ -778,6 +833,14 @@
     var lg = st.ledger || {};
     setHtml("s-trail", icon("shield", "trail-logo") + "<span><b>Tamper-proof record trail</b><small>" + (lg.entries || 0) +
       " sealed entries tonight · last at " + esc(st.clock) + ' · sealed by the guardian, not signed by a person</small></span><span class="trail-go">Cold chain proof ›</span>');
+  }
+
+  function coldForecast(id) {
+    var f = forecastsNow().filter(function (x) { return x.id === id; })[0];
+    if (!f || (f.state !== "warming" && f.state !== "freezing")) return "";
+    return '<div class="cold-fc ' + f.state + '"><span class="est-tag">Estimate</span> <span>' +
+      esc((f.state === "warming" ? "Passes " : "Below ") + f.limit + " °C in about " + PR.fmtMinutes(f.minutes)) + "</span> " +
+      '<span class="conf ' + f.confidence + '">Confidence ' + f.confidence + "</span></div>";
   }
 
   /* ---------------- 6 cold chain proof ---------------- */
@@ -1331,7 +1394,7 @@
         var rs = S.restartSets.filter(function (x) { return x.key === S.restartKey; })[0] || S.restartSets[0];
         return { status: withAcks(currentStatus()), events: currentEvents(), frames: id ? S.clinics[id].frames : [],
                  audit: auditData(), restart: rs ? rs.data : null, proof: pp ? pp.P : null, proofRec: pp ? pp.rec : null,
-                 district: window.CG_DISTRICT || null };
+                 district: window.CG_DISTRICT || null, forecasts: forecastsNow(), forecastCheck: forecastCheck() };
       },
       go: function (o) {
         var id = fullNightId();
@@ -1377,7 +1440,7 @@
   }
 
   // for the tests: the parts that decide what the screens say
-  window.CGApp = { clinicState: clinicState, medExpiry: medExpiry, expiryLevel: expiryLevel, state: S };
+  window.CGApp = { clinicState: clinicState, medExpiry: medExpiry, expiryLevel: expiryLevel, state: S, show: showView };
 
   start();
 })();

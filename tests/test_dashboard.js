@@ -260,7 +260,7 @@ function runApp(opts) {
     Promise
   };
   sandbox.window = sandbox;
-  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/qnx-run.js", "data/restart.js", "data/audit.js", "data/district.js", "data/proof.js", "js/intro.js", "js/zee.js"]
+  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/qnx-run.js", "data/restart.js", "data/audit.js", "data/district.js", "data/proof.js", "js/intro.js", "js/predict.js", "js/zee.js"]
     .forEach((f) => loadScript(path.join(ROOT, f), sandbox));
   replayFiles.forEach((f) => loadScript(path.join(replayDir, f), sandbox));
   loadScript(path.join(ROOT, "js", "app.js"), sandbox);
@@ -885,6 +885,25 @@ async function smoke() {
     ok(noSn.length === 0, "every line Zee says has a Shona line" + (noSn.length ? " (missing: " + noSn.slice(0, 3).join(" | ") + ")" : ""));
     ok(noNd.length === 0, "every line Zee says has an isiNdebele line" + (noNd.length ? " (missing: " + noNd.slice(0, 3).join(" | ") + ")" : ""));
 
+    // the fridge forecast (step 4): Zee answers from the estimate, in all three languages
+    {
+      const PR = require("../dashboard/js/predict.js");
+      const fsay = new Set();
+      [["kingfisher", 150], ["hornbill", 172], ["hornbill", 300], ["fish-eagle", 1100], ["sunbird", 300]].forEach(([k, m]) => {
+        const F = C.expandReplay(allReplays[k]), i = C.frameIndexAt(F, m);
+        const fc = ["vaccine_fridge", "blood_fridge"].map((id) => PR.forecast(F, i, id)).filter(Boolean);
+        const a = Z.answer("How long has the vaccine fridge got?", { status: F[i], forecasts: fc, forecastCheck: { held: 62, crossed: 67 } });
+        ok(a.kind === "forecast", "Zee: 'how long has the fridge got' is a forecast question (" + k + ")");
+        a.lines.forEach((l) => fsay.add(l.t));
+      });
+      ok([...fsay].some((t) => /^Vaccine fridge: may pass 8 °C in about /.test(t)) && fsay.has("Confidence high"), "Zee gives the time to 8 °C and the confidence");
+      ok([...fsay].some((t) => /may fall below 2 °C/.test(t)), "Zee warns of freezing too");
+      ok(fsay.has("This is an estimate from a straight line, if nothing changes - not a promise."), "Zee says it is an estimate, not a promise");
+      ok(Z.answer("how long does the battery last", { status: frames[0], forecasts: [] }).kind === "power", "'how long' about the battery stays a power question");
+      const nS = [...fsay].filter((t) => I.tr(SN, t) === null), nN = [...fsay].filter((t) => I.tr(NDc, t) === null);
+      ok(!nS.length && !nN.length, "every forecast line has Shona and isiNdebele" + (nS.length + nN.length ? " (missing: " + nS.concat(nN).slice(0, 3).join(" | ") + ")" : ""));
+    }
+
     // on the page: open, ask, take the tour
     const app = runApp({ search: "?mode=replay&clinic=hornbill&paused=1" });
     await new Promise((r) => setImmediate(r));
@@ -926,6 +945,26 @@ async function smoke() {
   await new Promise((r) => setImmediate(r));
   ok(appW.dom.byId["h-iso"].children.length > 5, "wide screen: overview shows the clinic in real time");
   ok(appW.dom.byId["h-stats"].innerHTML.includes("Clinic status") && appW.dom.byId["h-levels"].innerHTML.includes("Battery"), "wide screen: stat row and levels drawn");
+
+  // step 4: the fridge forecast on Home and in the medicine store (Kingfisher: compressor running, not cooling)
+  {
+    const af = runApp({ search: "?mode=replay&clinic=kingfisher&t=150&paused=1" });
+    await new Promise((r) => setImmediate(r));
+    const hf = af.dom.byId["h-forecast"].innerHTML;
+    ok(/Fridge forecast/.test(hf) && /class="est-tag">Estimate</.test(hf), "Home shows the fridge forecast, labelled Estimate");
+    ok(/until 8 °C/.test(hf) && /Confidence (high|medium|low)/.test(hf) && /Range: /.test(hf), "the forecast gives the time to 8 °C, a range and a confidence");
+    ok(/compressor running but not cooling/.test(hf) && /not a promise/.test(hf), "the forecast names the cause and says it is not a promise");
+    ok(/Checked on the 5 recorded nights \(simulated\): \d+ of \d+ estimates landed inside their range/.test(hf), "the forecast says how often it held on the recorded nights (measured, not typed in)");
+    const vfTile = /class="tile (\w+)"[^]*?Vaccine fridge/.exec(af.dom.byId["h-tiles"].innerHTML);
+    ok(vfTile && vfTile[1] === "green", "an estimate never changes a level: the vaccine fridge tile stays green while it is still in range");
+    const bad = checkConsistent((id) => af.dom.byId[id], "kingfisher t=150");
+    ok(!bad, bad || "screens agree with the forecast showing");
+    af.sandbox.CGApp.show("medicine");
+    ok(/Passes 8 °C in about/.test(af.dom.byId["s-cold"].innerHTML), "Medicine: cold storage shows the estimate under the fridge");
+    const aw = runApp({ search: "?mode=replay&clinic=weaverbird&t=300&paused=1" });
+    await new Promise((r) => setImmediate(r));
+    ok(/Cooling normally|Resting - its thermostat/.test(aw.dom.byId["h-forecast"].innerHTML) && !/until 8 °C/.test(aw.dom.byId["h-forecast"].innerHTML), "a normal night: the forecast says the fridges are fine, with no estimate");
+  }
 
   // live mode against a fake server that serves a recorded frame
   const frames = C.expandReplay(allReplays.hornbill);

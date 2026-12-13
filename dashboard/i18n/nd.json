@@ -1577,6 +1577,181 @@
    "en": "Mo's own run on {x}, {y}. In an emulator every step runs in software, so these times are far slower than real hardware and are not clinic-grade figures.",
    "nd": "Kusetshenziswe nguMo ku-{x}, {y}. Ku-emulator isinyathelo ngasinye senziwa yi-software, ngakho lezi zikhathi ziphuza kakhulu kune-hardware yangempela njalo kayisizo izibalo zekliniki.",
    "checked": false
+  },
+  {
+   "en": "Fridge forecast",
+   "nd": "Ukuqagela kwefriji",
+   "checked": false
+  },
+  {
+   "en": "Estimate",
+   "nd": "Isilinganiso",
+   "checked": false
+  },
+  {
+   "en": "Confidence high",
+   "nd": "Ithemba: liphezulu",
+   "checked": false
+  },
+  {
+   "en": "Confidence medium",
+   "nd": "Ithemba: liphakathi",
+   "checked": false
+  },
+  {
+   "en": "Confidence low",
+   "nd": "Ithemba: liphansi",
+   "checked": false
+  },
+  {
+   "en": "until {n} °C",
+   "nd": "kuze kufike ku-{n} °C",
+   "checked": false
+  },
+  {
+   "en": "until below {n} °C",
+   "nd": "kuze kwehle ngaphansi kuka-{n} °C",
+   "checked": false
+  },
+  {
+   "en": "Range: {x}",
+   "nd": "Phakathi kuka: {x}",
+   "checked": false
+  },
+  {
+   "en": "no power to the fridge",
+   "nd": "ifriji ayilagesi",
+   "checked": false
+  },
+  {
+   "en": "compressor running but not cooling",
+   "nd": "i-compressor iyasebenza kodwa ayipholisi",
+   "checked": false
+  },
+  {
+   "en": "door open",
+   "nd": "umnyango uvulekile",
+   "checked": false
+  },
+  {
+   "en": "compressor will not stop",
+   "nd": "i-compressor ayimi",
+   "checked": false
+  },
+  {
+   "en": "warming {n} °C an hour",
+   "nd": "iyafudumala {n} °C ngehora",
+   "checked": false
+  },
+  {
+   "en": "cooling {n} °C an hour",
+   "nd": "iyaphola {n} °C ngehora",
+   "checked": false
+  },
+  {
+   "en": "From {n} readings over the last {m} min, if nothing changes.",
+   "nd": "Kusukela ezilinganisweni ezingu-{n} emizuzwini engu-{m} edlulileyo, nxa kungekho okuguqukayo.",
+   "checked": false
+  },
+  {
+   "en": "A straight-line estimate from the guardian's own readings, not a promise.",
+   "nd": "Isilinganiso somugqa oqondileyo esivela ezilinganisweni zeGuardian, akusiso isithembiso.",
+   "checked": false
+  },
+  {
+   "en": "Checked on the {n} recorded nights (simulated): {m} of {k} estimates landed inside their range; {j} times things changed first (power back, door closed).",
+   "nd": "Kuhlolwe ebusuku obungu-{n} obuqoshiweyo (simulated): izilinganiso ezingu-{m} kwezingu-{k} zawela phakathi kwebanga lazo; izikhathi ezingu-{j} izinto zaguquka kuqala (ugesi wabuya, umnyango wavalwa).",
+   "checked": false
+  },
+  {
+   "en": "Checked on the {n} recorded nights (simulated): {m} of {k} estimates landed inside their range.",
+   "nd": "Kuhlolwe ebusuku obungu-{n} obuqoshiweyo (simulated): izilinganiso ezingu-{m} kwezingu-{k} zawela phakathi kwebanga lazo.",
+   "checked": false
+  },
+  {
+   "en": "Earliest warning: {x} before the {y} left its range.",
+   "nd": "Isixwayiso sokuqala: {x} ngaphambi kokuthi ifriji ({y}) iphume ebangeni layo.",
+   "checked": false
+  },
+  {
+   "en": "Outside its safe range now - see the alarm",
+   "nd": "Iphumile ebangeni eliphephileyo khathesi - khangela isixwayiso",
+   "checked": false
+  },
+  {
+   "en": "No power, but not warming yet",
+   "nd": "Akulagesi, kodwa ayikafudumali",
+   "checked": false
+  },
+  {
+   "en": "Cooling normally",
+   "nd": "Ipholisa kuhle",
+   "checked": false
+  },
+  {
+   "en": "Resting - its thermostat will start cooling again",
+   "nd": "Iyaphumula - i-thermostat yayo izaqala ukupholisa futhi",
+   "checked": false
+  },
+  {
+   "en": "Passes {n} °C in about {x}",
+   "nd": "Izadlula {n} °C ngemva kwe-{x}",
+   "checked": false
+  },
+  {
+   "en": "Below {n} °C in about {x}",
+   "nd": "Ngaphansi kuka-{n} °C ngemva kwe-{x}",
+   "checked": false
+  },
+  {
+   "en": "{x}: may pass {n} °C in about {y}",
+   "nd": "{x}: ingadlula {n} °C ngemva kwe-{y}",
+   "checked": false
+  },
+  {
+   "en": "{x}: may fall below {n} °C in about {y}",
+   "nd": "{x}: ingehla ngaphansi kuka-{n} °C ngemva kwe-{y}",
+   "checked": false
+  },
+  {
+   "en": "Why it is changing:",
+   "nd": "Kungani iguquka:",
+   "checked": false
+  },
+  {
+   "en": "{x}: already outside its safe range - see the alarm",
+   "nd": "{x}: isiphumile ebangeni eliphephileyo - khangela isixwayiso",
+   "checked": false
+  },
+  {
+   "en": "{x}: holding steady, no estimate needed",
+   "nd": "{x}: izinzile, akudingeki isilinganiso",
+   "checked": false
+  },
+  {
+   "en": "This is an estimate from a straight line, if nothing changes - not a promise.",
+   "nd": "Lesi yisilinganiso somugqa oqondileyo, nxa kungekho okuguqukayo - akusiso isithembiso.",
+   "checked": false
+  },
+  {
+   "en": "On the recorded nights {n} of {m} estimates held.",
+   "nd": "Ebusuku obuqoshiweyo izilinganiso ezingu-{n} kwezingu-{m} zaba zinqobo.",
+   "checked": false
+  },
+  {
+   "en": "I have no fridge readings to estimate from right now.",
+   "nd": "Kangilazo izilinganiso zefriji engingaqagela ngazo khathesi.",
+   "checked": false
+  },
+  {
+   "en": "How long has the vaccine fridge got?",
+   "nd": "Ifriji yemijovo isele lesikhathi esingakanani?",
+   "checked": false
+  },
+  {
+   "en": "now",
+   "nd": "khathesi",
+   "checked": false
   }
  ]
 }
