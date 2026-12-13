@@ -152,7 +152,7 @@
   function rangeText(f) {
     if (f.late === Infinity) return "at least " + fmtMinutes(f.early);
     if (fmtMinutes(f.early) === fmtMinutes(f.late)) return "";
-    return fmtMinutes(f.early) + " to " + fmtMinutes(f.late);
+    return fmtMinutes(f.early) + " - " + fmtMinutes(f.late);
   }
 
   /* The one sentence the screens and Zee use. */

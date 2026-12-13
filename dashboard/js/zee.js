@@ -229,7 +229,7 @@
     fs.forEach(function (f) {
       if (f.state === "warming" || f.state === "freezing") {
         out.push(L(f.label + (f.state === "warming" ? ": may pass " : ": may fall below ") + f.limit + " °C in about " + fmtMin(f.minutes)));
-        if (isFinite(f.late) && fmtMin(f.early) !== fmtMin(f.late)) out.push(L("Range: " + fmtMin(f.early) + " to " + fmtMin(f.late)));
+        if (isFinite(f.late) && fmtMin(f.early) !== fmtMin(f.late)) out.push(L("Range: " + fmtMin(f.early) + " - " + fmtMin(f.late)));
         out.push(L("Why it is changing:", true));
         out.push(L(({ no_power: "no power to the fridge", not_cooling: "compressor running but not cooling",
           door_open: "door open", thermostat: "compressor will not stop" })[f.cause]));

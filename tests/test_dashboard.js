@@ -955,8 +955,11 @@ async function smoke() {
     ok(/until 8 °C/.test(hf) && /Confidence (high|medium|low)/.test(hf) && /Range: /.test(hf), "the forecast gives the time to 8 °C, a range and a confidence");
     ok(/compressor running but not cooling/.test(hf) && /not a promise/.test(hf), "the forecast names the cause and says it is not a promise");
     ok(/Checked on the 5 recorded nights \(simulated\): \d+ of \d+ estimates landed inside their range/.test(hf), "the forecast says how often it held on the recorded nights (measured, not typed in)");
-    const vfTile = /class="tile (\w+)"[^]*?Vaccine fridge/.exec(af.dom.byId["h-tiles"].innerHTML);
-    ok(vfTile && vfTile[1] === "green", "an estimate never changes a level: the vaccine fridge tile stays green while it is still in range");
+    const tiles = af.dom.byId["h-tiles"].innerHTML.split("<article").slice(1);
+    const vfTile = tiles.filter((t) => t.includes("Vaccine fridge"))[0] || "";
+    const stK = af.sandbox.CGApp.state, frK = stK.clinics.kingfisher.frames[C.frameIndexAt(stK.clinics.kingfisher.frames, 150)];
+    const ccLevel = frK.lifelines.filter((l) => l.key === "cold_chain")[0].level;
+    ok(vfTile.startsWith(' class="tile ' + ccLevel + '"'), "an estimate never changes a level: the vaccine fridge tile shows the guardian's own cold chain level (" + ccLevel + ")");
     const bad = checkConsistent((id) => af.dom.byId[id], "kingfisher t=150");
     ok(!bad, bad || "screens agree with the forecast showing");
     af.sandbox.CGApp.show("medicine");
