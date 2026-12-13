@@ -344,6 +344,11 @@ The early warnings fit a straight line through the last 15 minutes of
 readings. They only look at the outer part of the safe band, so the fridge's
 own thermostat switching on and off does not cause false alarms.
 
+The guardian is **advisory - it never controls therapy**: it never sets an
+oxygen flow, an incubator temperature or a dose, and it only switches power
+to loads that are not life support. The hazard analysis and the path to
+certification (IEC 62304, ISO 14971) are in [docs/SAFETY.md](docs/SAFETY.md).
+
 ### Tamper-proof ledger
 
 Every alarm, power decision, scenario event and hourly temperature reading is
@@ -978,7 +983,7 @@ design/             the seven design pictures the screens follow
 results/            measured latency and restart results, the simulated district
                     month, the sealed fridge record
 tests/              unit tests (C), device key tests, tamper test, status server test, Night Audit test, dashboard tests (node)
-docs/               QNX checklist, Windows setup guide
+docs/               QNX checklist, Windows setup, SAFETY.md (hazards, certification path)
 scripts/            demo helpers
 ```
 
