@@ -703,8 +703,8 @@
    "checked": false
   },
   {
-   "en": "Every line is chained with HMAC-SHA256. HMAC uses a secret key; for this demo the key is published so anyone can re-check it. A real clinic keeps its key secret inside the device. SIMULATED data.",
-   "sn": "Mutsara wega wega wakabatanidzwa neHMAC-SHA256. HMAC inoshandisa kiyi yakavanzika; muchiratidziro ichi kiyi yacho yakaburitswa pachena kuti chero munhu agone kuongorora patsva. Kiriniki chaiyo inochengeta kiyi yayo yakavanzika mukati memudziyo. Data yemuenzaniso (SIMULATED).",
+   "en": "Every line is chained with HMAC-SHA256. HMAC uses a secret key; for this demo the key is published so anyone can re-check it. A real guardian signs its record with its own Ed25519 key, made on the device, and anyone checks it with the public key alone. SIMULATED data.",
+   "sn": "Mutsara wega wega wakabatanidzwa neHMAC-SHA256. HMAC inoshandisa kiyi yakavanzika; muchiratidziro ichi kiyi yacho yakaburitswa pachena kuti chero munhu agone kuongorora patsva. Guardian chaiyo inosaina rekodhi yayo nekiyi yayo yeEd25519, yakagadzirwa mumudziyo macho, uye chero munhu anoiongorora nekiyi yeruzhinji chete. Data yemuenzaniso (SIMULATED).",
    "checked": false
   },
   {

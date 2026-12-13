@@ -21,6 +21,7 @@
 #include "cg_ipc.h"
 #include "cg_http.h"
 #include "cg_ledger.h"
+#include "cg_devkey.h"
 #include "cg_meds.h"
 #include "cg_sim.h"
 #include "cg_status.h"
@@ -46,6 +47,8 @@ typedef struct {
     const char *scenario;
     const char *ledger_path;
     const char *key_file;
+    const char *device_key;       /* the device's own Ed25519 key file     */
+    int         demo_key;         /* --demo-key: the published HMAC key    */
     const char *state_file;
     unsigned    tick_ms;
     unsigned    seed;
@@ -73,6 +76,8 @@ typedef struct {
 typedef struct {
     options         opt;
     cg_ledger      *ledger;
+    char            key_fp[17];       /* device key fingerprint, "" = shared key */
+    int             key_created;
     cg_sim         *sim;
     cg_alarms      *alarms;
     cg_brain       *brain;
@@ -612,7 +617,10 @@ static void usage(const char *argv0)
            "  -s, --scenario NAME   scenario to run (default: demo)\n"
            "  -t, --tick-ms N       real milliseconds per simulated minute (default 50, 0 = flat out)\n"
            "  -l, --ledger PATH     tamper-proof ledger file (default guardian-ledger.log)\n"
-           "  -k, --key-file PATH   ledger key file (else $CG_LEDGER_KEY, else a demo key)\n"
+           "      --device-key PATH this device's own Ed25519 key, made here on first run\n"
+           "                        (default guardian-device.key; public key in guardian-device.pub)\n"
+           "  -k, --key-file PATH   use a shared secret HMAC key instead (or $CG_LEDGER_KEY)\n"
+           "      --demo-key        use the published demo key (public replays only)\n"
            "  -j, --state-file PATH write the live status JSON every tick\n"
            "      --http PORT       serve live JSON and the dashboard on this port (e.g. 8080)\n"
            "      --bind ADDR       address to listen on (default 0.0.0.0)\n"
@@ -651,6 +659,7 @@ static int parse(int argc, char **argv, options *o)
     memset(o, 0, sizeof *o);
     o->scenario = "demo";
     o->ledger_path = "guardian-ledger.log";
+    o->device_key = CG_DEVKEY_DEFAULT;
     o->tick_ms = 50;
     o->seed = 7;
     o->color = 1;
@@ -676,6 +685,11 @@ static int parse(int argc, char **argv, options *o)
         } else if (!strcmp(a, "-k") || !strcmp(a, "--key-file")) {
             if (!need_arg(i, argc, a)) return -1;
             o->key_file = argv[++i];
+        } else if (!strcmp(a, "--device-key")) {
+            if (!need_arg(i, argc, a)) return -1;
+            o->device_key = argv[++i];
+        } else if (!strcmp(a, "--demo-key")) {
+            o->demo_key = 1;
         } else if (!strcmp(a, "-j") || !strcmp(a, "--state-file")) {
             if (!need_arg(i, argc, a)) return -1;
             o->state_file = argv[++i];
@@ -775,15 +789,39 @@ int main(int argc, char **argv)
         return rc > 0 ? 0 : 2;
     pthread_mutex_init(&ap.out_lock, NULL);
 
-    if (cg_ledger_load_key(ap.opt.key_file, key, &key_len, &demo_key) != 0) {
-        fprintf(stderr, "cannot read key file %s\n", ap.opt.key_file);
-        return 2;
+    {
+        const char *env = getenv("CG_LEDGER_KEY");
+        if (ap.opt.key_file || ap.opt.demo_key || (env && *env)) {
+            /* shared secret (HMAC only), or the published demo key */
+            if (cg_ledger_load_key(ap.opt.demo_key ? NULL : ap.opt.key_file, key, &key_len, &demo_key) != 0) {
+                fprintf(stderr, "cannot read key file %s\n", ap.opt.key_file);
+                return 2;
+            }
+            if (ap.opt.demo_key && !demo_key) {
+                key_len = strlen(CG_LEDGER_DEMO_KEY);
+                memcpy(key, CG_LEDGER_DEMO_KEY, key_len);
+                demo_key = 1;
+            }
+            ap.ledger = cg_ledger_open(ap.opt.ledger_path, key, key_len, err, sizeof err);
+            memset(key, 0, sizeof key);
+        } else {
+            /* the default: this device's own Ed25519 key pair, made on first run */
+            cg_devkey dk;
+            int created = 0;
+            if (cg_devkey_load_or_create(ap.opt.device_key, &dk, &created, err, sizeof err) != 0) {
+                fprintf(stderr, "DEVICE KEY: %s\n", err);
+                return 3;
+            }
+            cg_devkey_fingerprint(dk.pub, ap.key_fp);
+            ap.key_created = created;
+            ap.ledger = cg_ledger_open_device(ap.opt.ledger_path, &dk, err, sizeof err);
+            cg_devkey_wipe(&dk);
+        }
     }
-    ap.ledger = cg_ledger_open(ap.opt.ledger_path, key, key_len, err, sizeof err);
-    memset(key, 0, sizeof key);
     if (!ap.ledger) {
         fprintf(stderr, "LEDGER: %s\nRefusing to start: the existing evidence must be kept as it is.\n"
-                        "Move the file aside (and investigate) or use --ledger to start a new one.\n", err);
+                        "Move the file aside (and investigate) or use --ledger to start a new one.\n"
+                        "(A ledger written with the published demo key needs --demo-key.)\n", err);
         return 3;
     }
 
@@ -884,8 +922,16 @@ int main(int argc, char **argv)
            col(&ap, C_RESET), ap.opt.scenario);
     printf("  IPC:      %s\n", cg_ipc_backend());
     printf("  Brain:    %s\n", rt ? "real-time FIFO thread (priority 20)" : "normal-priority thread (no real-time privileges here)");
-    printf("  Ledger:   %s (%" PRIu64 " existing entries%s)\n", ap.opt.ledger_path,
-           cg_ledger_count(ap.ledger), demo_key ? ", DEMO KEY - set a real key for deployment" : "");
+    if (ap.key_fp[0]) {
+        char pubp[1024];
+        cg_devkey_pub_path(ap.opt.device_key, pubp, sizeof pubp);
+        printf("  Ledger:   %s (%" PRIu64 " existing entries), signed with this device's own Ed25519 key %s\n"
+               "            %s - private key in %s (never leaves this device), public key in %s\n",
+               ap.opt.ledger_path, cg_ledger_count(ap.ledger), ap.key_fp,
+               ap.key_created ? "made now, on first run" : "made on this device's first run", ap.opt.device_key, pubp);
+    } else
+        printf("  Ledger:   %s (%" PRIu64 " existing entries%s)\n", ap.opt.ledger_path,
+               cg_ledger_count(ap.ledger), demo_key ? ", PUBLISHED DEMO KEY - for public replays only" : ", shared HMAC key");
     printf("  Alarms:   %s\n", ap.sup ? "separate alarm service process, supervised and restarted if it dies"
                                        : "no separate alarm service");
     if (ap.http)
@@ -897,8 +943,8 @@ int main(int argc, char **argv)
            cg_sim_duration(ap.sim));
     fflush(stdout);
 
-    snprintf(buf, sizeof buf, "Clinic Guardian %s started, scenario %s, ipc=%s", CG_VERSION,
-             ap.opt.scenario, cg_ipc_backend());
+    snprintf(buf, sizeof buf, "Clinic Guardian %s started, scenario %s, ipc=%s, key=%s", CG_VERSION,
+             ap.opt.scenario, cg_ipc_backend(), ap.key_fp[0] ? ap.key_fp : demo_key ? "demo" : "shared");
     cg_ledger_append(ap.ledger, 0, "START", "guardian", buf);
     cg_meds_set_hook(&ap.meds, on_stock_move, &ap);
 
@@ -970,10 +1016,16 @@ int main(int argc, char **argv)
                 printf(", last restart %.1f ms, %u re-sent", ss.last_restart_ms, ss.resent);
             printf(", %u waiting\n", ss.pending);
         }
+        cg_ledger_sync(ap.ledger);   /* device mode: signs the last entries first */
         printf("  Ledger entries:     %" PRIu64 " in %s\n", cg_ledger_count(ap.ledger), ap.opt.ledger_path);
         printf("  Ledger head (anchor): %s\n", cg_ledger_head(ap.ledger));
-        printf("  Check it with:      cg-verify %s%s\n", ap.opt.ledger_path,
-               ap.opt.key_file ? " --key-file <same key>" : "");
+        if (ap.key_fp[0]) {
+            char pubp[1024];
+            cg_devkey_pub_path(ap.opt.device_key, pubp, sizeof pubp);
+            printf("  Check it with:      cg-verify %s --pub %s   (public key only)\n", ap.opt.ledger_path, pubp);
+        } else
+            printf("  Check it with:      cg-verify %s%s\n", ap.opt.ledger_path,
+                   ap.opt.key_file ? " --key-file <same key>" : demo_key ? " --demo-key" : "");
     }
 
     cg_http_stop(ap.http);

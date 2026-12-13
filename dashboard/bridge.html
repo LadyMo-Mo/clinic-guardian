@@ -64,7 +64,7 @@
     <div class="card-title">How this check works</div>
     <p>The whole record travels inside the link: the need, the medicine, the simulated donor and the pack's GS1 code. This page rebuilds the four lines (need posted, funded, dispensed, sealed) and re-computes each seal: an HMAC-SHA256 of the line and of the seal before it. If the last seal matches the one in the link, nothing was changed.</p>
     <p>The record holds no patient name or details, and no prices. Anything else in it makes this check fail.</p>
-    <p>For this demo the key is published, so anyone can re-check every seal. That also means anyone could re-seal a changed copy, so the demo proves the method, not who made the record. A real clinic keeps its key secret inside the device.</p>
+    <p>For this demo the key is published, so anyone can re-check every seal. That also means anyone could re-seal a changed copy, so the demo proves the method, not who made the record. This demo key is for the public replay only. A real guardian signs its record with its own Ed25519 key, made on the device; the private key never leaves it, and anyone can check the record with the public key alone.</p>
     <p>The clinic, the need, the donor and the medicine pack are SIMULATED. No real money, donors or medicine. Clinic Guardian is a hackathon prototype, not a certified medical device.</p>
   </div>
   <a class="back" href="index.html?view=medicine&amp;med=bridge">‹ Back to the Medicine Bridge</a>

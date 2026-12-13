@@ -1032,7 +1032,7 @@
           : '<div class="vbadge red">' + icon("alert") + "<span><b>Seal check failed</b><small>" + esc(chk.reason || "") + "</small></span></div>") +
       '<dl class="b-rows">' +
       row("Need", esc(r.id), true) +
-      row("Medicine", esc(r.med) + " · " + r.packs + " pack (" + r.units + " " + esc(r.unit) + ")") +
+      row("Medicine", "<span>" + esc(r.med) + "</span> · <span>" + r.packs + " pack (" + r.units + " " + esc(r.unit) + ")</span>") +
       row("Clinic", simName(r.clinic)) +
       row("Funded by", esc(r.donor)) +
       row("Pack", esc(BR.gs1(r)), true) +
@@ -1151,7 +1151,7 @@
     setHtml("c-qr", '<div class="qr">' + qr + '</div><div><div class="card-title">' + icon("check") + "Scan to verify this record</div>" +
       '<div class="muted small">Opens a page that re-checks every sealed line on your phone.</div><div class="rec-id">' + esc(P.record_id) +
       '</div><a class="verify-link" href="' + esc(X.url) + '">Open the check page ›</a></div>');
-    setHtml("c-seal", icon("shield", "seal-logo") + "<span><b>Sealed by Clinic Guardian, not signed by a person.</b> Every line is chained with HMAC-SHA256. HMAC uses a secret key; for this demo the key is published so anyone can re-check it. A real clinic keeps its key secret inside the device. SIMULATED data.</span>");
+    setHtml("c-seal", icon("shield", "seal-logo") + "<span><b>Sealed by Clinic Guardian, not signed by a person.</b> Every line is chained with HMAC-SHA256. HMAC uses a secret key; for this demo the key is published so anyone can re-check it. A real guardian signs its record with its own Ed25519 key, made on the device, and anyone checks it with the public key alone. SIMULATED data.</span>");
   }
 
   /* ---------------- 5 never crashes + the speed race ---------------- */

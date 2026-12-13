@@ -56,7 +56,16 @@ target, into one folder.
 
 - [ ] `./clinic-guardian` - banner says the IPC is QNX native message passing
       and the brain runs as a real-time FIFO thread (priority 20).
-- [ ] `./cg-verify guardian-ledger.log` - "OK".
+- [ ] First run makes the device key: the banner says "made now, on first
+      run" with a key fingerprint, and `ls -l guardian-device.key` shows
+      `-rw-------` (mode 0600). The key comes from `/dev/urandom` (QNX has
+      it; the guardian refuses to make a key without it).
+- [ ] `./cg-verify guardian-ledger.log` - "INTACT AND SIGNED", checked with
+      `guardian-device.pub` alone. A second run says "using existing key"
+      with the same fingerprint.
+- [ ] An old `guardian-ledger.log` from before fix 1 was sealed with the demo
+      key: check it with `./cg-verify guardian-ledger.log --demo-key`, or
+      delete it and start a new one.
 - [ ] `./clinic-guardian --scenario full-night --tick-ms 0 -q` - the story in
       order: grid lost, triage cuts loads, 19:00 four Amoxicillin packs
       received as genuine (`STOCK` lines), 19:10 the trader's pack set aside

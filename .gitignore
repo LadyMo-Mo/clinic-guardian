@@ -4,3 +4,5 @@ guardian-ledger.log
 guardian-state.json
 *.tmp
 alarm-feed.log
+*.key
+guardian-device.pub

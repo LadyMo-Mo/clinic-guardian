@@ -227,7 +227,7 @@ granted.
    ```sh
    cd /tmp/cg
    ./clinic-guardian                                   # demo day
-   ./cg-verify guardian-ledger.log                     # check the record
+   ./cg-verify guardian-ledger.log                     # check the record with guardian-device.pub
    ./cg-latency --label "QNX 8.0 on QEMU" --js latency-qnx.js
    ./clinic-guardian --scenario full-night --http 8080 --latency results/latency.json
    ```
@@ -247,7 +247,9 @@ priority are in use.
 | `-s, --scenario NAME` | `demo` (default), `outage`, `normal`, `fridge-failure`, `full-night` |
 | `-t, --tick-ms N` | real milliseconds per simulated minute (default 50; 0 = as fast as possible) |
 | `-l, --ledger PATH` | ledger file (default `guardian-ledger.log`) |
-| `-k, --key-file PATH` | key that seals the ledger (else `$CG_LEDGER_KEY`, else a demo key) |
+| `--device-key PATH` | this guardian's own Ed25519 private key (default `guardian-device.key`; made on first run, mode 0600, never leaves the device; the public half goes in `guardian-device.pub`) |
+| `--demo-key` | seal with the published demo key instead - only for the public replay, labelled as such |
+| `-k, --key-file PATH` | seal with a shared HMAC key from a file (or set `$CG_LEDGER_KEY`) instead of the device key |
 | `-j, --state-file PATH` | write the live status JSON every tick |
 | `--http PORT` | serve live JSON and the dashboard on this port (`--bind ADDR`, default 0.0.0.0) |
 | `--www DIR` | dashboard folder to serve (default `dashboard`) |
@@ -325,14 +327,34 @@ one line in `guardian-ledger.log`:
 SEQ|UTC time|sim minute|KIND|SOURCE|MESSAGE|PREVIOUS SEAL|SEAL
 ```
 
-Each line is sealed with HMAC-SHA256 using a secret key, and each seal covers
-the seal of the line before it. So:
+Each line is sealed with HMAC-SHA256, and each seal covers the seal of the
+line before it. On top of that chain, **each guardian signs its ledger with
+its own Ed25519 key**:
+
+- On first run the guardian makes its own key pair from `/dev/urandom`. The
+  private key goes in `guardian-device.key` (mode 0600). It never leaves the
+  device and is wiped from memory when the guardian stops. The public key goes
+  in `guardian-device.pub`, which can be copied anywhere.
+- Every 32 entries, at every sync and on close, the guardian adds a
+  `SIGN|ed25519|entries=N key=<fingerprint> sig=<signature>` line. The
+  signature covers the seal of entry N, so it covers every line before it.
+- `cg-verify` checks the ledger with **the public key alone**. Anyone can
+  check it, and nobody without the private key can make a ledger that passes.
+
+So:
 
 - changing any word in any line breaks its seal,
 - deleting, inserting or reordering lines breaks the chain,
-- without the key nobody can rebuild a fake chain,
+- rebuilding the whole chain is caught by the first Ed25519 signature after
+  the edit, because only the device can sign,
+- another guardian's public key does not verify it,
 - the guardian refuses to keep writing into a ledger that does not verify, so
   the evidence stays as it was found.
+
+The Ed25519 code is in `src/cg_ed25519.c` (SHA-512 included, no outside
+library). Its tests use the published RFC 8032 test vectors, and on this PC
+it matched OpenSSL on 303 sign and verify cases. Measured here (-O2): signing
+takes about 1.3 ms and checking about 2.4 ms.
 
 Cutting lines off the **end** can only be caught against an anchor: the
 guardian prints the newest seal at the end of each run (`Ledger head`), and
@@ -344,8 +366,14 @@ the device by SMS.
 sh scripts/tamper-demo.sh          # run, verify, edit one reading, verify again
 ```
 
-For a real deployment, set your own key with `--key-file` or `CG_LEDGER_KEY`
-and keep it off the clinic computer. The demo key is only for trying it out.
+**The published demo key.** The public replays on the website (the Cold
+Chain Proof, the Night Audit, the Medicine Bridge check page) are sealed with
+a demo HMAC key that is published in the code, so anyone can re-check them in
+the browser. That proves the method, not who made the record. A real guardian
+signs with its own Ed25519 key, as above. To make a demo-key ledger on
+purpose: `clinic-guardian --demo-key`, then `cg-verify --demo-key`; the
+checker labels the result "published demo key". `--key-file` and
+`CG_LEDGER_KEY` still work for a shared HMAC key.
 
 ### Alarm service that survives being killed
 
@@ -527,9 +555,9 @@ never from the pictures.
    code opens `verify.html?r=<record>`, which re-checks the record on the
    phone that scanned it. HMAC uses a secret key; for this demo the key is
    published, so anyone can re-check it. That proves the method, not who made
-   the record; a real clinic keeps its key secret in the device. A public-key
-   signature (Ed25519) would let anyone check it without the secret - that is
-   on the list below.
+   the record. A real guardian signs its ledger with its own Ed25519 key, made
+   on the device, and anyone checks it with the public key alone (see
+   Tamper-proof ledger).
 7. **Wide screens** get the overview layout from the seventh picture:
    sidebar, a stat row, the eye, the clinic in real time, alerts, battery
    trend, levels and an insight line. No patient data and no patient counts
@@ -843,8 +871,10 @@ src/
   cg_brain.*     the safety brain: rules, early warnings, the server loop
   cg_power.*     power triage
   cg_alarm.*     alarm manager with pluggable outputs (console, ledger, later SMS/voice)
-  cg_ledger.*    tamper-proof ledger
+  cg_ledger.*    tamper-proof ledger, signed with the device's Ed25519 key
   cg_sha256.*    SHA-256 and HMAC-SHA256
+  cg_ed25519.*   SHA-512 and Ed25519 signatures (RFC 8032), no outside library
+  cg_devkey.*    the device key pair: made on first run, mode 0600, fingerprint
   cg_ipc.*       message passing: QNX native, or a pthread stand-in on a PC
   cg_sim.*       simulated clinic and scenarios
   cg_types.*     shared types (devices, loads, frames, commands)
@@ -858,7 +888,7 @@ src/
   cg_sup.*       starts, watches and restarts the alarm service
   cg_stats.*     latency statistics and text histograms
 tools/
-  cg_verify.c       ledger checker
+  cg_verify.c       ledger checker (public key alone, or the demo key)
   cg_latency.c      live latency proof
   cg_alarmd.c       the alarm service process
   cg_district.c     runs the district month, writes results/district.json
@@ -877,7 +907,7 @@ dashboard/          the five screens (index.html, js/app.js), the QR check page
 design/             the seven design pictures the screens follow
 results/            measured latency and restart results, the simulated district
                     month, the sealed fridge record
-tests/              unit tests (C), tamper test, status server test, Night Audit test, dashboard tests (node)
+tests/              unit tests (C), device key tests, tamper test, status server test, Night Audit test, dashboard tests (node)
 docs/               QNX checklist, Windows setup guide
 scripts/            demo helpers
 ```
@@ -887,13 +917,18 @@ scripts/            demo helpers
 - **Tested here (Linux, GCC 13):** builds with no warnings. `make test` runs
   55 core checks (SHA-256 and HMAC test vectors, ledger edit/delete detection,
   power triage, alarm rules, the stuck thermometer, 1000 message-passing round trips, the demo day),
+  37 device key checks (SHA-512 and Ed25519 against the RFC 8032 test
+  vectors, every changed byte of a signature refused, the key file made once
+  with mode 0600, a ledger checked with the public key alone, a chain rebuilt
+  with the public key caught, another device's key refused),
   59 layer 2 checks (latency statistics, surge guard, acknowledgement,
   medicine store, status JSON, the full night, and killing and restarting the
   alarm service without losing an alarm), 80 layer 3 checks (dates, GS1
   check digits from published examples, pack codes, sealed and tampered
   delivery notes, every pack verdict, earliest-expiry-first, the midnight
   expiry, movement records, forged notes, the outbreak rule, the planner,
-  network vs alone, determinism), the ledger tamper test, a status server test
+  network vs alone, determinism), the ledger tamper test (now also: key made on first run, mode 0600,
+  public key alone, wrong key refused, demo key labelled), a status server test
   over real HTTP, a Night Audit run (all 12 self-tests, results sealed), and
   469 dashboard checks in node (replay files, the full
   night story, the triage cut, headline / eye / tiles always agreeing,
@@ -942,8 +977,8 @@ scripts/            demo helpers
 The core is built so each of these can be added without changing what is
 already there:
 
-- Ed25519 signatures on the cold chain record and the delivery notes, so a
-  public key checks them and the secret key never leaves the device
+- Ed25519 signatures on the delivery notes and on the exported cold chain
+  record (the ledger itself is already signed by each device's own key)
 - a real barcode scanner on the device
 - the district network over real links, with each guardian sending its daily
   stock and use (it is one program simulating five clinics today)
