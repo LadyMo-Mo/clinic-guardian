@@ -43,7 +43,7 @@ suppliers and the district are simulated; the brain, the power triage, the
 alarms, the ledger, the alarm service restart, the pack checks and the
 latency measurements are real code doing real work.
 
-> Status: layers 1, 2 and 3, and layer 4 (Night Audit, the opening, About, Zee the guide, failure prediction, approvals and SMS, and the Medicine Bridge). Host build and all tests pass on Linux. On 13 Dec 2026
+> Status: layers 1, 2 and 3, and layer 4 (Night Audit, the opening, About, Zee the guide, failure prediction, approvals and SMS, and the Medicine Bridge), plus a ledger signed by each device's own Ed25519 key and real GS1 DataMatrix pack checks. Host build and all tests pass on Linux. On 13 Dec 2026
 > Mo ran it on QNX 8.0 in QEMU (software emulation, no KVM): the full night ran,
 > the alarm service came back from SIGKILL with no alarm lost, and the ledger
 > checked intact - see [Testing status](#testing-status) and
@@ -130,6 +130,30 @@ Kingfisher Maternity Unit, Weaverbird Clinic and Sunbird Health Centre). Their
 sites are made up too, and no real clinic or hospital is named or shown.
 
 ---
+
+## How this was built
+
+Clinic Guardian was **designed and directed by Moesha Nyoni**. The code was
+**written with Claude**, an AI model made by Anthropic, working from her
+briefs: she set the goal (the nurse's night), the rules every change follows
+(no invented numbers, simulated data said out loud, status that agrees
+everywhere, phone first), the order of the work and what counts as done. She
+reviewed what came back, ran it on QNX herself, and decided what shipped.
+The Shona and isiNdebele screen text are drafts written by Claude and are
+marked unchecked until a speaker checks them.
+
+What is real, what is simulated and what is emulated:
+
+| | What | Where to see it |
+| --- | --- | --- |
+| **Real** | The C code that does the work: the safety brain and its rules, power triage, alarms, the alarm service and its restart, the tamper-proof ledger and its Ed25519 device key, the GS1 DataMatrix reader and the pack verifier, the medicine store logic, the district planner, the status server | `src/`, `tools/`, `make test` |
+| **Real** | Measurements on a Linux cloud machine: alarm latency under load, the 50-round kill test | `results/latency.json`, `results/restart.json` |
+| **Real** | Cryptography checked against published test vectors (SHA-256, HMAC, SHA-512, Ed25519 RFC 8032) | `tests/test_core.c`, `tests/test_devkey.c` |
+| **Emulated** | Mo's QNX 8.0 run in QEMU with no hardware acceleration: the full night, the kill and restart, the ledger check, latency. The ratios mean something; the absolute times are set by the emulator and are not clinic-grade | `results/qnx-run.json`, `results/latency-qnx.json`, [Testing status](#testing-status) |
+| **Simulated** | The machines and sensors (fridges, incubator, oxygen, battery, solar, grid), the five clinics in Chiweshe, Mazowe District, their stock, suppliers, delivery notes, products, batches, recalls and registration numbers, the district month, donors, and the SMS messages (none are sent) | marked SIMULATED on every screen and in every data file |
+| **Not yet** | Real sensors and relays wired to a board (the driver interfaces are ready, see [docs/HARDWARE.md](docs/HARDWARE.md)), a real SMS gateway, a regulator API (the slot is there, not connected), and any medical device certification (see [docs/SAFETY.md](docs/SAFETY.md)) | |
+
+There are no patients and no patient data anywhere in the project.
 
 ## What it looks like
 
