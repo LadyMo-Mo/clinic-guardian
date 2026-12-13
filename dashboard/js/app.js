@@ -972,9 +972,17 @@
       }).join("");
     };
     // a boxed call-out at the end of each line, like the design
-    var callout = function (st, cls, above) {
-      var cx = x(4), cy = y(st.max_us), bw = 92, bh = 34, bx = cx - bw - 10, by = above && cy - bh - 8 >= 2 ? cy - bh - 8 : cy + 8;
-      by = Math.max(2, Math.min(Hh - Bt - bh, by));
+    var bh = 34;
+    var boxY = function (st, above) {
+      var cy = y(st.max_us), by = above && cy - bh - 8 >= 2 ? cy - bh - 8 : cy + 8;
+      return Math.max(2, Math.min(Hh - Bt - bh, by));
+    };
+    // the two boxes must not cover each other when the worst cases are close
+    var nmY = boxY(n, true), rtY = boxY(r, true);
+    if (Math.abs(nmY - rtY) < bh + 4) rtY = boxY(r, false);
+    if (Math.abs(nmY - rtY) < bh + 4) rtY = Math.min(Hh - Bt - bh, nmY + bh + 4);
+    var callout = function (st, cls, by) {
+      var cx = x(4), cy = y(st.max_us), bw = 92, bx = cx - bw - 10;
       return '<g class="race-box ' + cls + '"><rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + bw + '" height="' + bh + '" rx="7"/>' +
         '<text x="' + (bx + bw / 2).toFixed(1) + '" y="' + (by + 15).toFixed(1) + '" text-anchor="middle" class="rb-v">' + C.fmtUs(st.max_us) + "</text>" +
         '<text x="' + (bx + bw / 2).toFixed(1) + '" y="' + (by + 28).toFixed(1) + '" text-anchor="middle" class="rb-s">' + (emu ? "(emulated)" : "(worst case)") + "</text></g>" +
@@ -990,7 +998,7 @@
         '<div class="race-foot"><button class="again" id="race-again">Race again</button><span class="muted small">Worst case of ' + num(sum.samples) +
         " alarms each, slowed down so you can see it.</span></div>" +
       "</div>" +
-      '<svg viewBox="0 0 ' + W + " " + Hh + '" class="race-chart" role="img" aria-label="Time to raise the alarm, from fastest to worst">' + g + curve(n, "nm") + curve(r, "rt") + callout(n, "nm", true) + callout(r, "rt", true) + "</svg>" +
+      '<svg viewBox="0 0 ' + W + " " + Hh + '" class="race-chart" role="img" aria-label="Time to raise the alarm, from fastest to worst">' + g + curve(n, "nm") + curve(r, "rt") + callout(n, "nm", nmY) + callout(r, "rt", rtY) + "</svg>" +
       '<div class="race-sum"><div>' + icon("stopwatch") + '<span><small class="rs-k">Real-time guardian</small><b class="green">' + C.fmtUs(r.max_us) + "</b> worst case<small>real-time guardian (" + esc(sum.realtime.policy) +
         ")</small>" + (emu ? '<small class="emu-s">emulator time, not clinic-grade</small>' : "") + "</span></div><div>" + icon("gauge") + '<span><small class="rs-k">Normal priority</small><b class="amber">' + C.fmtUs(n.max_us) + "</b> worst case<small>same code, shares the CPU</small>" +
         (emu ? '<small class="emu-s">emulator time, not clinic-grade</small>' : "") + "</span></div></div>" +
