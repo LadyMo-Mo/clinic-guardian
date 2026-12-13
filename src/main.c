@@ -22,6 +22,7 @@
 #include "cg_http.h"
 #include "cg_ledger.h"
 #include "cg_devkey.h"
+#include "cg_hw.h"
 #include "cg_meds.h"
 #include "cg_sim.h"
 #include "cg_status.h"
@@ -69,6 +70,8 @@ typedef struct {
     unsigned    record_every;
     const char *start_date;
     int         exit_when_done;
+    const char *sensor_spec[CG_NUM_DEVICES]; /* --sensor DEVICE=SPEC      */
+    const char *relay_spec;                  /* --relay SPEC              */
 } options;
 
 typedef struct {
@@ -101,6 +104,14 @@ typedef struct {
     ack_req         acks[ACK_QUEUE];
     int             nacks;
     cg_frame        last_frame;
+    /* real hardware (docs/HARDWARE.md); simulated when not given */
+    cg_sensor       sensor[CG_NUM_DEVICES];
+    int             has_sensor[CG_NUM_DEVICES];
+    int             sensor_bad[CG_NUM_DEVICES];
+    cg_relay        relay;
+    cg_relay_map    relay_map;
+    int             has_relay, relay_bad, relay_sent, relay_wait;
+    uint8_t         relay_last[CG_NUM_LOADS];
     /* recording */
     FILE           *rec;
     int             rec_frames;
@@ -569,6 +580,91 @@ static void on_frame(void *ctx, const cg_brain *b, const cg_frame *f, const cg_c
 }
 
 /* ------------------------------------------------------------------ */
+/* real hardware: probes replace simulated readings, relays follow the
+ * power command. Every change of state goes to the console and ledger. */
+
+static void hw_note(app *ap, uint32_t minute, const char *source, const char *text)
+{
+    if (!ap->opt.quiet) {
+        pthread_mutex_lock(&ap->out_lock);
+        printf("[hardware] %s: %s\n", source, text);
+        pthread_mutex_unlock(&ap->out_lock);
+    }
+    cg_ledger_append(ap->ledger, minute, "HARDWARE", source, text);
+}
+
+static void hw_announce(app *ap)
+{
+    char buf[300];
+    int d;
+    for (d = 0; d < CG_NUM_DEVICES; d++)
+        if (ap->has_sensor[d]) {
+            snprintf(buf, sizeof buf, "real probe %s replaces the simulated reading", ap->sensor[d].label);
+            hw_note(ap, 0, cg_device_name((cg_device_id)d), buf);
+        }
+    if (ap->has_relay) {
+        snprintf(buf, sizeof buf, "relay %s switches shed loads (normally-closed); life support has no relay",
+                 ap->relay.label);
+        hw_note(ap, 0, "relay", buf);
+    }
+}
+
+static void hw_read_sensors(app *ap, cg_frame *f)
+{
+    int d;
+    for (d = 0; d < CG_NUM_DEVICES; d++) {
+        char err[200], buf[240];
+        float c;
+        if (!ap->has_sensor[d])
+            continue;
+        if (cg_sensor_read(&ap->sensor[d], &c, err, sizeof err) == 0) {
+            f->dev[d].temp_c = c;
+            f->dev[d].sensor_ok = 1;
+            if (ap->sensor_bad[d]) {
+                snprintf(buf, sizeof buf, "probe reading again: %.2f C", c);
+                hw_note(ap, f->sim_minute, cg_device_name((cg_device_id)d), buf);
+            }
+            ap->sensor_bad[d] = 0;
+        } else {
+            /* A probe that cannot be read is a probe failure: the brain's
+             * own rule raises the alarm. Never keep the old value. */
+            f->dev[d].temp_c = NAN;
+            f->dev[d].sensor_ok = 0;
+            if (!ap->sensor_bad[d]) {
+                snprintf(buf, sizeof buf, "probe cannot be read: %s", err);
+                hw_note(ap, f->sim_minute, cg_device_name((cg_device_id)d), buf);
+            }
+            ap->sensor_bad[d] = 1;
+        }
+    }
+}
+
+static void hw_apply_relays(app *ap, const cg_command *cmd, uint32_t minute)
+{
+    char err[200], buf[320];
+    int failed;
+    if (!ap->has_relay)
+        return;
+    /* Write on every change, and every 5 minutes again while the last
+     * write failed, so a relay that comes back gets the current state. */
+    if (ap->relay_sent && !memcmp(ap->relay_last, cmd->load_on, sizeof ap->relay_last)) {
+        if (!ap->relay_bad || ++ap->relay_wait < 5)
+            return;
+    }
+    ap->relay_wait = 0;
+    failed = cg_relay_apply(&ap->relay, &ap->relay_map, cmd->load_on, err, sizeof err);
+    memcpy(ap->relay_last, cmd->load_on, sizeof ap->relay_last);
+    ap->relay_sent = 1;
+    if (failed && !ap->relay_bad) {
+        snprintf(buf, sizeof buf, "%d load(s) not switched: %s (normally-closed wiring keeps them powered)",
+                 failed, err);
+        hw_note(ap, minute, "relay", buf);
+    } else if (!failed && ap->relay_bad)
+        hw_note(ap, minute, "relay", "relay answering again, loads match the power command");
+    ap->relay_bad = failed != 0;
+}
+
+/* ------------------------------------------------------------------ */
 /* brain thread                                                         */
 
 typedef struct {
@@ -626,6 +722,12 @@ static void usage(const char *argv0)
            "      --medicine-list F check scanned packs against this local list too\n"
            "                        (e.g. dashboard/data/medicine-list.txt: products, recalled batches)\n"
            "      --regulator NAME  ask the regulator API slot first (not connected: says so)\n"
+           "      --sensor DEV=SPEC read DEV's temperature from a real probe instead of\n"
+           "                        the simulation. DEV: vaccine_fridge, blood_fridge, incubator.\n"
+           "                        SPEC: file:PATH (e.g. a QNX resource manager), w1:PATH\n"
+           "                        (DS18B20 w1_slave), milli:PATH (hwmon), mcp9808:/dev/i2c-1\n"
+           "      --relay SPEC      switch shed loads on a real relay: modbus:HOST[:PORT[:UNIT]]\n"
+           "                        or sim. Life support is never switched (docs/HARDWARE.md)\n"
            "  -j, --state-file PATH write the live status JSON every tick\n"
            "      --http PORT       serve live JSON and the dashboard on this port (e.g. 8080)\n"
            "      --bind ADDR       address to listen on (default 0.0.0.0)\n"
@@ -698,6 +800,24 @@ static int parse(int argc, char **argv, options *o)
         } else if (!strcmp(a, "--medicine-list")) {
             if (!need_arg(i, argc, a)) return -1;
             o->med_list = argv[++i];
+        } else if (!strcmp(a, "--sensor")) {
+            const char *v, *eq;
+            int d, found = -1;
+            if (!need_arg(i, argc, a)) return -1;
+            v = argv[++i];
+            eq = strchr(v, '=');
+            for (d = 0; eq && d < CG_NUM_DEVICES; d++)
+                if (d != DEV_OXYGEN && strlen(cg_device_name((cg_device_id)d)) == (size_t)(eq - v) &&
+                    !strncmp(v, cg_device_name((cg_device_id)d), (size_t)(eq - v)))
+                    found = d;
+            if (found < 0) {
+                fprintf(stderr, "--sensor wants DEVICE=SPEC, DEVICE one of vaccine_fridge, blood_fridge, incubator\n");
+                return -1;
+            }
+            o->sensor_spec[found] = eq + 1;
+        } else if (!strcmp(a, "--relay")) {
+            if (!need_arg(i, argc, a)) return -1;
+            o->relay_spec = argv[++i];
         } else if (!strcmp(a, "--regulator")) {
             if (!need_arg(i, argc, a)) return -1;
             o->regulator = argv[++i];
@@ -870,6 +990,27 @@ int main(int argc, char **argv)
             printf("Medicine list %s: %d products, %d recalled batches - every scanned pack is checked against it\n",
                    list.version, list.nproduct, list.nrecall);
     }
+    {
+        int d;
+        char herr[200];
+        for (d = 0; d < CG_NUM_DEVICES; d++) {
+            if (!ap.opt.sensor_spec[d])
+                continue;
+            if (cg_sensor_open(&ap.sensor[d], ap.opt.sensor_spec[d], herr, sizeof herr)) {
+                fprintf(stderr, "clinic-guardian: %s\n", herr);
+                return 2;
+            }
+            ap.has_sensor[d] = 1;
+        }
+        if (ap.opt.relay_spec) {
+            if (cg_relay_open(&ap.relay, ap.opt.relay_spec, herr, sizeof herr)) {
+                fprintf(stderr, "clinic-guardian: %s\n", herr);
+                return 2;
+            }
+            cg_relay_map_default(&ap.relay_map);
+            ap.has_relay = 1;
+        }
+    }
     cg_evlog_init(&ap.evlog);
     pthread_mutex_init(&ap.snap_lock, NULL);
     cg_sb_init(&ap.snap);
@@ -976,6 +1117,7 @@ int main(int argc, char **argv)
     snprintf(buf, sizeof buf, "Clinic Guardian %s started, scenario %s, ipc=%s, key=%s", CG_VERSION,
              ap.opt.scenario, cg_ipc_backend(), ap.key_fp[0] ? ap.key_fp : demo_key ? "demo" : "shared");
     cg_ledger_append(ap.ledger, 0, "START", "guardian", buf);
+    hw_announce(&ap);
     cg_meds_set_hook(&ap.meds, on_stock_move, &ap);
 
     t_start = cg_now_ns();
@@ -984,10 +1126,12 @@ int main(int argc, char **argv)
         memset(&msg, 0, sizeof msg);
         msg.type = CG_MSG_FRAME;
         cg_sim_sample(ap.sim, &msg.frame);
+        hw_read_sensors(&ap, &msg.frame);
         if (cg_send(conn, &msg, sizeof msg, &cmd, sizeof cmd) != 0) {
             fprintf(stderr, "send failed: %s\n", strerror(errno));
             break;
         }
+        hw_apply_relays(&ap, &cmd, msg.frame.sim_minute);
         done = cg_sim_advance(ap.sim, &cmd);
         if (done || g_stop)
             break;

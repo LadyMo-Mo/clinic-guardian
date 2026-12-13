@@ -30,9 +30,9 @@ For setting up the SDP and the QEMU target on Windows, see
 ## 1. Build
 
 - [ ] `source ~/qnx800/qnxsdp-env.sh`, then `make qnx`.
-- [ ] Eight programs appear in `build/qnx-x86_64/`: `clinic-guardian`,
+- [ ] Nine programs appear in `build/qnx-x86_64/`: `clinic-guardian`,
       `cg-verify`, `cg-latency`, `cg-alarmd`, `cg-district`, `cg-restart`,
-      `cg-audit`, `cg-scan`.
+      `cg-audit`, `cg-scan`, `cg-hw`.
 - [ ] No warnings. If there are, note them; the host build has none.
 - [ ] If linking fails with "cannot find -lsocket", remove `-lsocket` from the
       `LDLIBS` line in the QNX part of the `Makefile` and run `make qnx` again.
@@ -81,6 +81,11 @@ target, into one folder.
 - [ ] `./cg-scan --today 2026-12-15 --regulator MCAZ "]d2010290000100059817251130<GS>10AMX2511<GS>21X"`
       (with `dashboard/data/medicine-list.txt` copied over) - reads the scan
       and says `STOP RECALLED`, MCAZ "not reachable". Pure C, same as the PC.
+- [ ] `echo 4.5 > /tmp/probe; ./cg-hw read file:/tmp/probe` says `4.500 C`, and
+      `./cg-hw relay sim oxygen off` says `REFUSED ... life support`. Then
+      `./clinic-guardian -s demo -t 0 --sensor vaccine_fridge=file:/tmp/probe --relay sim`
+      shows `[hardware]` lines and, after 15 minutes, the stuck-thermometer
+      alarm (a real probe's reading moves; a file that never changes does not).
 - [ ] `./cg-district` - prints the same table as on the PC (alone 210 / network 0
       not given, 237 / 0 expired for seed 11). It is pure C with no QNX calls, so
       the numbers must match the host build exactly; if they don't, note it.

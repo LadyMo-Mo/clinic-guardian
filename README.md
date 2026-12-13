@@ -275,6 +275,8 @@ priority are in use.
 | `--demo-key` | seal with the published demo key instead - only for the public replay, labelled as such |
 | `--medicine-list FILE` | also check every scanned pack against this local list (products, recalled batches) |
 | `--regulator NAME` | ask the regulator API slot first (not connected yet: the check says so) |
+| `--sensor DEV=SPEC` | read `vaccine_fridge`, `blood_fridge` or `incubator` from a real probe: `file:PATH` (a QNX resource manager), `w1:PATH` (DS18B20), `milli:PATH` (hwmon), `mcp9808:/dev/i2c-1` - see [docs/HARDWARE.md](docs/HARDWARE.md) |
+| `--relay SPEC` | switch the loads triage sheds on a real relay: `modbus:HOST[:PORT[:UNIT]]` or `sim`; life support is never switched |
 | `-k, --key-file PATH` | seal with a shared HMAC key from a file (or set `$CG_LEDGER_KEY`) instead of the device key |
 | `-j, --state-file PATH` | write the live status JSON every tick |
 | `--http PORT` | serve live JSON and the dashboard on this port (`--bind ADDR`, default 0.0.0.0) |
@@ -348,6 +350,29 @@ The guardian is **advisory - it never controls therapy**: it never sets an
 oxygen flow, an incubator temperature or a dose, and it only switches power
 to loads that are not life support. The hazard analysis and the path to
 certification (IEC 62304, ISO 14971) are in [docs/SAFETY.md](docs/SAFETY.md).
+
+### Real probes and relays
+
+The brain does not care where a reading comes from. Two driver interfaces
+(`src/cg_hw.*`) sit between it and the equipment: a **sensor driver** (the
+simulation, a text file such as a QNX resource manager's
+`/dev/guardian/temp0`, a DS18B20 1-wire probe, a hwmon file or an MCP9808 on
+I2C) and a **relay driver** (the simulation, or a Modbus TCP smart relay).
+`--sensor vaccine_fridge=w1:PATH` and `--relay modbus:HOST` switch them on.
+
+Why it is safe to add: a probe that cannot be read, fails its checksum or
+gives an impossible value is a probe failure, never a temperature, so the
+brain's own alarm fires. The relay layer refuses to switch life support,
+loads sit on normally-closed contacts so a dead guardian leaves them
+powered, and every hardware change is a `HARDWARE` line in the signed
+ledger. `cg-hw` tests a probe or a relay on the bench first. Wiring and a
+parts list with rough costs are in [docs/HARDWARE.md](docs/HARDWARE.md).
+
+QNX files: `src/cg_hw.c` (plain C and POSIX sockets, so it builds with
+`make qnx`; on QNX a probe is read through a resource manager file, the QNX
+way to give a driver its own process), `src/main.c` (`hw_read_sensors`,
+`hw_apply_relays`), `tools/cg_hw.c`. Tests: `tests/test_hw.c`,
+`tests/test_hw_run.sh`.
 
 ### Tamper-proof ledger
 
@@ -961,9 +986,12 @@ src/
   cg_http.*      the status server
   cg_sup.*       starts, watches and restarts the alarm service
   cg_stats.*     latency statistics and text histograms
+  cg_hw.*        hardware drivers: temperature probes (file, 1-wire, hwmon,
+                 I2C) and relays (Modbus TCP); life support never switched
 tools/
   cg_verify.c       ledger checker (public key alone, or the demo key)
   cg_scan.c         reads and checks pack scans (cg-scan)
+  cg_hw.c           bench test for probes and relays (cg-hw)
   cg_latency.c      live latency proof
   cg_alarmd.c       the alarm service process
   cg_district.c     runs the district month, writes results/district.json
@@ -982,8 +1010,9 @@ dashboard/          the five screens (index.html, js/app.js), the QR check page
 design/             the seven design pictures the screens follow
 results/            measured latency and restart results, the simulated district
                     month, the sealed fridge record
-tests/              unit tests (C), device key tests, tamper test, status server test, Night Audit test, dashboard tests (node)
-docs/               QNX checklist, Windows setup, SAFETY.md (hazards, certification path)
+tests/              unit tests (C), device key tests, hardware driver tests, tamper test, status server test, Night Audit test, dashboard tests (node)
+docs/               QNX checklist, Windows setup, SAFETY.md (hazards, certification path),
+                    HARDWARE.md (drivers, wiring, parts list)
 scripts/            demo helpers
 ```
 
@@ -999,7 +1028,14 @@ scripts/            demo helpers
   verifier checks (raw DataMatrix with and without `]d2`, FNC1, `<GS>`,
   the bracketed form, day 00, impossible dates, unknown AIs, the character
   set, every verdict of the local list, the regulator slot never saying OK,
-  and the store setting aside a recalled batch), the cg-scan test,
+  and the store setting aside a recalled batch), 57 hardware driver checks
+  (probe text formats, the DS18B20 checksum and 85 °C power-on value refused,
+  impossible readings refused, the MCP9808 conversion, life support refused
+  by the relay layer even when mapped, normally-closed wiring, Modbus frames,
+  and a real Modbus TCP exchange with a fake relay: echo, exception, wrong
+  answer, no answer), the cg-scan test, a night with real-hardware options
+  (a probe file used, a missing probe alarmed, an unreachable relay
+  reported, the ledger intact),
   59 layer 2 checks (latency statistics, surge guard, acknowledgement,
   medicine store, status JSON, the full night, and killing and restarting the
   alarm service without losing an alarm), 80 layer 3 checks (dates, GS1
@@ -1060,6 +1096,9 @@ already there:
 - Ed25519 signatures on the delivery notes and on the exported cold chain
   record (the ledger itself is already signed by each device's own key)
 - a real barcode scanner on the device
+- a QNX resource manager for the Raspberry Pi 5's 1-wire / I2C probes, and a
+  battery monitor driver (the probe and relay drivers are built, see
+  [docs/HARDWARE.md](docs/HARDWARE.md))
 - the district network over real links, with each guardian sending its daily
   stock and use (it is one program simulating five clinics today)
 - QNX resource manager (`/dev/guardian`) and `name_attach` so dashboards and other processes connect over message passing
