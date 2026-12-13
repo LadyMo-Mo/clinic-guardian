@@ -52,6 +52,8 @@ function ok(cond, what) {
   ok(ev.map((e) => e.id).join() === "1,2,3", "events merge without duplicates");
 
   ok(C.fmtUs(55.5) === "55.5 µs" && C.fmtUs(6994.5) === "7.0 ms" && C.fmtUs(150) === "150 µs", "time formatting");
+  ok(C.fmtUs(2978703.04) === "2.98 s" && C.fmtUs(94369585.66) === "94.4 s", "seconds for the emulated QNX worst cases (2.98 s, 94.4 s)");
+  ok(C.isEmulated({ measured_on: "QNX 8.0 on QEMU (no KVM)" }) && !C.isEmulated({ measured_on: "Linux 6.18 (cloud virtual machine, x86_64, 4 CPUs)" }), "a QEMU run with no KVM counts as emulated, the Linux VM does not");
 
   const st = { clinic: { id: "c" }, lifelines: [{ level: "red", source: "s", code: "K", acked: false }] };
   const acked = C.lifelinesWithAcks(st, { "c/s/K": true });
@@ -61,6 +63,28 @@ function ok(cond, what) {
   const next = { loads: [{ id: "a", on: false }, { id: "b", on: true }] };
   const ch = C.loadChanges(prev, next);
   ok(ch.cut.join() === "a" && ch.back.join() === "b", "map sees a load cut and a load restored");
+}
+
+/* ---------- QNX results from Mo's laptop ---------- */
+{
+  const sb = { window: {} };
+  sb.window = sb;
+  loadScript(path.join(ROOT, "data", "latency-qnx.js"), sb);
+  const q = sb.CG_LATENCY_QNX;
+  const json = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "results", "latency-qnx.json"), "utf8"));
+  ok(q && JSON.stringify(q) === JSON.stringify(json), "latency-qnx.js and results/latency-qnx.json are the same QNX run");
+  ok(/QNX 8\.0/.test(q.measured_on) && q.host.sysname === "QNX" && q.ipc === "QNX native message passing", "QNX latency run says it ran on QNX 8.0 with native message passing");
+  const s = C.latencySummary(q);
+  ok(s.realtime.rt_granted && s.realtime.policy === "SCHED_FIFO", "QNX granted SCHED_FIFO");
+  ok(Math.round(s.ratio) === 32, "QNX worst case: real-time 32x better than normal (" + s.ratio.toFixed(1) + ")");
+  ok(C.isEmulated(q), "QNX latency run is marked emulated");
+  loadScript(path.join(ROOT, "data", "qnx-run.js"), sb);
+  const r = sb.CG_QNX_RUN;
+  const rj = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "results", "qnx-run.json"), "utf8"));
+  ok(r && JSON.stringify(r) === JSON.stringify(rj), "qnx-run.js and results/qnx-run.json say the same");
+  ok(r.uname === "QNX 8.0.0 x86_64" && r.full_night === "ran OK" && r.alarm_service_kill.back_ms === 310.1 && r.alarm_service_kill.alarms_lost === 0 &&
+     r.ledger.result === "INTACT" && r.ledger.entries === 127, "Mo's QNX findings are kept as she reported them");
+  ok(/no KVM/.test(r.measured_on) && /Mo/.test(r.source), "QNX run says it was emulated and who reported it");
 }
 
 /* ---------- latency results ---------- */
@@ -236,7 +260,7 @@ function runApp(opts) {
     Promise
   };
   sandbox.window = sandbox;
-  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/restart.js", "data/audit.js", "data/district.js", "data/proof.js", "js/intro.js", "js/zee.js"]
+  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/qnx-run.js", "data/restart.js", "data/audit.js", "data/district.js", "data/proof.js", "js/intro.js", "js/zee.js"]
     .forEach((f) => loadScript(path.join(ROOT, f), sandbox));
   replayFiles.forEach((f) => loadScript(path.join(replayDir, f), sandbox));
   loadScript(path.join(ROOT, "js", "app.js"), sandbox);
@@ -576,6 +600,39 @@ async function smoke() {
     ok(app.sandbox.CG_LATENCY === linux, "QNX file does not replace the Linux results");
     ok(app.sandbox.CG_LATENCY_QNX === q, "QNX results picked up");
     ok($("l-sources").innerHTML.includes("QNX 8.0 on QEMU") || $("l-body").innerHTML.includes("QNX 8.0 on QEMU"), "speed race shows the QNX results");
+  }
+  {
+    const qa = runApp({ search: "?mode=replay&view=proof&proof=crash" });
+    await new Promise((r) => setImmediate(r));
+    const $q = (id) => qa.dom.byId[id];
+    const sc = qa.dom.document.body.children.find((c) => c.src === "data/latency-qnx.js");
+    loadScript(path.join(ROOT, "data", "latency-qnx.js"), qa.sandbox);
+    sc.onload();
+    const src = $q("l-sources").innerHTML, body = $q("l-body").innerHTML;
+    const lin = C.latencySummary(qa.sandbox.CG_LATENCY), qs = C.latencySummary(qa.sandbox.CG_LATENCY_QNX);
+    ok(src.includes("QNX 8.0") && src.includes("Linux") && src.includes(">32x<") && src.includes(">" + Math.round(lin.ratio) + "x<"), "QNX sits beside Linux, each with its worst-case gap");
+    ok((src.match(/Emulated, no hardware acceleration/g) || []).length === 1, "only the QNX tile says emulated, no hardware acceleration");
+    ok(src.indexOf("QNX 8.0") < src.indexOf("Linux"), "QNX shows first");
+    ok(body.includes("Emulated, no hardware acceleration.") && body.includes("not clinic-grade figures") && body.includes("(emulated)") && body.includes("emulator time, not clinic-grade"),
+       "the QNX race says its times are emulator times, not clinic-grade");
+    ok(body.includes(C.fmtUs(qs.realtime.latency.max_us)) && body.includes(C.fmtUs(qs.normal.latency.max_us)) && body.includes("2.98 s") && body.includes("94.4 s"), "QNX race uses the measured worst cases");
+    ok(/>(1|10|100) s</.test(body), "the race chart's scale reaches seconds for QNX");
+    // switch to Linux: no emulated note, and it says QNX sits beside it
+    $q("view-proof").listeners.click[0]({ target: { closest: (sel) => (sel === "button[data-lat]" ? { dataset: { lat: "a" } } : null) } });
+    const lb = $q("l-body").innerHTML;
+    ok(!lb.includes("Emulated, no hardware acceleration.") && lb.includes(C.fmtUs(lin.realtime.latency.max_us)) && lb.includes("QNX numbers from the same test sit beside them"), "Linux race has no emulated note and points to QNX");
+    const qr = $q("q-run");
+    ok(qr && qr.hidden === false, "Seen on QNX 8.0 card shows");
+    const qh = qr.innerHTML;
+    ["Seen on QNX 8.0", "QNX 8.0.0 x86_64", "Ran OK", "Alarm service killed (SIGKILL)", "Back in 310.1 ms, 0 alarms lost", "Intact, 127 entries", "Real-time 32x faster in the worst case",
+     "Emulated, no hardware acceleration", "not clinic-grade figures"].forEach((t) => ok(qh.includes(t), "QNX card: " + t));
+    for (const lg of ["sn", "nd"]) {
+      const lines = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, "i18n", lg + ".json"), "utf8")).strings.filter((x) => x[lg]).map((x) => x.en));
+      const need = ["Emulated, no hardware acceleration", "Emulated, no hardware acceleration.", "faster in the worst case at real-time priority", "(emulated)", "emulator time, not clinic-grade",
+        "Seen on QNX 8.0", "The same code, run on QNX", "Ran OK", "Back in {n} ms, {m} alarms lost", "Intact, {n} entries", "Real-time {n}x faster in the worst case"];
+      ok(need.every((t) => lines.has(t)), "QNX labels have a " + lg + " line");
+    }
+    ok($q("r-kill").innerHTML.includes("see Seen on QNX 8.0 below") && !$q("r-kill").innerHTML.includes("QNX numbers come later"), "kill test points to what was seen on QNX");
   }
   const rq = app.dom.document.body.children.find((c) => c.src === "data/restart-qnx.js");
   ok(!!rq, "dashboard looks for data/restart-qnx.js");

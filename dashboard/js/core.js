@@ -209,6 +209,13 @@
     return s;
   }
 
+  /* A run measured inside an emulator (QEMU with no KVM): every step runs in
+   * software, so its clock times are not clinic-grade figures. Only the gap
+   * between the two runs means something there. */
+  function isEmulated(lat) {
+    return !!lat && /emulat|no kvm|without kvm|\btcg\b/i.test(String(lat.measured_on || ""));
+  }
+
   /* Histogram rows with bar widths 0..1 on a square-root scale, so a few
    * slow outliers stay visible next to thousands of fast alarms. */
   function histogramBars(stats) {
@@ -225,6 +232,7 @@
 
   function fmtUs(us) {
     if (us === null || us === undefined || isNaN(us)) return "-";
+    if (us >= 1000000) return (us / 1000000).toFixed(us >= 10000000 ? 1 : 2) + " s";
     if (us >= 1000) return (us / 1000).toFixed(us >= 10000 ? 0 : 1) + " ms";
     return (us >= 100 ? us.toFixed(0) : us.toFixed(1)) + " µs";
   }
@@ -307,7 +315,7 @@
     eventsUpTo: eventsUpTo, mergeEvents: mergeEvents, levelRank: levelRank, alarmKey: alarmKey,
     lifelinesWithAcks: lifelinesWithAcks, severityScore: severityScore, sortClinics: sortClinics,
     topProblem: topProblem, levelWord: levelWord, clockFromMinute: clockFromMinute,
-    powerFlows: powerFlows, loadChanges: loadChanges, latencySummary: latencySummary,
+    powerFlows: powerFlows, loadChanges: loadChanges, latencySummary: latencySummary, isEmulated: isEmulated,
     histogramBars: histogramBars, fmtUs: fmtUs,
     coverLevel: coverLevel, lotWord: lotWord, fridgeAlert: fridgeAlert, medAtRisk: medAtRisk, stockShare: stockShare, scanWord: scanWord, medicineFlags: medicineFlags,
     districtDay: districtDay

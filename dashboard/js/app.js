@@ -897,16 +897,49 @@
         '<div class="kill-stats"><div><b>' + R.restart_ms.avg.toFixed(2) + " ms</b><span>average restart</span></div><div><b>" + R.restart_ms.max.toFixed(2) +
           " ms</b><span>worst of " + R.rounds + "</span></div></div>" +
         '<div class="measured">Measured on ' + esc(R.measured_on) + ", " + esc(R.timestamp_utc.slice(0, 10)) + ". Clock times are UTC to the millisecond; the restart time comes from a finer clock." +
-          (/qnx/i.test(R.measured_on) ? "" : " QNX numbers come later, from the same test on QNX.") + "</div>" + night);
+          (/qnx/i.test(R.measured_on) ? "" : window.CG_QNX_RUN ? " On QNX the kill was seen once, in an emulator - see Seen on QNX 8.0 below." : " QNX numbers come later, from the same test on QNX.") + "</div>" + night);
     }
     renderRace();
+    renderQnxRun();
+  }
+
+  /* What Mo saw on QNX 8.0 (her report, data/qnx-run.js), with the race gap
+     from her latency file. Emulated, so no clock time here is clinic-grade. */
+  function renderQnxRun() {
+    var Q = window.CG_QNX_RUN, el = $("q-run");
+    if (!el) return;
+    if (!Q) { el.hidden = true; return; }
+    el.hidden = false;
+    var lq = window.CG_LATENCY_QNX, ls = lq ? C.latencySummary(lq) : null;
+    var k = Q.alarm_service_kill || {}, lg = Q.ledger || {};
+    var row = function (a, b) { return '<div class="qr-row"><span>' + a + "</span><b>" + b + "</b></div>"; };
+    setHtml("q-run",
+      '<div class="sc-head">' + icon("check", "sc-ic ok") + '<div><div class="sc-title">Seen on QNX 8.0</div><div class="muted">The same code, run on QNX</div></div>' +
+        '<span class="emu-tag">Emulated, no hardware acceleration</span></div>' +
+      '<div class="qr-list">' +
+        row("System", esc(Q.uname)) +
+        row("Full-night scenario", Q.full_night === "ran OK" ? "Ran OK" : esc(Q.full_night)) +
+        row("Alarm service killed (" + esc(k.signal) + ")", "Back in " + k.back_ms.toFixed(1) + " ms, " + k.alarms_lost + " alarms lost") +
+        row("Record", (lg.result === "INTACT" ? "Intact" : esc(lg.result)) + ", " + lg.entries + " entries") +
+        (ls && ls.ratio ? row("Alarm race", "Real-time " + Math.round(ls.ratio) + "x faster in the worst case") : "") +
+      "</div>" +
+      '<div class="measured">Mo\'s own run on ' + esc(Q.measured_on) + ", " + esc(Q.date) + ". In an emulator every step runs in software, so these times are far slower than real hardware and are not clinic-grade figures.</div>");
   }
 
   var RACE = { start: 0, key: "" };
+  function axUs(us) { return us >= 1000000 ? us / 1000000 + " s" : C.fmtUs(us); }
   function renderRace() {
-    setHtml("l-sources", S.latencySets.length > 1 ? S.latencySets.map(function (s) {
-      return '<button class="srcbtn' + (s.key === S.latencyKey ? " on" : "") + '" data-lat="' + s.key + '">' + esc(s.label) + "</button>";
-    }).join("") : "");
+    // with QNX and Linux results both present, they sit side by side; the
+    // headline is the gap (normal worst / real-time worst), not clock times
+    setHtml("l-sources", S.latencySets.length > 1 ? '<div class="latc-row">' + S.latencySets.map(function (s) {
+      var su = C.latencySummary(s.data), emu = C.isEmulated(s.data), q = /qnx/i.test(s.label || "");
+      var big = su && su.ratio ? Math.round(su.ratio) + "x" : "-";
+      return '<button class="latc' + (s.key === S.latencyKey ? " on" : "") + (emu ? " emu" : "") + '" data-lat="' + s.key + '">' +
+        '<span class="latc-os">' + (q ? "QNX 8.0" : "Linux") + "</span>" +
+        (emu ? '<span class="emu-tag">Emulated, no hardware acceleration</span>' : "") +
+        '<b class="latc-x">' + big + '</b><span class="latc-s">faster in the worst case at real-time priority</span>' +
+        '<small class="latc-on">' + esc(s.label) + "</small></button>";
+    }).join("") + "</div>" : "");
     var set = S.latencySets.filter(function (s) { return s.key === S.latencyKey; })[0] || S.latencySets[0];
     var sum = set ? C.latencySummary(set.data) : null;
     if (!sum || !sum.normal || !sum.realtime) { setHtml("l-body", '<div class="muted">No latency results found (data/latency.js).</div>'); return; }
@@ -918,12 +951,14 @@
     var P = ["min_us", "p50_us", "p99_us", "p999_us", "max_us"], NAMES = ["fastest", "median", "99%", "99.9%", "worst"];
     var W = 520, Hh = 240, L = 70, Rr = 16, T = 18, Bt = 44;
     var lg = function (us) { return Math.log10(Math.max(1, us)); };
-    var lo = lg(10), hi = lg(Math.max(10000, n.max_us * 1.3));
+    var lo = Math.floor(lg(Math.min(r.min_us, n.min_us))), hi = lg(Math.max(10000, n.max_us * 1.3));
     var y = function (us) { return T + (hi - lg(us)) / (hi - lo) * (Hh - T - Bt); };
     var x = function (i) { return L + i / (P.length - 1) * (W - L - Rr); };
     var g = "";
-    [10, 100, 1000, 10000].forEach(function (us) {
-      g += '<path d="M' + L + " " + y(us).toFixed(1) + "H" + (W - Rr) + '" class="grid-l"/><text x="' + (L - 6) + '" y="' + (y(us) + 4).toFixed(1) + '" text-anchor="end" class="ax">' + C.fmtUs(us) + "</text>";
+    var ticks = [], stepD = hi - lo > 5 ? 2 : 1;
+    for (var dd = Math.ceil(lo); dd <= Math.floor(hi); dd += stepD) ticks.push(Math.pow(10, dd));
+    ticks.forEach(function (us) {
+      g += '<path d="M' + L + " " + y(us).toFixed(1) + "H" + (W - Rr) + '" class="grid-l"/><text x="' + (L - 6) + '" y="' + (y(us) + 4).toFixed(1) + '" text-anchor="end" class="ax">' + axUs(us) + "</text>";
     });
     P.forEach(function (p, i) {
       g += '<path d="M' + x(i).toFixed(1) + " " + T + "V" + (Hh - Bt) + '" class="grid-l"/><text x="' + x(i).toFixed(1) + '" y="' + (Hh - Bt + 16) + '" text-anchor="middle" class="ax">' + NAMES[i] + "</text>";
@@ -942,11 +977,13 @@
       by = Math.max(2, Math.min(Hh - Bt - bh, by));
       return '<g class="race-box ' + cls + '"><rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + bw + '" height="' + bh + '" rx="7"/>' +
         '<text x="' + (bx + bw / 2).toFixed(1) + '" y="' + (by + 15).toFixed(1) + '" text-anchor="middle" class="rb-v">' + C.fmtUs(st.max_us) + "</text>" +
-        '<text x="' + (bx + bw / 2).toFixed(1) + '" y="' + (by + 28).toFixed(1) + '" text-anchor="middle" class="rb-s">(worst case)</text></g>' +
+        '<text x="' + (bx + bw / 2).toFixed(1) + '" y="' + (by + 28).toFixed(1) + '" text-anchor="middle" class="rb-s">' + (emu ? "(emulated)" : "(worst case)") + "</text></g>" +
         '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="6" class="race-end ' + cls + '"/>';
     };
-    var ratio = n.max_us / r.max_us;
+    var ratio = n.max_us / r.max_us, emu = C.isEmulated(set.data);
+    var others = S.latencySets.filter(function (x) { return x !== set; });
     setHtml("l-body",
+      (emu ? '<div class="emu-note"><b>Emulated, no hardware acceleration.</b> <span>QNX ran inside QEMU with no KVM, so every step ran in software. These times are far slower than real hardware and are not clinic-grade figures. Read the gap between the two lines.</span></div>' : "") +
       '<div class="race">' +
         '<div class="lane rt"><span class="lane-name">Real-time guardian</span><span class="track"><i id="race-rt"></i></span><b>' + C.fmtUs(r.max_us) + "</b></div>" +
         '<div class="lane nm"><span class="lane-name">Normal priority</span><span class="track"><i id="race-nm"></i></span><b>' + C.fmtUs(n.max_us) + "</b></div>" +
@@ -955,9 +992,10 @@
       "</div>" +
       '<svg viewBox="0 0 ' + W + " " + Hh + '" class="race-chart" role="img" aria-label="Time to raise the alarm, from fastest to worst">' + g + curve(n, "nm") + curve(r, "rt") + callout(n, "nm", true) + callout(r, "rt", true) + "</svg>" +
       '<div class="race-sum"><div>' + icon("stopwatch") + '<span><small class="rs-k">Real-time guardian</small><b class="green">' + C.fmtUs(r.max_us) + "</b> worst case<small>real-time guardian (" + esc(sum.realtime.policy) +
-        ")</small></span></div><div>" + icon("gauge") + '<span><small class="rs-k">Normal priority</small><b class="amber">' + C.fmtUs(n.max_us) + "</b> worst case<small>same code, shares the CPU</small></span></div></div>" +
+        ")</small>" + (emu ? '<small class="emu-s">emulator time, not clinic-grade</small>' : "") + "</span></div><div>" + icon("gauge") + '<span><small class="rs-k">Normal priority</small><b class="amber">' + C.fmtUs(n.max_us) + "</b> worst case<small>same code, shares the CPU</small>" +
+        (emu ? '<small class="emu-s">emulator time, not clinic-grade</small>' : "") + "</span></div></div>" +
       '<div class="measured">Measured on ' + esc(sum.measuredOn) + ", " + esc((sum.when || "").slice(0, 10)) + ", with other work flooding every CPU. " +
-        (isQnx ? "" : "These are Linux numbers; the QNX numbers come later, from the same test on QNX. ") +
+        (isQnx ? "" : others.length ? "These are Linux numbers; the QNX numbers from the same test sit beside them. " : "These are Linux numbers; the QNX numbers come later, from the same test on QNX. ") +
         "Real-time was " + Math.round(ratio) + "x faster in the worst case.</div>");
     RACE.start = performance.now();
     RACE.n = n.max_us; RACE.r = r.max_us;

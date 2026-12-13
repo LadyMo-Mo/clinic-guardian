@@ -1,8 +1,28 @@
 # QNX checklist
 
 What has to happen on a machine with the QNX SDP 8.0 before the demo, and
-what to look at each time. Nothing below has been run on QNX yet: the code was
-written and tested on Linux, where the QNX toolchain was not available.
+what to look at each time. The code was written and tested on Linux, where
+the QNX toolchain was not available.
+
+## What has been seen on QNX so far
+
+Mo's run, 13 Dec 2026: QNX 8.0 in QEMU with no KVM (software emulation, no
+hardware acceleration), on Windows 10 WSL. Her findings, as she reported them:
+
+- `uname` = QNX 8.0.0 x86_64.
+- `--scenario full-night` ran OK.
+- Alarm service killed (SIGKILL) and back in 310.1 ms, 0 alarms lost.
+- Ledger INTACT (127 entries).
+- Latency: `SCHED_FIFO` worst 2.98 s against normal 94.4 s, about 32 times
+  better. The absolute numbers are dominated by the emulation.
+
+Saved as `results/latency-qnx.json` (with `dashboard/data/latency-qnx.js`)
+and `results/qnx-run.json` (with `dashboard/data/qnx-run.js`). The dashboard
+shows QNX beside Linux, labelled "Emulated, no hardware acceleration".
+
+Still to do on QNX: 3b (the 50-round kill test), 3c (Night Audit),
+`cg-district`, section 4 (status server and live dashboard), and ideally a
+run on real hardware or QEMU with KVM, where the clock times mean something.
 
 For setting up the SDP and the QEMU target on Windows, see
 [WINDOWS_SETUP.md](WINDOWS_SETUP.md).
@@ -55,7 +75,9 @@ target, into one folder.
 
 ## 3. Latency on QNX (the "why QNX" numbers)
 
-- [ ] `./cg-latency --label "QNX 8.0 on QEMU" --js latency-qnx.js`
+- [x] `./cg-latency --label "QNX 8.0 on QEMU" --js latency-qnx.js` - done
+      13 Dec 2026 (label "QNX 8.0 on QEMU (no KVM)"): `SCHED_FIFO` granted,
+      worst 2.98 s vs 94.4 s, about 32x. Emulated, so only the gap counts.
 - [ ] It prints two runs. The real-time run must say it was granted
       (`SCHED_FIFO`). Priority 50 is inside the range an ordinary user may use
       on QNX 8.0 (up to 63). If memory locking is refused as a normal user,
@@ -126,4 +148,5 @@ target, into one folder.
       opens the district month on the outbreak day.
 - [ ] Everything on screen says SIMULATED, and the header reads
       "Clinic Guardian - a Zeesoo system".
-- [ ] Update the README's testing status with what was actually seen on QNX.
+- [x] Update the README's testing status with what was actually seen on QNX
+      (done for the 13 Dec run; do it again after each new QNX run).

@@ -43,9 +43,11 @@ suppliers and the district are simulated; the brain, the power triage, the
 alarms, the ledger, the alarm service restart, the pack checks and the
 latency measurements are real code doing real work.
 
-> Status: layers 1, 2 and 3, and layer 4 in progress (Night Audit, the opening, About and Zee the guide done; failure prediction, approvals and SMS, and Medicine Bridge next). Host build and all tests pass on Linux. The QNX 8.0
-> build uses the SDP's `qcc` and has not yet been compiled or run on QNX - see
-> [Testing status](#testing-status) and [docs/QNX_CHECKLIST.md](docs/QNX_CHECKLIST.md).
+> Status: layers 1, 2 and 3, and layer 4 in progress (Night Audit, the opening, About and Zee the guide done; failure prediction, approvals and SMS, and Medicine Bridge next). Host build and all tests pass on Linux. On 13 Dec 2026
+> Mo ran it on QNX 8.0 in QEMU (software emulation, no KVM): the full night ran,
+> the alarm service came back from SIGKILL with no alarm lost, and the ledger
+> checked intact - see [Testing status](#testing-status) and
+> [docs/QNX_CHECKLIST.md](docs/QNX_CHECKLIST.md).
 
 **Layer 2 adds:**
 
@@ -491,7 +493,12 @@ never from the pictures.
    lost. Then the speed race: real-time vs normal priority, worst case from
    `results/latency.json`, slowed down so it can be seen, labelled with where
    it was measured. QNX results (`data/restart-qnx.js`,
-   `data/latency-qnx.js`) show first when they exist.
+   `data/latency-qnx.js`) show first when they exist. With both latency
+   runs present, QNX and Linux sit side by side, each with its worst-case
+   gap (normal / real-time) as the headline. A run made in an emulator
+   carries an "Emulated, no hardware acceleration" label, and its clock times
+   are marked as emulator times, not clinic-grade figures. Below, a "Seen on
+   QNX 8.0" card lists what Mo saw on QNX (`results/qnx-run.json`).
 6. **Proof - Cold Chain Proof:** a 30-day record of the simulated vaccine
    fridge at Hornbill Health Post (simulated): 720 hourly readings and every
    fridge event, sealed line by line by the real guardian code (`make
@@ -560,9 +567,24 @@ stand-in for QNX message passing):
 | real-time (SCHED_FIFO) | 27.0 us | 28.0 us | 31.1 us | 55.5 us |
 
 Under full CPU load the worst case was about 126 times better at real-time
-priority. These are Linux numbers from a virtual machine; the QNX numbers
-will be measured on QEMU and labelled as such (see the checklist). The full
+priority. These are Linux numbers from a virtual machine. The full
 results, with histograms, are in `results/latency.json`.
+
+**Measured on QNX 8.0** (Mo's run, 13 Dec 2026: QNX 8.0 in QEMU with no KVM,
+so every instruction is emulated in software, on Windows 10 WSL; 3000 alarms
+per run, 2 noise tasks, QNX native message passing, 1 ms clock resolution):
+
+| | min | average | 99% | worst |
+| --- | --- | --- | --- | --- |
+| normal priority | 99.9 ms | 48.4 s | 93.6 s | 94.4 s |
+| real-time (SCHED_FIFO) | 0.9 ms | 1.44 s | 2.94 s | 2.98 s |
+
+The real-time run was granted `SCHED_FIFO` and its worst case was about 32
+times better than normal priority. The absolute times come from the
+emulator, which runs far slower than real hardware: they are not clinic-grade
+figures and should not be read as what a clinic device would do. What the run
+shows is the gap between the two priorities on QNX itself. Full results:
+`results/latency-qnx.json`. QNX file: `tools/cg_latency.c`.
 
 ## Night Audit
 
@@ -713,7 +735,7 @@ scripts/            demo helpers
   expiry, movement records, forged notes, the outbreak rule, the planner,
   network vs alone, determinism), the ledger tamper test, a status server test
   over real HTTP, a Night Audit run (all 12 self-tests, results sealed), and
-  381 dashboard checks in node (replay files, the full
+  411 dashboard checks in node (replay files, the full
   night story, the triage cut, headline / eye / tiles always agreeing,
   medicine badges matching their days left on every recorded frame, the
   district month, the kill test, the sealed record and its tamper check, the
@@ -722,7 +744,8 @@ scripts/            demo helpers
   server, the Night Audit screens, the opening and About, and Zee: the tour
   and every answer checked against the replay, every number Zee says found
   in the state, medical questions refused, the voice note, a Shona and
-  isiNdebele line for every line Zee says). The layer 3 tests and a full
+  isiNdebele line for every line Zee says, and the QNX results beside Linux
+  with their emulated labels). The layer 3 tests and a full
   night also run clean under AddressSanitizer and UndefinedBehaviorSanitizer.
 - **Checked in a browser:** the published site in a cloud browser, at phone
   width (all five screens, both Proof tabs and the check page) and at
@@ -730,10 +753,22 @@ scripts/            demo helpers
   pictures, because that browser has no WebGL. On 12 Dec the zoomable
   MapLibre map was checked on a real phone: it zooms and pans. The QR code
   was decoded with a QR reader and opens the check page.
-- **Not yet tested:** the QNX build. The QNX-only code (`ChannelCreate`,
-  `ConnectAttach`, `MsgSend`, `MsgReceive`, `MsgReply` in `src/cg_ipc.c`) and
-  the socket library linking (`-lsocket`) have not been compiled with `qcc`
-  or run on QNX yet. The rest is plain C99 and POSIX. See
+- **Run on QNX (emulated), by Mo on 13 Dec 2026:** QNX 8.0 in QEMU with no
+  KVM (software emulation, no hardware acceleration), on Windows 10 WSL. What
+  she saw:
+  - `uname`: QNX 8.0.0 x86_64.
+  - The full-night scenario ran OK.
+  - The alarm service was killed with SIGKILL and was back in 310.1 ms,
+    with 0 alarms lost.
+  - The ledger checked INTACT, with 127 entries.
+  - Latency: `SCHED_FIFO` worst case 2.98 s against 94.4 s at normal
+    priority, about 32 times better. The absolute times are dominated by the
+    emulation.
+  These are her numbers, kept in `results/qnx-run.json` and
+  `results/latency-qnx.json`.
+- **Not yet tested on QNX:** real hardware (or QEMU with KVM), the 50-round
+  kill test (`cg-restart`), the Night Audit (`cg-audit`), `cg-district`, and
+  the status server with the live dashboard. See
   [docs/QNX_CHECKLIST.md](docs/QNX_CHECKLIST.md).
 
 ## What comes next

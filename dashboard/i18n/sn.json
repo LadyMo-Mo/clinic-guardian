@@ -1486,6 +1486,96 @@
    "en": "Ask about the fridges, oxygen, power...",
    "sn": "Bvunza nezvemafiriji, okisijeni, magetsi...",
    "checked": false
+  },
+  {
+   "en": "Emulated, no hardware acceleration",
+   "sn": "Yakamhanyiswa mu-emulator, isina hardware acceleration",
+   "checked": false
+  },
+  {
+   "en": "Emulated, no hardware acceleration.",
+   "sn": "Yakamhanyiswa mu-emulator, isina hardware acceleration.",
+   "checked": false
+  },
+  {
+   "en": "faster in the worst case at real-time priority",
+   "sn": "nekukurumidza pakaipisisa, pachinzvimbo chenguva chaiyo",
+   "checked": false
+  },
+  {
+   "en": "QNX ran inside QEMU with no KVM, so every step ran in software. These times are far slower than real hardware and are not clinic-grade figures. Read the gap between the two lines.",
+   "sn": "QNX yakamhanya mukati meQEMU isina KVM, saka nhanho yega yega yakaitwa nesoftware. Nguva idzi dzinonoka zvikuru kupfuura pahardware chaiyo uye hadzisi nhamba dzekiriniki. Tarisa musiyano uri pakati pemitsara miviri.",
+   "checked": false
+  },
+  {
+   "en": "(emulated)",
+   "sn": "(emulator)",
+   "checked": false
+  },
+  {
+   "en": "emulator time, not clinic-grade",
+   "sn": "nguva ye-emulator, kwete yekiriniki",
+   "checked": false
+  },
+  {
+   "en": "Seen on QNX 8.0",
+   "sn": "Zvakaonekwa paQNX 8.0",
+   "checked": false
+  },
+  {
+   "en": "The same code, run on QNX",
+   "sn": "Kodhi imwe chete, yakamhanyiswa paQNX",
+   "checked": false
+  },
+  {
+   "en": "System",
+   "sn": "Hurongwa",
+   "checked": false
+  },
+  {
+   "en": "Full-night scenario",
+   "sn": "Husiku hwese (muenzaniso)",
+   "checked": false
+  },
+  {
+   "en": "Alarm service killed ({x})",
+   "sn": "Basa realarm rakamiswa ({x})",
+   "checked": false
+  },
+  {
+   "en": "Ran OK",
+   "sn": "Zvafamba zvakanaka",
+   "checked": false
+  },
+  {
+   "en": "Back in {n} ms, {m} alarms lost",
+   "sn": "Radzoka mushure me{n} ms, maalarm {m} akarasika",
+   "checked": false
+  },
+  {
+   "en": "Record",
+   "sn": "Rekodhi",
+   "checked": false
+  },
+  {
+   "en": "Intact, {n} entries",
+   "sn": "Haina kuchinjwa, zvinyorwa {n}",
+   "checked": false
+  },
+  {
+   "en": "Alarm race",
+   "sn": "Makwikwi ealarm",
+   "checked": false
+  },
+  {
+   "en": "Real-time {n}x faster in the worst case",
+   "sn": "Nguva chaiyo yakakurumidza ka{n} pakaipisisa",
+   "checked": false
+  },
+  {
+   "en": "Mo's own run on {x}, {y}. In an emulator every step runs in software, so these times are far slower than real hardware and are not clinic-grade figures.",
+   "sn": "Zvakamhanyiswa naMo pa{x}, {y}. Mu-emulator nhanho yega yega inoitwa nesoftware, saka nguva idzi dzinonoka zvikuru kupfuura pahardware chaiyo uye hadzisi nhamba dzekiriniki.",
+   "checked": false
   }
  ]
 }

@@ -1487,6 +1487,96 @@
    "en": "Ask about the fridges, oxygen, power...",
    "nd": "Buza ngamafriji, i-oxygen, ugesi...",
    "checked": false
+  },
+  {
+   "en": "Emulated, no hardware acceleration",
+   "nd": "Kwenziwe ku-emulator, kungelalo usizo lwe-hardware",
+   "checked": false
+  },
+  {
+   "en": "Emulated, no hardware acceleration.",
+   "nd": "Kwenziwe ku-emulator, kungelalo usizo lwe-hardware.",
+   "checked": false
+  },
+  {
+   "en": "faster in the worst case at real-time priority",
+   "nd": "kuphangisa esimeni esibi kakhulu, esikhundleni sesikhathi sangempela",
+   "checked": false
+  },
+  {
+   "en": "QNX ran inside QEMU with no KVM, so every step ran in software. These times are far slower than real hardware and are not clinic-grade figures. Read the gap between the two lines.",
+   "nd": "I-QNX isebenze phakathi kwe-QEMU kungela-KVM, ngakho isinyathelo ngasinye senziwe yi-software. Lezi zikhathi ziphuza kakhulu kune-hardware yangempela njalo kayisizo izibalo zekliniki. Khangela umehluko phakathi kwemigqa emibili.",
+   "checked": false
+  },
+  {
+   "en": "(emulated)",
+   "nd": "(ku-emulator)",
+   "checked": false
+  },
+  {
+   "en": "emulator time, not clinic-grade",
+   "nd": "isikhathi se-emulator, hatshi esekliniki",
+   "checked": false
+  },
+  {
+   "en": "Seen on QNX 8.0",
+   "nd": "Okubonwe ku-QNX 8.0",
+   "checked": false
+  },
+  {
+   "en": "The same code, run on QNX",
+   "nd": "Ikhodi efanayo, isebenze ku-QNX",
+   "checked": false
+  },
+  {
+   "en": "System",
+   "nd": "Uhlelo",
+   "checked": false
+  },
+  {
+   "en": "Full-night scenario",
+   "nd": "Ubusuku bonke (umzekeliso)",
+   "checked": false
+  },
+  {
+   "en": "Alarm service killed ({x})",
+   "nd": "Inkonzo ye-alarm imisiwe ({x})",
+   "checked": false
+  },
+  {
+   "en": "Ran OK",
+   "nd": "Kuhambe kuhle",
+   "checked": false
+  },
+  {
+   "en": "Back in {n} ms, {m} alarms lost",
+   "nd": "Ibuyile ngemva kwe-{n} ms, ama-alarm alahlekileyo: {m}",
+   "checked": false
+  },
+  {
+   "en": "Record",
+   "nd": "Irekhodi",
+   "checked": false
+  },
+  {
+   "en": "Intact, {n} entries",
+   "nd": "Iphelele, okubhaliweyo {n}",
+   "checked": false
+  },
+  {
+   "en": "Alarm race",
+   "nd": "Umjaho we-alarm",
+   "checked": false
+  },
+  {
+   "en": "Real-time {n}x faster in the worst case",
+   "nd": "Isikhathi sangempela siphangise ka-{n} esimeni esibi kakhulu",
+   "checked": false
+  },
+  {
+   "en": "Mo's own run on {x}, {y}. In an emulator every step runs in software, so these times are far slower than real hardware and are not clinic-grade figures.",
+   "nd": "Kusetshenziswe nguMo ku-{x}, {y}. Ku-emulator isinyathelo ngasinye senziwa yi-software, ngakho lezi zikhathi ziphuza kakhulu kune-hardware yangempela njalo kayisizo izibalo zekliniki.",
+   "checked": false
   }
  ]
 }

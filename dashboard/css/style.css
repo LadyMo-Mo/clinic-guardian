@@ -1019,3 +1019,27 @@ body.zee-touring.has-player main { padding-bottom: calc(46vh + 20px); }
   body[data-view="district"] .zee, body[data-view="proof"] .zee { bottom: 20px; }
   body.zee-touring.has-player main { padding-bottom: 90px; }
 }
+
+/* ---------- QNX beside Linux (latency) and what was seen on QNX ---------- */
+.latc-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+.latc { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; padding: 11px 12px; border-radius: 14px;
+  border: 1px solid var(--line2); background: rgba(255, 255, 255, 0.02); color: var(--text); font: inherit; cursor: pointer; min-width: 0; }
+.latc.on { border-color: var(--green); background: rgba(46, 230, 176, 0.07); }
+.latc-os { font-size: 0.74rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.latc-x { font-family: var(--mono); font-size: 1.7rem; line-height: 1.1; color: var(--green); }
+.latc-s { font-size: 0.74rem; color: var(--text); line-height: 1.3; }
+.latc-on { font-size: 0.68rem; color: var(--faint); line-height: 1.3; overflow-wrap: anywhere; }
+.emu-tag { display: inline-block; font-size: 0.66rem; font-weight: 600; line-height: 1.25; color: var(--amber);
+  border: 1px solid rgba(245, 165, 36, 0.45); background: rgba(245, 165, 36, 0.08); border-radius: 999px; padding: 2px 8px; }
+.emu-note { font-size: 0.78rem; line-height: 1.45; color: var(--text); margin: 8px 0 10px; padding: 9px 11px; border-radius: 12px;
+  border: 1px solid rgba(245, 165, 36, 0.4); background: rgba(245, 165, 36, 0.07); }
+.emu-note b { color: var(--amber); }
+.race-sum small.emu-s { color: var(--amber); }
+.qrun { margin-top: 12px; }
+.qrun .sc-head { flex-wrap: wrap; }
+.qrun .emu-tag { margin-left: auto; }
+.qr-list { display: grid; gap: 6px; margin-top: 10px; }
+.qr-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); font-size: 0.84rem; }
+.qr-row span { color: var(--muted); }
+.qr-row b { text-align: right; font-weight: 600; }
+@media (min-width: 1100px) { .qr-list { grid-template-columns: 1fr 1fr; } }
