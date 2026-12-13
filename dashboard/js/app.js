@@ -22,7 +22,7 @@
  * as a public demo.
  *
  * URL options: ?mode=live|replay &view=home|power|district|medicine|inbox|proof
- *              &proof=chain|crash|audit &med=store|bridge &clinic=hornbill &speed=4 &t=0 &paused=1
+ *              &proof=chain|crash|audit &med=store|scan|bridge &clinic=hornbill &speed=4 &t=0 &paused=1
  *              &day=N &run=alone
  *
  * Every clinic number comes from the simulation; every timing number from a
@@ -57,7 +57,7 @@
     dRun: params.get("run") === "alone" ? "without_network" : "with_network",
     dPlaying: false,
     decisions: {}, gaps: [], nurseLang: null,
-    medTab: params.get("med") === "bridge" ? "bridge" : "store", bridge: {}, bridgeSel: null, bridgePractice: false,
+    medTab: ["bridge", "scan"].indexOf(params.get("med")) >= 0 ? params.get("med") : "store", scanLast: null, bridge: {}, bridgeSel: null, bridgePractice: false,
     proof: null
   };
   if (OLD[S.view]) S.view = OLD[S.view];
@@ -1061,11 +1061,91 @@
   function syncMedPanes() {
     if ($("med-store").hidden !== (S.medTab !== "store")) $("med-store").hidden = S.medTab !== "store";
     if ($("med-bridge").hidden !== (S.medTab !== "bridge")) $("med-bridge").hidden = S.medTab !== "bridge";
+    if ($("med-scan") && $("med-scan").hidden !== (S.medTab !== "scan")) $("med-scan").hidden = S.medTab !== "scan";
     document.querySelectorAll(".med-seg button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.med === S.medTab ? "true" : "false"); });
   }
   function showMedTab(tab) {
-    S.medTab = tab === "bridge" ? "bridge" : "store";
+    S.medTab = tab === "bridge" || tab === "scan" ? tab : "store";
     render();
+  }
+
+  /* ---------------- pack check (fix 2): GS1 DataMatrix + verifiers ---------------- */
+
+  var G1 = window.CGGS1;
+  var KVERDICT = { OK: ["Pass", "green", "check"], UNAVAILABLE: ["Not checked", "amber", "alert"] };
+  function scanVerifiers() {
+    if (!S.scanV && G1 && window.CG_MED_LIST) S.scanV = { reg: G1.regulator("MCAZ"), local: G1.localList(window.CG_MED_LIST) };
+    return S.scanV;
+  }
+  /* samples made from tonight's store, so they match what is on the shelf */
+  function scanSamples(st) {
+    var meds = (st && st.medicine) || [], out = [];
+    var m = meds.filter(function (x) { return (x.lots || []).some(function (l) { return l.qty > 0 && l.days_left > 0; }); })[0];
+    var GS = G1.GS;
+    if (m) {
+      var lot = m.lots.filter(function (l) { return l.qty > 0 && l.days_left > 0; })[0];
+      var good = "]d2" + G1.raw({ gtin: m.gtin, exp: lot.expires, lot: lot.lot, serial: "PK40117" });
+      out.push(["Genuine pack", good]);
+      out.push(["Same code again", good]);
+    }
+    out.push(["Recalled batch", "]d2" + "0102900001000598" + "17251130" + "10AMX2511" + GS + "21PK40221"]);
+    out.push(["Made-up product number", "]d2" + "0102900001000599" + "17270430" + "10AMX2704" + GS + "21PK40330"]);
+    out.push(["Not on the list", "]d2" + "0102900001000734" + "17270430" + "10ZX2704" + GS + "21PK40412"]);
+    out.push(["Impossible date", "]d2" + "0102900001000598" + "17270231" + "10AMX2702" + GS + "21PK40508"]);
+    return out;
+  }
+  function scanCheck(code) {
+    var st = currentStatus(), V = scanVerifiers();
+    if (!G1 || !V) return;
+    var today = (st && st.store && st.store.date) || "";
+    var p = G1.parse(code), r = null;
+    if (p.ok) {
+      r = G1.chain([V.reg, V.local], p, today);
+      if (r.verdict === "OK") V.local.dispensed(p);
+    }
+    S.scanLast = { code: code, p: p, r: r, today: today };
+    render();
+  }
+  function scanSample(i) {
+    var list = scanSamples(currentStatus()), x = list[i];
+    if (!x) return;
+    var V = scanVerifiers();
+    /* "Same code again": make sure the first scan happened */
+    if (x[0] === "Same code again" && V && !V.local.list.used.length) {
+      var p0 = G1.parse(x[1]);
+      if (p0.ok) V.local.dispensed(p0);
+    }
+    $("k-input").value = G1.printable(x[1]);
+    scanCheck(x[1]);
+  }
+  function renderScan() {
+    var st = currentStatus();
+    if (!st || !G1) return;
+    setHtml("k-name", simName(st.clinic.name) + " · " + esc(st.clock));
+    var samples = scanSamples(st);
+    var sh = samples.map(function (x, i) { return '<button class="btn-dismiss" type="button" data-kscan="' + i + '">' + esc(x[0]) + "</button>"; }).join("");
+    if ($("k-samples").getAttribute("data-n") !== String(samples.length)) { setHtml("k-samples", sh); $("k-samples").setAttribute("data-n", String(samples.length)); }
+    var L = S.scanLast, V = scanVerifiers(), html;
+    if (!L) {
+      html = '<div class="card-title">' + icon("scan") + "Result</div>" +
+        '<div class="prop-none">' + icon("scan") + "<span>Pick a sample scan to see how a pack is read and checked.</span></div>";
+    } else {
+      var p = L.p, r = L.r;
+      var row = function (k, v, mono) { return "<div><dt>" + k + "</dt><dd" + (mono ? ' class="mono" translate="no"' : "") + ">" + v + "</dd></div>"; };
+      var w = !p.ok ? ["Not read", "red", "alert"] : KVERDICT[r.verdict] || ["Stop - set it aside", "red", "alert"];
+      var why = p.ok ? esc(G1.TEXT[r.verdict] || r.detail) : esc(p.err);
+      html = '<div class="card-title">' + icon("scan") + "Result</div>" +
+        '<div class="vbadge ' + w[1] + '">' + icon(w[2]) + "<span><b>" + w[0] + "</b><small>" + why + "</small></span></div>" +
+        (p.ok && r.verdict === "RECALLED" ? '<div class="need-err">' + esc(r.detail) + "</div>" : "") +
+        (p.ok && r.verdict !== "OK" && r.verdict !== "UNAVAILABLE" ? '<div class="muted small">Do not use it. Set it aside for the pharmacist.</div>' : "") +
+        '<dl class="b-rows k-rows">' +
+        (p.ok ? row("Product", "<span>" + esc(r.product || "not on the list") + "</span>") + row("GTIN", esc(p.gtin), true) + row("Batch", esc(p.lot), true) +
+          row("Expiry", esc(p.exp), true) + row("Serial", esc(p.serial), true) : "") +
+        row("Scanned", esc(G1.printable(L.code)), true) + "</dl>" +
+        (p.ok ? '<div class="muted small k-src"><span>Checked by: local list</span> <span translate="no">' + esc(V.local.list.version) + "</span>" +
+          (r.skipped && r.skipped.length ? " · <span>Regulator (MCAZ): not connected yet</span>" : "") + "</div>" : "");
+    }
+    setHtml("k-result", html);
   }
 
   /* ---------------- 6 cold chain proof ---------------- */
@@ -1508,7 +1588,7 @@
     if (S.view === "home") renderHome();
     else if (S.view === "power") renderPower();
     else if (S.view === "district") renderDistrict();
-    else if (S.view === "medicine") { syncMedPanes(); if (S.medTab === "bridge") renderBridge(); else renderMedicine(); }
+    else if (S.view === "medicine") { syncMedPanes(); if (S.medTab === "bridge") renderBridge(); else if (S.medTab === "scan") renderScan(); else renderMedicine(); }
     else if (S.view === "inbox") renderInbox();
     else if (S.view === "proof") renderProof();
     renderTabBadge();
@@ -1601,6 +1681,12 @@
       var p = e.target.closest("button[data-bproof]");
       if (p) { S.bridgeSel = p.dataset.bproof; render(); return; }
       if (e.target.closest("button[data-bpractice]")) { S.bridgePractice = true; render(); }
+      var k = e.target.closest("button[data-kscan]");
+      if (k) { scanSample(+k.dataset.kscan); return; }
+    });
+    if ($("k-form")) $("k-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      scanCheck($("k-input").value);
     });
     $("s-trail").addEventListener("click", function () { S.proofTab = "chain"; showView("proof"); });
     $("h-audit").addEventListener("click", function () { S.proofTab = "audit"; showView("proof"); });

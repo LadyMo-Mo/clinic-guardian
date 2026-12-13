@@ -249,5 +249,64 @@ const line = (a, step, n) => Array.from({ length: n }, (_, i) => +(a + step * i)
   ok(w2.error && w2.t.length === 2, "dispense: no matching in-date pack for that product, so the step stops with a reason");
 }
 
+/* ---------- fix 2: GS1 DataMatrix reader and verifier (dashboard/js/gs1.js) ---------- */
+{
+  const G = require("../dashboard/js/gs1.js");
+  const listTxt = fs.readFileSync(path.join(ROOT, "data", "medicine-list.txt"), "utf8");
+  global.window.CG_MED_LIST = undefined;
+  // eslint-disable-next-line no-eval
+  (0, eval)(fs.readFileSync(path.join(ROOT, "data", "medicine-list.js"), "utf8"));
+  ok(window.CG_MED_LIST === listTxt, "medicine-list.js is an exact copy of medicine-list.txt");
+  const GS = "\x1d";
+  const p = G.parse("]d2010290000100059817270430" + GS + "10AMX2704" + GS + "21SN0001");
+  ok(p.ok && p.gtin === "02900001000598" && p.exp === "2027-04-30" && p.lot === "AMX2704" && p.serial === "SN0001", "raw DataMatrix read: GTIN, expiry, batch, serial");
+  ok(G.parse("01029000010005981728020010X" + GS + "21Y").exp === "2028-02-29", "expiry day 00 = last day of the month (leap year)");
+  ok(G.gtinValid("02900001000598") && !G.gtinValid("02900001000599"), "GTIN check digit");
+  ok(G.parse(G.raw({ gtin: "02900001000116", exp: "2027-03-31", lot: "OXY2603", serial: "MB9612206" })).serial === "MB9612206", "raw() reads back");
+
+  // the same scans through the C reader and checker (cg-scan): same answers
+  const bin = path.join(__dirname, "..", "build", "host", "cg-scan");
+  const cases = [
+    "]d2010290000100059817270430" + GS + "10AMX2704" + GS + "21X1",
+    "]d201029000010005981725113010AMX2511<GS>21X2",
+    "(01)02900001000116(17)270331(10)OXY2603(21)X3",
+    "010290000100059917270430" + "10A" + GS + "21X4",
+    "010290000100073417270430" + "10A" + GS + "21X5",
+    "01029000010006661726113010ORS2611" + GS + "21X6",
+    "01029000010005981727023110X" + GS + "21X7",
+    "0102900001000598172704309" + "9X",
+    "]E0123",
+    "0102900001000598" + "10X" + GS + "21Y",
+    "01029000010005981727043010A B" + GS + "21Y",
+    "\x1d0102900001000598172704302112345" + GS + "10L1"
+  ];
+  if (fs.existsSync(bin)) {
+    const { execFileSync } = require("child_process");
+    const L = G.localList(listTxt), R = G.regulator("MCAZ");
+    let same = 0;
+    const diff = [];
+    cases.forEach((c) => {
+      let out;
+      try { out = execFileSync(bin, ["--today", "2026-12-15", "--list", path.join(ROOT, "data", "medicine-list.txt"), c], { encoding: "utf8" }); }
+      catch (e) { out = e.stdout; }
+      const jp = G.parse(c);
+      const cRead = /NOT READ: (.+)/.exec(out);
+      let js, cc;
+      if (!jp.ok) { js = "NOT READ: " + jp.err; cc = cRead ? "NOT READ: " + cRead[1] : out; }
+      else {
+        const r = G.chain([R, L], jp, "2026-12-15");
+        js = r.verdict + "|" + jp.gtin + "|" + jp.lot + "|" + jp.exp + "|" + jp.serial;
+        const v = /(PASS|STOP) (\w+)/.exec(out) || [], f = /GTIN (\d+)  batch (\S+)  expiry (\S+)  serial (\S+)/.exec(out) || [];
+        cc = v[2] + "|" + f[1] + "|" + f[2] + "|" + f[3] + "|" + f[4];
+      }
+      if (js === cc) same++; else diff.push(js + " vs C " + cc);
+    });
+    ok(same === cases.length, "browser and guardian read and judge " + cases.length + " scans the same" + (diff.length ? " (not: " + diff.join("; ") + ")" : ""));
+  } else {
+    console.log("note: build/host/cg-scan not built, browser/C comparison skipped");
+  }
+  ok(G.chain([G.regulator("MCAZ")], p, "2026-12-15").verdict === "UNAVAILABLE", "the regulator slot alone never answers OK");
+}
+
 console.log("Layer 4 tests\n" + checks + " checks, " + fails + " failures");
 process.exit(fails ? 1 : 0);

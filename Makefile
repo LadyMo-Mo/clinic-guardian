@@ -28,13 +28,13 @@ else
   LDLIBS  := -lpthread -lm
 endif
 
-CORE := cg_types cg_clock cg_ipc cg_sha256 cg_ed25519 cg_devkey cg_auth cg_ledger cg_alarm cg_power cg_sim cg_meds cg_brain cg_stats cg_status cg_sup cg_http cg_district
+CORE := cg_types cg_clock cg_ipc cg_sha256 cg_ed25519 cg_devkey cg_gs1 cg_auth cg_verifier cg_ledger cg_alarm cg_power cg_sim cg_meds cg_brain cg_stats cg_status cg_sup cg_http cg_district
 CORE_OBJS := $(addprefix $(OUT)/,$(addsuffix .o,$(CORE)))
 HEADERS := $(wildcard src/*.h)
 
 .PHONY: all qnx test clean demo replays district proof restart audit
 
-all: $(OUT)/clinic-guardian $(OUT)/cg-verify $(OUT)/cg-latency $(OUT)/cg-alarmd $(OUT)/cg-district $(OUT)/cg-restart $(OUT)/cg-audit
+all: $(OUT)/clinic-guardian $(OUT)/cg-verify $(OUT)/cg-latency $(OUT)/cg-alarmd $(OUT)/cg-district $(OUT)/cg-restart $(OUT)/cg-audit $(OUT)/cg-scan
 
 qnx:
 	$(MAKE) PLATFORM=qnx QNX_ARCH=$(QNX_ARCH) all
@@ -47,6 +47,9 @@ $(OUT)/%.o: src/%.c $(HEADERS) | $(OUT)
 
 $(OUT)/clinic-guardian: $(CORE_OBJS) $(OUT)/main.o
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
+
+$(OUT)/cg-scan: tools/cg_scan.c $(OUT)/cg_gs1.o $(OUT)/cg_auth.o $(OUT)/cg_verifier.o $(OUT)/cg_sha256.o | $(OUT)
+	$(CC) $(CFLAGS) -Isrc -o $@ $^ $(LDLIBS)
 
 $(OUT)/cg-verify: tools/cg_verify.c $(OUT)/cg_ledger.o $(OUT)/cg_sha256.o $(OUT)/cg_ed25519.o $(OUT)/cg_devkey.o $(OUT)/cg_clock.o | $(OUT)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
@@ -63,7 +66,7 @@ $(OUT)/cg-audit: tools/cg_audit.c $(CORE_OBJS) | $(OUT)
 $(OUT)/cg-alarmd: tools/cg_alarmd.c | $(OUT)
 	$(CC) $(CFLAGS) -o $@ $<
 
-$(OUT)/cg-district: tools/cg_district.c $(OUT)/cg_district.o $(OUT)/cg_auth.o $(OUT)/cg_sha256.o | $(OUT)
+$(OUT)/cg-district: tools/cg_district.c $(OUT)/cg_district.o $(OUT)/cg_auth.o $(OUT)/cg_gs1.o $(OUT)/cg_sha256.o | $(OUT)
 	$(CC) $(CFLAGS) -Isrc -o $@ $^ $(LDLIBS)
 
 $(OUT)/test_core: tests/test_core.c $(CORE_OBJS) | $(OUT)
@@ -78,12 +81,17 @@ $(OUT)/test_layer3: tests/test_layer3.c $(CORE_OBJS) | $(OUT)
 $(OUT)/test_devkey: tests/test_devkey.c $(CORE_OBJS) | $(OUT)
 	$(CC) $(CFLAGS) -Isrc -o $@ $^ $(LDLIBS)
 
-test: all $(OUT)/test_core $(OUT)/test_layer2 $(OUT)/test_layer3 $(OUT)/test_devkey
+$(OUT)/test_gs1: tests/test_gs1.c $(CORE_OBJS) | $(OUT)
+	$(CC) $(CFLAGS) -Isrc -o $@ $^ $(LDLIBS)
+
+test: all $(OUT)/test_core $(OUT)/test_layer2 $(OUT)/test_layer3 $(OUT)/test_devkey $(OUT)/test_gs1
 	$(OUT)/test_core
 	$(OUT)/test_devkey
+	$(OUT)/test_gs1
 	$(OUT)/test_layer2 $(OUT)/cg-alarmd
 	$(OUT)/test_layer3
 	sh tests/test_ledger_tamper.sh $(OUT)
+	sh tests/test_scan.sh $(OUT)
 	sh tests/test_http.sh $(OUT)
 	sh tests/test_audit.sh $(OUT)
 	@if command -v node >/dev/null 2>&1; then node tests/test_dashboard.js && node tests/test_layer4.js; \

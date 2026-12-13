@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "cg_meds.h"
+#include "cg_gs1.h"
 #include <ctype.h>
 #include <math.h>
 #include <stdarg.h>
@@ -11,7 +12,7 @@
 typedef struct {
     char kind[16];
     char item[40];
-    char text[200];
+    char text[320];
 } move_msg;
 
 typedef struct {
@@ -361,6 +362,31 @@ cg_pack_result cg_meds_scan(cg_meds *m, const char *code, uint32_t sim_minute)
     }
     if (!x && r != CG_PACK_BAD_CHECK_DIGIT)
         x = find_gtin(m, p.gtin);
+    m->last_check[0] = '\0';
+    if (r == CG_PACK_GENUINE && m->nverifier) {
+        cg_auth_result a;
+        cg_verify_chain(m->verifier, m->nverifier, &p, m->today, &a);
+        switch (a.verdict) {
+        case CG_AUTH_RECALLED:        r = CG_PACK_RECALLED; break;
+        case CG_AUTH_UNKNOWN_PRODUCT: r = CG_PACK_UNKNOWN_PRODUCT; break;
+        case CG_AUTH_EXPIRED:         r = CG_PACK_EXPIRED; break;
+        case CG_AUTH_SERIAL_USED:     r = CG_PACK_DUPLICATE; break;
+        case CG_AUTH_BAD_CHECK_DIGIT: r = CG_PACK_BAD_CHECK_DIGIT; break;
+        case CG_AUTH_SERIAL_UNKNOWN:  r = CG_PACK_NOT_ON_NOTE; break;
+        default: break;
+        }
+        if (a.verdict == CG_AUTH_UNAVAILABLE)
+            snprintf(m->last_check, sizeof m->last_check, "not checked against a list (%.100s not reachable)", a.skipped);
+        else
+            snprintf(m->last_check, sizeof m->last_check, "%.40s: %.80s%s%.24s%s", a.source, a.detail,
+                     a.skipped[0] ? " (" : "", a.skipped, a.skipped[0] ? " not reachable)" : "");
+        if (r == CG_PACK_GENUINE) {
+            int i;
+            for (i = 0; i < m->nverifier; i++)
+                if (m->verifier[i]->dispensed)
+                    m->verifier[i]->dispensed(m->verifier[i], &p);
+        }
+    }
     log_scan(m, sim_minute, x ? x->name : "", &p, r);
 
     if (r == CG_PACK_GENUINE && x) {
@@ -371,8 +397,9 @@ cg_pack_result cg_meds_scan(cg_meds *m, const char *code, uint32_t sim_minute)
         if (l) {
             l->qty += x->pack_size;
             restock(x);
-            q_add(&q, "RECEIVE", x->name, "%s: +%d %s, lot %s (expires %s), serial %s genuine, %d in stock",
-                  x->name, x->pack_size, x->unit, p.lot, date, p.serial, x->stock);
+            q_add(&q, "RECEIVE", x->name, "%s: +%d %s, lot %s (expires %s), serial %s genuine, %d in stock%s%s",
+                  x->name, x->pack_size, x->unit, p.lot, date, p.serial, x->stock,
+                  m->last_check[0] ? "; " : "", m->last_check);
         }
     } else {
         if (x) {
@@ -381,12 +408,25 @@ cg_pack_result cg_meds_scan(cg_meds *m, const char *code, uint32_t sim_minute)
         } else {
             m->failed_unknown++;
         }
-        q_add(&q, "SET_ASIDE", x ? x->name : "", "Pack %s%s serial %s, lot %s set aside: %s",
-              x ? "of " : "", x ? x->name : p.gtin, p.serial, p.lot, cg_pack_result_text(r));
+        q_add(&q, "SET_ASIDE", x ? x->name : "", "Pack %s%s serial %s, lot %s set aside: %s%s%s%s",
+              x ? "of " : "", x ? x->name : p.gtin, p.serial, p.lot, cg_pack_result_text(r),
+              m->last_check[0] ? " (" : "", m->last_check, m->last_check[0] ? ")" : "");
     }
     pthread_mutex_unlock(&m->lock);
     q_flush(m, &q, sim_minute);
     return r;
+}
+
+int cg_meds_add_verifier(cg_meds *m, cg_verifier *v)
+{
+    int rc = -1;
+    pthread_mutex_lock(&m->lock);
+    if (m->nverifier < (int)(sizeof m->verifier / sizeof m->verifier[0])) {
+        m->verifier[m->nverifier++] = v;
+        rc = 0;
+    }
+    pthread_mutex_unlock(&m->lock);
+    return rc;
 }
 
 void cg_meds_failed_handed_over(cg_meds *m, uint32_t sim_minute)
@@ -474,7 +514,11 @@ int cg_meds_sim_delivery(cg_meds *m, const char *item, int packs, int on_note,
         snprintf(p.lot, sizeof p.lot, "%.20s", lot);
         snprintf(p.serial, sizeof p.serial, "%.20s", serials[i]);
         p.expiry_day = expiry;
-        cg_pack_format(&p, code, sizeof code);
+        /* what the scanner hands over: "]d2" and the raw element string,
+         * with the 0x1D separator after the batch (see cg_gs1.c) */
+        memcpy(code, "]d2", 3);
+        if (cg_gs1_raw(&p, code + 3, sizeof code - 3) < 0)
+            cg_pack_format(&p, code, sizeof code);
         if (cg_meds_scan(m, code, sim_minute) == CG_PACK_GENUINE)
             ok++;
     }

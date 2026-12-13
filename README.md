@@ -249,6 +249,8 @@ priority are in use.
 | `-l, --ledger PATH` | ledger file (default `guardian-ledger.log`) |
 | `--device-key PATH` | this guardian's own Ed25519 private key (default `guardian-device.key`; made on first run, mode 0600, never leaves the device; the public half goes in `guardian-device.pub`) |
 | `--demo-key` | seal with the published demo key instead - only for the public replay, labelled as such |
+| `--medicine-list FILE` | also check every scanned pack against this local list (products, recalled batches) |
+| `--regulator NAME` | ask the regulator API slot first (not connected yet: the check says so) |
 | `-k, --key-file PATH` | seal with a shared HMAC key from a file (or set `$CG_LEDGER_KEY`) instead of the device key |
 | `-j, --state-file PATH` | write the live status JSON every tick |
 | `--http PORT` | serve live JSON and the dashboard on this port (`--bind ADDR`, default 0.0.0.0) |
@@ -437,9 +439,50 @@ batch (lot number, quantity, expiry date) and answers the nurse's questions:
   `STOCK_SET_ASIDE`, `STOCK_HANDED_OVER`, `STOCK_REMOVED`, `STOCK_NOTE_OK`,
   `STOCK_NOTE_REJECTED`), so `cg-verify` proves the stock record wasn't edited.
 
-All products, batches, serial numbers and suppliers are SIMULATED (product
-numbers use the GS1 restricted-circulation range so they can't clash with a
-real product). The shared-key seal stands in for what a real roll-out would
+#### Real GS1 DataMatrix, and a pluggable verifier
+
+`src/cg_gs1.*`, `src/cg_verifier.*`, `tools/cg_scan.c`,
+`dashboard/js/gs1.js`, `dashboard/data/medicine-list.txt`.
+
+- **The scan is read the way a scanner sends it.** A pharma pack's 2D code
+  holds a GS1 element string, not the bracketed text printed under it:
+  `]d2` `01`GTIN `17`expiry `10`batch `<GS>` `21`serial, where `<GS>` is the
+  byte 0x1D (FNC1) that ends a variable-length field. The reader follows the
+  GS1 General Specifications: fixed-length AIs (01, 17, 11, 15) need no
+  separator, expiry day `00` means the last day of the month, only the GS1
+  character set is allowed, an AI seen twice or an AI it does not know is
+  refused (never guessed), and it names the missing field. It also takes
+  the bracketed form and `<GS>` typed by hand. The store's own scans now use
+  this raw form.
+- **Then the pack is checked by a verifier chain.** A verifier is one small
+  interface (`check`, `dispensed`), asked in order; the first one that can
+  answer decides.
+  - The **local list** works offline today: the products the clinic may
+    stock, recalled batches with the reason, and optionally the serials
+    issued. It catches a recalled batch, an unknown product, a bad check
+    digit, a past expiry and a serial already dispensed (a copied code).
+  - The **regulator slot** is where the national regulator's API goes later
+    (in Zimbabwe, MCAZ, the Medicines Control Authority of Zimbabwe). No
+    regulator API is called today: the slot answers "not connected", the
+    check says so, and it never reports a pack as OK on its own.
+- `clinic-guardian --medicine-list dashboard/data/medicine-list.txt
+  [--regulator MCAZ]` checks every received pack against the list after the
+  delivery-note check; a recalled batch is set aside (`RECALLED`), and the
+  ledger line says which verifier answered. Without the option the store
+  behaves as before.
+- `cg-scan [--list FILE] [--today YYYY-MM-DD] [--regulator NAME] [SCAN ...]`
+  checks scans from the command line or from a USB scanner typing into the
+  terminal.
+- The dashboard's **Pack check** tab (Medicine screen) runs the same reader
+  and checks in the browser, with sample scans: a genuine pack, the same
+  code again, a recalled batch, a made-up product number, a product not on
+  the list and an impossible date. A test runs the same scans through the C
+  reader (`cg-scan`) and the browser one and checks they agree.
+
+All products, batches, recalls, registration numbers, serial numbers and
+suppliers are SIMULATED (product numbers use the GS1 restricted-circulation
+range so they can't clash with a real product; registration numbers read
+`SIM-REG-...`). The shared-key seal stands in for what a real roll-out would
 do with public-key signatures, so a clinic could check a note but never
 forge one.
 
@@ -881,7 +924,9 @@ src/
   cg_clock.*     monotonic time
   cg_meds.*      medicine store: batches, expiry, pack scans, movement records,
                  vaccines exposed to freezing or heat
-  cg_auth.*      GS1 pack codes, check digits, signed delivery notes, dates
+  cg_auth.*      GS1 check digits, signed delivery notes, dates, pack verdicts
+  cg_gs1.*       GS1 DataMatrix reader (raw scanner data: ]d2, FNC1/GS, AIs)
+  cg_verifier.*  pluggable pack verifier: local list now, regulator slot later
   cg_district.*  district network: forecast, transfer planner, outbreak warning
   cg_status.*    status JSON, the four lifelines and their plain-language messages
   cg_http.*      the status server
@@ -889,6 +934,7 @@ src/
   cg_stats.*     latency statistics and text histograms
 tools/
   cg_verify.c       ledger checker (public key alone, or the demo key)
+  cg_scan.c         reads and checks pack scans (cg-scan)
   cg_latency.c      live latency proof
   cg_alarmd.c       the alarm service process
   cg_district.c     runs the district month, writes results/district.json
@@ -901,7 +947,7 @@ dashboard/          the five screens (index.html, js/app.js), the QR check page
                     js/iso.js the 3D clinic on wide home screens, js/seal.js the seal
                     check, js/satmap.js the satellite map, js/intro.js the opening,
                     js/zee.js Zee the guide, js/predict.js the fridge forecast,
-                    js/ops.js the Inbox, js/bridge.js the Medicine Bridge, js/i18n.js the language switch; replay/ holds recorded
+                    js/ops.js the Inbox, js/bridge.js the Medicine Bridge, js/gs1.js the Pack check, js/i18n.js the language switch; replay/ holds recorded
                     runs, data/ the measured results, the district month and the
                     sealed fridge record; vendor/ MapLibre GL JS and qrcode-generator
 design/             the seven design pictures the screens follow
@@ -920,7 +966,11 @@ scripts/            demo helpers
   37 device key checks (SHA-512 and Ed25519 against the RFC 8032 test
   vectors, every changed byte of a signature refused, the key file made once
   with mode 0600, a ledger checked with the public key alone, a chain rebuilt
-  with the public key caught, another device's key refused),
+  with the public key caught, another device's key refused), 47 GS1 and
+  verifier checks (raw DataMatrix with and without `]d2`, FNC1, `<GS>`,
+  the bracketed form, day 00, impossible dates, unknown AIs, the character
+  set, every verdict of the local list, the regulator slot never saying OK,
+  and the store setting aside a recalled batch), the cg-scan test,
   59 layer 2 checks (latency statistics, surge guard, acknowledgement,
   medicine store, status JSON, the full night, and killing and restarting the
   alarm service without losing an alarm), 80 layer 3 checks (dates, GS1
@@ -930,7 +980,7 @@ scripts/            demo helpers
   network vs alone, determinism), the ledger tamper test (now also: key made on first run, mode 0600,
   public key alone, wrong key refused, demo key labelled), a status server test
   over real HTTP, a Night Audit run (all 12 self-tests, results sealed), and
-  469 dashboard checks in node (replay files, the full
+  485 dashboard checks in node (replay files, the full
   night story, the triage cut, headline / eye / tiles always agreeing,
   medicine badges matching their days left on every recorded frame, the
   district month, the kill test, the sealed record and its tamper check, the
@@ -942,11 +992,12 @@ scripts/            demo helpers
   isiNdebele line for every line Zee says, and the QNX results beside Linux
   with their emulated labels, the fridge forecast card and Zee's forecast
   answers, and the Inbox screen: approve, dismiss, the signal queue; the Medicine
-  Bridge and its check page), 93
+  Bridge and its check page; the Pack check tab and every sample), 100
   layer 4 checks (the fridge forecast on hand-made readings and all five
   recorded nights, with its backtest; the SMS size rules, texts in three
   languages, the queue and every suggestion on every recorded night; the
-  Medicine Bridge needs, seals and link checks). The layer 3 tests and a full
+  Medicine Bridge needs, seals and link checks; the GS1 reader, and the same
+  12 scans judged the same by the browser and by `cg-scan`). The layer 3 tests and a full
   night also run clean under AddressSanitizer and UndefinedBehaviorSanitizer.
 - **Checked in a browser:** the published site in a cloud browser, at phone
   width (all five screens, both Proof tabs and the check page) and at

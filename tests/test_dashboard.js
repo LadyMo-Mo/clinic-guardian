@@ -261,7 +261,7 @@ function runApp(opts) {
     Promise
   };
   sandbox.window = sandbox;
-  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/qnx-run.js", "data/restart.js", "data/audit.js", "data/district.js", "data/proof.js", "js/intro.js", "js/predict.js", "js/ops.js", "js/bridge.js", "js/zee.js"]
+  ["vendor/qrcode-generator/qrcode.js", "js/core.js", "js/seal.js", "js/iso.js", "js/scene.js", "data/latency.js", "data/qnx-run.js", "data/restart.js", "data/audit.js", "data/district.js", "data/proof.js", "js/intro.js", "js/predict.js", "js/ops.js", "js/bridge.js", "data/medicine-list.js", "js/gs1.js", "js/zee.js"]
     .forEach((f) => loadScript(path.join(ROOT, f), sandbox));
   replayFiles.forEach((f) => loadScript(path.join(replayDir, f), sandbox));
   loadScript(path.join(ROOT, "js", "app.js"), sandbox);
@@ -1050,6 +1050,45 @@ async function smoke() {
     ok(/No medicine is short at this clinic right now/.test(wbn.innerHTML) && /Post a practice need/.test(wbn.innerHTML), "a normal night: nothing short, a practice need can be posted");
     wb.dom.byId["view-medicine"].listeners.click.forEach((fn) => fn({ target: { closest: (s) => (s === "button[data-bpractice]" ? { dataset: { bpractice: "1" } } : null) } }));
     ok(/Practice need - not from tonight&#39;s stock|Practice need - not from tonight's stock/.test(wbn.innerHTML) && /class="need practice"/.test(wbn.innerHTML), "the practice need is clearly marked");
+  }
+
+  // fix 2: Pack check - a real GS1 DataMatrix scan read and checked against the local list
+  {
+    const ak = runApp({ search: "?mode=replay&clinic=hornbill&t=700&paused=1&view=medicine&med=scan" });
+    await new Promise((r) => setImmediate(r));
+    const $k = (id) => ak.dom.byId[id], SK = ak.sandbox.CGApp.state;
+    ok(SK.medTab === "scan" && !$k("med-scan").hidden && $k("med-store").hidden && $k("med-bridge").hidden, "?med=scan opens the Pack check pane, the others hide");
+    ok(/data-kscan="0">Genuine pack/.test($k("k-samples").innerHTML) && /Recalled batch/.test($k("k-samples").innerHTML) && /Impossible date/.test($k("k-samples").innerHTML), "sample scans offered");
+    ok(/Pick a sample scan/.test($k("k-result").innerHTML), "no result before a scan");
+    ok(/SIMULATED - made-up products, batches and recalls/.test(ak.dom.html) && /MCAZ in Zimbabwe/.test(ak.dom.html) && /Not connected yet/.test(ak.dom.html), "the pane says simulated, and that the regulator is not connected yet");
+    const kclick = (i) => $k("view-medicine").listeners.click.forEach((fn) => fn({ target: { closest: (s) => (s === "button[data-kscan]" ? { dataset: { kscan: String(i) } } : null) } }));
+    kclick(0);
+    let kr = $k("k-result").innerHTML;
+    ok(/vbadge green/.test(kr) && /<b>Pass<\/b>/.test(kr) && /registered product, batch not recalled/.test(kr), "genuine pack: Pass");
+    ok(/translate="no">\]d201\d{14}17\d{6}10[^<]+&lt;GS&gt;21PK40117</.test(kr), "the raw scan is shown with <GS> for the separator");
+    ok(/Checked by: local list/.test(kr) && /Regulator \(MCAZ\): not connected yet/.test(kr), "says who checked it and that MCAZ was not reachable");
+    ok(/^\]d2/.test($k("k-input").value) && $k("k-input").value.includes("<GS>"), "the scan is put in the box, typeable");
+    kclick(1);
+    kr = $k("k-result").innerHTML;
+    ok(/vbadge red/.test(kr) && /already dispensed - the code may be copied/.test(kr) && /Set it aside for the pharmacist/.test(kr), "the same code again: copied code, set aside");
+    kclick(2);
+    kr = $k("k-result").innerHTML;
+    ok(/vbadge red/.test(kr) && /batch AMX2511 recalled: failed a dissolution test \(SIMULATED\)/.test(kr), "recalled batch: stopped, with the reason");
+    kclick(3);
+    ok(/the product number is not valid/.test($k("k-result").innerHTML), "made-up product number: check digit fails");
+    kclick(4);
+    ok(/not a registered product on the list/.test($k("k-result").innerHTML) && /not on the list<\/span>/.test($k("k-result").innerHTML), "valid number not on the list: unknown product");
+    kclick(5);
+    ok(/<b>Not read<\/b><small>the expiry date has no such day/.test($k("k-result").innerHTML), "31 February: not read, says why");
+    $k("k-input").value = "";
+    $k("k-form").listeners.submit.forEach((fn) => fn({ preventDefault() {} }));
+    ok(/the scan is empty/.test($k("k-result").innerHTML), "an empty box: says the scan is empty");
+    $k("k-input").value = "(01)02900001000116(17)270331(10)OXY2603(21)TYPED1";
+    $k("k-form").listeners.submit.forEach((fn) => fn({ preventDefault() {} }));
+    ok(/<b>Pass<\/b>/.test($k("k-result").innerHTML) && /Oxytocin/.test($k("k-result").innerHTML), "a typed bracketed code is checked too");
+    ak.sandbox.CGApp.show("home");
+    const bad7 = checkConsistent((id) => ak.dom.byId[id], "hornbill with pack check");
+    ok(!bad7, bad7 || "screens still agree with the pack check in use");
   }
 
   // live mode against a fake server that serves a recorded frame

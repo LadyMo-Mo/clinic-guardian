@@ -49,6 +49,8 @@ typedef struct {
     const char *key_file;
     const char *device_key;       /* the device's own Ed25519 key file     */
     int         demo_key;         /* --demo-key: the published HMAC key    */
+    const char *med_list;         /* --medicine-list: local verifier list  */
+    const char *regulator;        /* --regulator NAME: the API slot        */
     const char *state_file;
     unsigned    tick_ms;
     unsigned    seed;
@@ -621,6 +623,9 @@ static void usage(const char *argv0)
            "                        (default guardian-device.key; public key in guardian-device.pub)\n"
            "  -k, --key-file PATH   use a shared secret HMAC key instead (or $CG_LEDGER_KEY)\n"
            "      --demo-key        use the published demo key (public replays only)\n"
+           "      --medicine-list F check scanned packs against this local list too\n"
+           "                        (e.g. dashboard/data/medicine-list.txt: products, recalled batches)\n"
+           "      --regulator NAME  ask the regulator API slot first (not connected: says so)\n"
            "  -j, --state-file PATH write the live status JSON every tick\n"
            "      --http PORT       serve live JSON and the dashboard on this port (e.g. 8080)\n"
            "      --bind ADDR       address to listen on (default 0.0.0.0)\n"
@@ -690,6 +695,12 @@ static int parse(int argc, char **argv, options *o)
             o->device_key = argv[++i];
         } else if (!strcmp(a, "--demo-key")) {
             o->demo_key = 1;
+        } else if (!strcmp(a, "--medicine-list")) {
+            if (!need_arg(i, argc, a)) return -1;
+            o->med_list = argv[++i];
+        } else if (!strcmp(a, "--regulator")) {
+            if (!need_arg(i, argc, a)) return -1;
+            o->regulator = argv[++i];
         } else if (!strcmp(a, "-j") || !strcmp(a, "--state-file")) {
             if (!need_arg(i, argc, a)) return -1;
             o->state_file = argv[++i];
@@ -840,6 +851,25 @@ int main(int argc, char **argv)
         cg_meds_set_base_date(&ap.meds, y, mo, d);
     }
     cg_meds_set_calendar(&ap.meds, ap.start_of_day);
+    if (ap.opt.regulator) {
+        static cg_verifier reg;
+        cg_regulator_verifier(ap.opt.regulator, &reg);
+        cg_meds_add_verifier(&ap.meds, &reg);
+    }
+    if (ap.opt.med_list) {
+        static cg_local_list list;
+        static cg_verifier local;
+        char lerr[160];
+        if (cg_local_list_load(ap.opt.med_list, &list, lerr, sizeof lerr)) {
+            fprintf(stderr, "clinic-guardian: %s\n", lerr);
+            return 2;
+        }
+        cg_local_list_verifier(&list, &local);
+        cg_meds_add_verifier(&ap.meds, &local);
+        if (!ap.opt.quiet)
+            printf("Medicine list %s: %d products, %d recalled batches - every scanned pack is checked against it\n",
+                   list.version, list.nproduct, list.nrecall);
+    }
     cg_evlog_init(&ap.evlog);
     pthread_mutex_init(&ap.snap_lock, NULL);
     cg_sb_init(&ap.snap);

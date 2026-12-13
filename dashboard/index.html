@@ -215,8 +215,9 @@
 
       <!-- 4 MEDICINE STORE -->
       <section class="view view-medicine" id="view-medicine" aria-label="Medicine" hidden>
-        <div class="seg med-seg" role="group" aria-label="Store or Medicine Bridge">
+        <div class="seg med-seg" role="group" aria-label="Store, pack check or Medicine Bridge">
           <button data-med="store" aria-pressed="true">Store</button>
+          <button data-med="scan" aria-pressed="false">Pack check</button>
           <button data-med="bridge" aria-pressed="false">Medicine Bridge</button>
         </div>
         <div id="med-store" class="med-pane">
@@ -232,6 +233,33 @@
           </div>
         </div>
         <button class="trail" id="s-trail"></button>
+        </div>
+
+        <!-- Pack check (fix 2): read a real GS1 DataMatrix scan and check it against the local list - SIMULATED -->
+        <div id="med-scan" class="med-pane" hidden>
+          <div class="view-head"><h1>Pack check</h1><span class="muted" id="k-name"></span></div>
+          <div class="ops-note"><svg class="ic"><use href="#i-alert"/></svg><span><b>SIMULATED - made-up products, batches and recalls.</b> <span>The reader and the checks are the same as on the guardian.</span></span></div>
+          <div class="bridge-grid">
+            <div class="card">
+              <div class="card-title"><svg class="ic"><use href="#i-scan"/></svg>Scan a pack</div>
+              <div class="muted small">Pick a sample, or paste what a scanner gives. Type &lt;GS&gt; for the separator.</div>
+              <div class="k-samples" id="k-samples"></div>
+              <form class="k-form" id="k-form" autocomplete="off">
+                <input id="k-input" class="k-input" type="text" spellcheck="false" aria-label="Scanned code" translate="no">
+                <button class="btn-approve" type="submit">Check</button>
+              </form>
+            </div>
+            <div class="card k-result" id="k-result" aria-live="polite"></div>
+          </div>
+          <div class="card bridge-how">
+            <div class="card-title"><svg class="ic"><use href="#i-shieldok"/></svg>How the check works</div>
+            <ol class="b-how">
+              <li><b>Read</b> <span>The 2D code on the box holds the product number (GTIN), expiry, batch and serial, as GS1 data. The reader follows the GS1 rules and refuses anything it cannot read for sure.</span></li>
+              <li><b>Product number</b> <span>The last digit of the GTIN is a check digit. A made-up number usually fails it.</span></li>
+              <li><b>Local list</b> <span>Works offline: the products the clinic may stock and the batches that are recalled. A serial seen twice is a copied code.</span></li>
+              <li><b>Regulator</b> <span>Next, the same question goes to the national regulator (MCAZ in Zimbabwe). Not connected yet: the check says so and never pretends.</span></li>
+            </ol>
+          </div>
         </div>
 
         <!-- Medicine Bridge (layer 4, step 6): anonymous need, donor, dispense, seal - SIMULATED -->
@@ -416,6 +444,8 @@
 <script src="js/predict.js"></script>
 <script src="js/ops.js"></script>
 <script src="js/bridge.js"></script>
+<script src="data/medicine-list.js"></script>
+<script src="js/gs1.js"></script>
 <script src="js/zee.js"></script>
 <script src="js/app.js"></script>
 <script src="js/i18n.js"></script>

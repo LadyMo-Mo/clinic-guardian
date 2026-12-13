@@ -258,7 +258,7 @@
   var SCAN_WORDS = {
     GENUINE: "genuine", BAD_CODE: "unreadable", BAD_CHECK_DIGIT: "bad product number",
     UNKNOWN_PRODUCT: "unknown product", EXPIRED: "expired", NOT_ON_NOTE: "not on any delivery note",
-    MISMATCH: "doesn't match its note", DUPLICATE: "copied code"
+    MISMATCH: "doesn't match its note", DUPLICATE: "copied code", RECALLED: "recalled batch"
   };
   function scanWord(result) { return SCAN_WORDS[result] || String(result || "").toLowerCase(); }
 

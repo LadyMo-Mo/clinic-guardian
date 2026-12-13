@@ -1180,3 +1180,15 @@ body.zee-touring.has-player main { padding-bottom: calc(46vh + 20px); }
 @media (min-width: 860px) {
   .bridge-grid { grid-template-columns: 1.1fr 1fr; align-items: start; }
 }
+
+/* Pack check (fix 2) */
+.vbadge.amber { border: 1px solid var(--amber, #f5a524); color: var(--amber, #f5a524); }
+.k-result .vbadge { margin: 4px 0 12px; }
+.k-samples { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.k-samples button { font-size: 0.8rem; padding: 7px 12px; }
+.k-form { display: flex; gap: 8px; }
+.k-input { flex: 1; min-width: 0; font-family: var(--mono); font-size: 0.78rem; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.04); color: var(--text); }
+.k-input:focus { outline: none; border-color: var(--green); }
+.k-rows dd.mono { word-break: break-all; }
+.k-src { margin-top: 4px; }

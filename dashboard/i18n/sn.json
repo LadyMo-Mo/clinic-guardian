@@ -2196,6 +2196,241 @@
    "en": "Each step is sealed with HMAC-SHA256, chained to the step before. The QR code lets anyone re-check it.",
    "sn": "Nhanho imwe neimwe inovharwa neHMAC-SHA256, yakabatanidzwa neyapfuura. Kodhi yeQR inobvumira chero ani kuzvitarisa.",
    "checked": false
+  },
+  {
+   "en": "Pack check",
+   "sn": "Kuongorora pakiti",
+   "checked": false
+  },
+  {
+   "en": "SIMULATED - made-up products, batches and recalls.",
+   "sn": "SIMULATED - mishonga, mabheji nekudzoserwa zvakagadzirwa zvekuedza.",
+   "checked": false
+  },
+  {
+   "en": "The reader and the checks are the same as on the guardian.",
+   "sn": "Muverengi nekuongorora zvakafanana nezviri pa guardian.",
+   "checked": false
+  },
+  {
+   "en": "Scan a pack",
+   "sn": "Skena pakiti",
+   "checked": false
+  },
+  {
+   "en": "Pick a sample, or paste what a scanner gives. Type <GS> for the separator.",
+   "sn": "Sarudza muenzaniso, kana isa zvinobuda muscanner. Nyora <GS> pachiparadzanisi.",
+   "checked": false
+  },
+  {
+   "en": "How the check works",
+   "sn": "Mashandiro anoita kuongorora",
+   "checked": false
+  },
+  {
+   "en": "Read",
+   "sn": "Verenga",
+   "checked": false
+  },
+  {
+   "en": "Product number",
+   "sn": "Nhamba yechigadzirwa",
+   "checked": false
+  },
+  {
+   "en": "Local list",
+   "sn": "Rondedzero yemuno",
+   "checked": false
+  },
+  {
+   "en": "Regulator",
+   "sn": "Mutongi wemishonga",
+   "checked": false
+  },
+  {
+   "en": "The 2D code on the box holds the product number (GTIN), expiry, batch and serial, as GS1 data. The reader follows the GS1 rules and refuses anything it cannot read for sure.",
+   "sn": "Kodhi ye2D pabhokisi ine nhamba yechigadzirwa (GTIN), zuva rekupera, bheji ne serial, se GS1 data. Muverengi anotevera mitemo yeGS1 uye anoramba chero chaasingagoni kuverenga zvechokwadi.",
+   "checked": false
+  },
+  {
+   "en": "The last digit of the GTIN is a check digit. A made-up number usually fails it.",
+   "sn": "Nhamba yekupedzisira yeGTIN ndeyekuongorora. Nhamba yekunyepera kazhinji inokundikana.",
+   "checked": false
+  },
+  {
+   "en": "Works offline: the products the clinic may stock and the batches that are recalled. A serial seen twice is a copied code.",
+   "sn": "Inoshanda pasina network: mishonga inobvumirwa kukiriniki nemabheji akadzoserwa. Serial yaonekwa kaviri ikodhi yakakopwa.",
+   "checked": false
+  },
+  {
+   "en": "Next, the same question goes to the national regulator (MCAZ in Zimbabwe). Not connected yet: the check says so and never pretends.",
+   "sn": "Zvinotevera, mubvunzo mumwe chete unoenda kumutongi wemishonga wenyika (MCAZ muZimbabwe). Hazvisati zvabatanidzwa: kuongorora kunozvitaura uye hakunyepi.",
+   "checked": false
+  },
+  {
+   "en": "Genuine pack",
+   "sn": "Pakiti chaiyo",
+   "checked": false
+  },
+  {
+   "en": "Same code again",
+   "sn": "Kodhi imwe chete zvakare",
+   "checked": false
+  },
+  {
+   "en": "Recalled batch",
+   "sn": "Bheji rakadzoserwa",
+   "checked": false
+  },
+  {
+   "en": "Made-up product number",
+   "sn": "Nhamba yechigadzirwa yekunyepera",
+   "checked": false
+  },
+  {
+   "en": "Not on the list",
+   "sn": "Haisi parondedzero",
+   "checked": false
+  },
+  {
+   "en": "Impossible date",
+   "sn": "Zuva risingabviri",
+   "checked": false
+  },
+  {
+   "en": "Result",
+   "sn": "Mhedzisiro",
+   "checked": false
+  },
+  {
+   "en": "Pick a sample scan to see how a pack is read and checked.",
+   "sn": "Sarudza muenzaniso kuti uone kuti pakiti inoverengwa nekuongororwa sei.",
+   "checked": false
+  },
+  {
+   "en": "Pass",
+   "sn": "Yapfuura",
+   "checked": false
+  },
+  {
+   "en": "Not checked",
+   "sn": "Hazvina kuongororwa",
+   "checked": false
+  },
+  {
+   "en": "Stop - set it aside",
+   "sn": "Mira - iise parutivi",
+   "checked": false
+  },
+  {
+   "en": "Not read",
+   "sn": "Hazvina kuverengwa",
+   "checked": false
+  },
+  {
+   "en": "registered product, batch not recalled",
+   "sn": "chigadzirwa chakanyoreswa, bheji harina kudzoserwa",
+   "checked": false
+  },
+  {
+   "en": "the product number is not valid",
+   "sn": "nhamba yechigadzirwa haina kururama",
+   "checked": false
+  },
+  {
+   "en": "not a registered product on the list",
+   "sn": "hachisi chigadzirwa chakanyoreswa parondedzero",
+   "checked": false
+  },
+  {
+   "en": "past its expiry date",
+   "sn": "rapfuura zuva rekupera",
+   "checked": false
+  },
+  {
+   "en": "this batch has been recalled",
+   "sn": "bheji iri rakadzoserwa",
+   "checked": false
+  },
+  {
+   "en": "this serial number was never issued",
+   "sn": "serial iyi haina kumbopihwa",
+   "checked": false
+  },
+  {
+   "en": "this serial number was already dispensed - the code may be copied",
+   "sn": "serial iyi yakatopihwa - kodhi ingangove yakakopwa",
+   "checked": false
+  },
+  {
+   "en": "could not be checked",
+   "sn": "hazvina kugona kuongororwa",
+   "checked": false
+  },
+  {
+   "en": "Do not use it. Set it aside for the pharmacist.",
+   "sn": "Usaishandisa. Iise parutivi kuti mufamasisti aione.",
+   "checked": false
+  },
+  {
+   "en": "Product",
+   "sn": "Chigadzirwa",
+   "checked": false
+  },
+  {
+   "en": "Batch",
+   "sn": "Bheji",
+   "checked": false
+  },
+  {
+   "en": "Expiry",
+   "sn": "Zuva rekupera",
+   "checked": false
+  },
+  {
+   "en": "Serial",
+   "sn": "Serial",
+   "checked": false
+  },
+  {
+   "en": "not on the list",
+   "sn": "haisi parondedzero",
+   "checked": false
+  },
+  {
+   "en": "Checked by: local list",
+   "sn": "Yaongororwa ne: rondedzero yemuno",
+   "checked": false
+  },
+  {
+   "en": "Regulator (MCAZ): not connected yet",
+   "sn": "Mutongi wemishonga (MCAZ): hazvisati zvabatanidzwa",
+   "checked": false
+  },
+  {
+   "en": "the expiry date has no such day",
+   "sn": "zuva rekupera harina zuva rakadaro",
+   "checked": false
+  },
+  {
+   "en": "the expiry date has no such month",
+   "sn": "zuva rekupera harina mwedzi wakadaro",
+   "checked": false
+  },
+  {
+   "en": "the scan is empty",
+   "sn": "hapana chakaskenwa",
+   "checked": false
+  },
+  {
+   "en": "an AI this reader does not know",
+   "sn": "AI isingazivikanwi nemuverengi uyu",
+   "checked": false
+  },
+  {
+   "en": "recalled batch",
+   "sn": "bheji rakadzoserwa",
+   "checked": false
   }
  ]
 }

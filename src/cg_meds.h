@@ -29,6 +29,7 @@
 #ifndef CG_MEDS_H
 #define CG_MEDS_H
 #include "cg_auth.h"
+#include "cg_verifier.h"
 #include "cg_types.h"
 #include <pthread.h>
 #include <stddef.h>
@@ -106,6 +107,9 @@ typedef struct cg_meds {
     int             failed_unknown; /* failed packs of no known product      */
     cg_meds_move_fn hook;
     void           *hook_ctx;
+    cg_verifier    *verifier[4];    /* asked after the delivery note check */
+    int             nverifier;
+    char            last_check[200];/* what the verifiers said, last scan  */
 } cg_meds;
 
 /* The demo clinic's store (SIMULATED quantities and batches). The calendar
@@ -137,6 +141,12 @@ int  cg_meds_accept_note(cg_meds *m, const char *line, const uint8_t *key, size_
 /* Scan one pack code. A genuine pack goes into stock; anything else that is
  * a readable code is set aside. */
 cg_pack_result cg_meds_scan(cg_meds *m, const char *code, uint32_t sim_minute);
+/* Add a verifier (local list, regulator ...) asked, in the order added,
+ * after a pack passes the delivery note check. A recalled lot, an unknown
+ * product, a past expiry or a serial already dispensed sets the pack aside;
+ * if no verifier can answer, the note check stands and the scan says so.
+ * Returns 0, or -1 if four are already set. */
+int cg_meds_add_verifier(cg_meds *m, cg_verifier *v);
 
 /* The packs that failed have been handed to the district pharmacist. */
 void cg_meds_failed_handed_over(cg_meds *m, uint32_t sim_minute);

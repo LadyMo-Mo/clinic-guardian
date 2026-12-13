@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "cg_auth.h"
+#include "cg_gs1.h"
 #include "cg_sha256.h"
 
 #include <ctype.h>
@@ -72,50 +73,14 @@ int cg_gtin_valid(const char *g)
     return cg_gtin_check_digit(g) == g[13] - '0';
 }
 
-/* copy the value after "(ai)" up to the next '(' or the end */
-static int field(const char *code, const char *ai, char *out, size_t len)
-{
-    const char *p = strstr(code, ai), *e;
-    size_t n;
-    if (!p)
-        return -1;
-    p += strlen(ai);
-    e = strchr(p, '(');
-    n = e ? (size_t)(e - p) : strlen(p);
-    if (n == 0 || n >= len)
-        return -1;
-    memcpy(out, p, n);
-    out[n] = '\0';
-    return 0;
-}
-
 int cg_pack_parse(const char *code, cg_pack *out)
 {
-    char exp[8];
-    int yy, mm, dd;
-    memset(out, 0, sizeof *out);
-    if (!code)
+    /* Raw DataMatrix data or the bracketed form: see cg_gs1.c. */
+    if (!code) {
+        memset(out, 0, sizeof *out);
         return -1;
-    if (field(code, "(01)", out->gtin, sizeof out->gtin) || strlen(out->gtin) != 14 ||
-        !all_digits(out->gtin, 14))
-        return -1;
-    if (field(code, "(17)", exp, sizeof exp) || strlen(exp) != 6 || !all_digits(exp, 6))
-        return -1;
-    if (field(code, "(10)", out->lot, sizeof out->lot) ||
-        field(code, "(21)", out->serial, sizeof out->serial))
-        return -1;
-    yy = (exp[0] - '0') * 10 + (exp[1] - '0');
-    mm = (exp[2] - '0') * 10 + (exp[3] - '0');
-    dd = (exp[4] - '0') * 10 + (exp[5] - '0');
-    if (mm < 1 || mm > 12 || dd > 31)
-        return -1;
-    if (dd == 0) { /* GS1: day 00 means the last day of the month */
-        out->expiry_day = (mm == 12 ? cg_day_from_date(2001 + yy, 1, 1)
-                                    : cg_day_from_date(2000 + yy, mm + 1, 1)) - 1;
-    } else {
-        out->expiry_day = cg_day_from_date(2000 + yy, mm, dd);
     }
-    return 0;
+    return cg_gs1_parse(code, strlen(code), out, NULL, 0);
 }
 
 void cg_pack_format(const cg_pack *p, char *out, size_t len)
@@ -228,6 +193,7 @@ const char *cg_pack_result_code(cg_pack_result r)
     case CG_PACK_NOT_ON_NOTE:     return "NOT_ON_NOTE";
     case CG_PACK_MISMATCH:        return "MISMATCH";
     case CG_PACK_DUPLICATE:       return "DUPLICATE";
+    case CG_PACK_RECALLED:        return "RECALLED";
     }
     return "?";
 }
@@ -243,6 +209,7 @@ const char *cg_pack_result_text(cg_pack_result r)
     case CG_PACK_NOT_ON_NOTE:     return "not on any signed delivery note";
     case CG_PACK_MISMATCH:        return "batch or expiry date do not match the delivery note";
     case CG_PACK_DUPLICATE:       return "this serial number was already scanned - the code may be copied";
+    case CG_PACK_RECALLED:        return "this batch has been recalled";
     }
     return "?";
 }

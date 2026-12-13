@@ -30,9 +30,9 @@ For setting up the SDP and the QEMU target on Windows, see
 ## 1. Build
 
 - [ ] `source ~/qnx800/qnxsdp-env.sh`, then `make qnx`.
-- [ ] Seven programs appear in `build/qnx-x86_64/`: `clinic-guardian`,
+- [ ] Eight programs appear in `build/qnx-x86_64/`: `clinic-guardian`,
       `cg-verify`, `cg-latency`, `cg-alarmd`, `cg-district`, `cg-restart`,
-      `cg-audit`.
+      `cg-audit`, `cg-scan`.
 - [ ] No warnings. If there are, note them; the host build has none.
 - [ ] If linking fails with "cannot find -lsocket", remove `-lsocket` from the
       `LDLIBS` line in the QNX part of the `Makefile` and run `make qnx` again.
@@ -78,6 +78,9 @@ target, into one folder.
 - [ ] Note the restart time it prints (Linux: about 1 ms).
 - [ ] `grep STOCK_ guardian-ledger.log` shows the stock movements, and
       `./cg-verify guardian-ledger.log` still says the ledger is intact.
+- [ ] `./cg-scan --today 2026-12-15 --regulator MCAZ "]d2010290000100059817251130<GS>10AMX2511<GS>21X"`
+      (with `dashboard/data/medicine-list.txt` copied over) - reads the scan
+      and says `STOP RECALLED`, MCAZ "not reachable". Pure C, same as the PC.
 - [ ] `./cg-district` - prints the same table as on the PC (alone 210 / network 0
       not given, 237 / 0 expired for seed 11). It is pure C with no QNX calls, so
       the numbers must match the host build exactly; if they don't, note it.

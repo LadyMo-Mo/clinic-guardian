@@ -2197,6 +2197,241 @@
    "en": "Each step is sealed with HMAC-SHA256, chained to the step before. The QR code lets anyone re-check it.",
    "nd": "Isinyathelo ngasinye sivalwa nge-HMAC-SHA256, sihlanganiswe lesangaphambili. Ikhodi ye-QR ivumela loba ngubani ukukuhlola.",
    "checked": false
+  },
+  {
+   "en": "Pack check",
+   "nd": "Ukuhlola iphakethe",
+   "checked": false
+  },
+  {
+   "en": "SIMULATED - made-up products, batches and recalls.",
+   "nd": "SIMULATED - imithi, amaqoqo lokubuyiswa okwenziwe nje.",
+   "checked": false
+  },
+  {
+   "en": "The reader and the checks are the same as on the guardian.",
+   "nd": "Umfundi lokuhlola kuyafana lokuku-guardian.",
+   "checked": false
+  },
+  {
+   "en": "Scan a pack",
+   "nd": "Skena iphakethe",
+   "checked": false
+  },
+  {
+   "en": "Pick a sample, or paste what a scanner gives. Type <GS> for the separator.",
+   "nd": "Khetha isibonelo, kumbe unamathisele okuphuma kuscanner. Bhala <GS> esikhundleni sesehlukanisi.",
+   "checked": false
+  },
+  {
+   "en": "How the check works",
+   "nd": "Ukuhlola kusebenza njani",
+   "checked": false
+  },
+  {
+   "en": "Read",
+   "nd": "Funda",
+   "checked": false
+  },
+  {
+   "en": "Product number",
+   "nd": "Inombolo yomkhiqizo",
+   "checked": false
+  },
+  {
+   "en": "Local list",
+   "nd": "Uhlu lwendawo",
+   "checked": false
+  },
+  {
+   "en": "Regulator",
+   "nd": "Umlawuli wemithi",
+   "checked": false
+  },
+  {
+   "en": "The 2D code on the box holds the product number (GTIN), expiry, batch and serial, as GS1 data. The reader follows the GS1 rules and refuses anything it cannot read for sure.",
+   "nd": "Ikhodi ye-2D ebhokisini iphethe inombolo yomkhiqizo (GTIN), usuku lokuphela, iqoqo le-serial, njenge-GS1 data. Umfundi ulandela imithetho ye-GS1 njalo uyala loba yini angeke ayifunde ngeqiniso.",
+   "checked": false
+  },
+  {
+   "en": "The last digit of the GTIN is a check digit. A made-up number usually fails it.",
+   "nd": "Inombolo yokucina ye-GTIN ngeyokuhlola. Inombolo eyenziwe nje ivamise ukwehluleka.",
+   "checked": false
+  },
+  {
+   "en": "Works offline: the products the clinic may stock and the batches that are recalled. A serial seen twice is a copied code.",
+   "nd": "Iyasebenza ngaphandle kwenethiwekhi: imithi umtholampilo ongayigcina lamaqoqo abuyisiweyo. I-serial ebonwe kabili yikhodi ekhuphiweyo.",
+   "checked": false
+  },
+  {
+   "en": "Next, the same question goes to the national regulator (MCAZ in Zimbabwe). Not connected yet: the check says so and never pretends.",
+   "nd": "Okulandelayo, umbuzo ofanayo uya kumlawuli wemithi welizwe (MCAZ eZimbabwe). Akukaxhunywa: ukuhlola kuyakutsho njalo akuzenzisi.",
+   "checked": false
+  },
+  {
+   "en": "Genuine pack",
+   "nd": "Iphakethe langempela",
+   "checked": false
+  },
+  {
+   "en": "Same code again",
+   "nd": "Ikhodi efanayo futhi",
+   "checked": false
+  },
+  {
+   "en": "Recalled batch",
+   "nd": "Iqoqo elibuyisiweyo",
+   "checked": false
+  },
+  {
+   "en": "Made-up product number",
+   "nd": "Inombolo yomkhiqizo eyenziwe nje",
+   "checked": false
+  },
+  {
+   "en": "Not on the list",
+   "nd": "Akukho ohlwini",
+   "checked": false
+  },
+  {
+   "en": "Impossible date",
+   "nd": "Usuku olungekho",
+   "checked": false
+  },
+  {
+   "en": "Result",
+   "nd": "Umphumela",
+   "checked": false
+  },
+  {
+   "en": "Pick a sample scan to see how a pack is read and checked.",
+   "nd": "Khetha isibonelo ukuze ubone ukuthi iphakethe lifundwa njalo lihlolwa njani.",
+   "checked": false
+  },
+  {
+   "en": "Pass",
+   "nd": "Kudlulile",
+   "checked": false
+  },
+  {
+   "en": "Not checked",
+   "nd": "Akuhlolwanga",
+   "checked": false
+  },
+  {
+   "en": "Stop - set it aside",
+   "nd": "Yima - libeke eceleni",
+   "checked": false
+  },
+  {
+   "en": "Not read",
+   "nd": "Akufundwanga",
+   "checked": false
+  },
+  {
+   "en": "registered product, batch not recalled",
+   "nd": "umkhiqizo obhalisiweyo, iqoqo alibuyiswanga",
+   "checked": false
+  },
+  {
+   "en": "the product number is not valid",
+   "nd": "inombolo yomkhiqizo ayilunganga",
+   "checked": false
+  },
+  {
+   "en": "not a registered product on the list",
+   "nd": "akusiwo umkhiqizo obhalisiweyo ohlwini",
+   "checked": false
+  },
+  {
+   "en": "past its expiry date",
+   "nd": "sekudlule usuku lokuphela",
+   "checked": false
+  },
+  {
+   "en": "this batch has been recalled",
+   "nd": "leli qoqo libuyisiwe",
+   "checked": false
+  },
+  {
+   "en": "this serial number was never issued",
+   "nd": "le serial ayizange ikhutshwe",
+   "checked": false
+  },
+  {
+   "en": "this serial number was already dispensed - the code may be copied",
+   "nd": "le serial isiphiwe kakade - ikhodi ingabe ikhuphiwe",
+   "checked": false
+  },
+  {
+   "en": "could not be checked",
+   "nd": "akukhonanga ukuhlolwa",
+   "checked": false
+  },
+  {
+   "en": "Do not use it. Set it aside for the pharmacist.",
+   "nd": "Ungalisebenzisi. Libeke eceleni kuze kufike umfamasisi.",
+   "checked": false
+  },
+  {
+   "en": "Product",
+   "nd": "Umkhiqizo",
+   "checked": false
+  },
+  {
+   "en": "Batch",
+   "nd": "Iqoqo",
+   "checked": false
+  },
+  {
+   "en": "Expiry",
+   "nd": "Usuku lokuphela",
+   "checked": false
+  },
+  {
+   "en": "Serial",
+   "nd": "Serial",
+   "checked": false
+  },
+  {
+   "en": "not on the list",
+   "nd": "akukho ohlwini",
+   "checked": false
+  },
+  {
+   "en": "Checked by: local list",
+   "nd": "Kuhlolwe ngu: uhlu lwendawo",
+   "checked": false
+  },
+  {
+   "en": "Regulator (MCAZ): not connected yet",
+   "nd": "Umlawuli wemithi (MCAZ): akukaxhunywa",
+   "checked": false
+  },
+  {
+   "en": "the expiry date has no such day",
+   "nd": "usuku lokuphela alulalo lolo suku",
+   "checked": false
+  },
+  {
+   "en": "the expiry date has no such month",
+   "nd": "usuku lokuphela alulayo leyo nyanga",
+   "checked": false
+  },
+  {
+   "en": "the scan is empty",
+   "nd": "akulalutho oluskeniweyo",
+   "checked": false
+  },
+  {
+   "en": "an AI this reader does not know",
+   "nd": "i-AI le mfundi angayazi",
+   "checked": false
+  },
+  {
+   "en": "recalled batch",
+   "nd": "iqoqo elibuyisiweyo",
+   "checked": false
   }
  ]
 }

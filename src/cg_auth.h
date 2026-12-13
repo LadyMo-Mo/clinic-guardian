@@ -98,7 +98,8 @@ typedef enum {
     CG_PACK_EXPIRED,         /* past its expiry date                    */
     CG_PACK_NOT_ON_NOTE,     /* serial on no signed delivery note       */
     CG_PACK_MISMATCH,        /* serial on a note, but lot/expiry differ */
-    CG_PACK_DUPLICATE        /* serial already scanned: copied code     */
+    CG_PACK_DUPLICATE,       /* serial already scanned: copied code     */
+    CG_PACK_RECALLED         /* the verifier's list says: lot recalled  */
 } cg_pack_result;
 
 const char *cg_pack_result_code(cg_pack_result r);  /* "GENUINE", "NOT_ON_NOTE", ... */

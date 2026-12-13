@@ -1,0 +1,25 @@
+# Clinic Guardian - local medicine list (SIMULATED).
+#
+# The products this clinic may stock and the batches that are recalled.
+# The guardian checks every scanned pack against it, offline. A district
+# pharmacist would publish this file; later the same question goes to the
+# national regulator's API (in Zimbabwe, MCAZ) when one is connected.
+#
+# Every product number, registration number, batch and recall below is
+# SIMULATED. Product numbers use the GS1 restricted-circulation range (02...)
+# so they cannot clash with a real product. Registration numbers are made up
+# and marked SIM.
+#
+#   VERSION|date
+#   PRODUCT|GTIN-14|name|registration
+#   RECALL|GTIN-14|batch|reason
+#   SERIAL|GTIN-14|serial     (optional; when present, only these serials pass)
+VERSION|2026-12-13 (SIMULATED)
+PRODUCT|02900001000116|Oxytocin|SIM-REG-0116
+PRODUCT|02900001000284|Penta vaccine|SIM-REG-0284
+PRODUCT|02900001000352|HepB vaccine|SIM-REG-0352
+PRODUCT|02900001000420|Measles-rubella vaccine|SIM-REG-0420
+PRODUCT|02900001000598|Amoxicillin|SIM-REG-0598
+PRODUCT|02900001000666|ORS + zinc|SIM-REG-0666
+RECALL|02900001000598|AMX2511|failed a dissolution test (SIMULATED)
+RECALL|02900001000116|OXY2511|stored too warm at the depot (SIMULATED)
