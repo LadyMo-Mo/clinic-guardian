@@ -228,36 +228,87 @@ granted.
 
 ### On QNX 8.0 (QEMU x86_64 or Raspberry Pi 5)
 
-1. Install the QNX Software Development Platform 8.0 and load its environment
-   so `qcc` is on your PATH:
+What we used:
+
+| | |
+| --- | --- |
+| QNX | QNX Software Development Platform (SDP) 8.0, with the 8.0.6 patch, installed with the QNX Software Center into `~/qnx800` |
+| Target | x86_64 virtual machine in QEMU, image made with `mkqnximage` (QNX 8.0.0 x86_64) |
+| Toolchain | `qcc -Vgcc_ntox86_64` (`make qnx` does this; `-Vgcc_ntoaarch64le` for a Raspberry Pi 5) |
+| Host | Windows 10, WSL2 Ubuntu - no KVM, so QEMU runs in software emulation |
+
+1. Install the SDP 8.0 and load its tools in every new terminal, so `qcc`
+   and `mkqnximage` are on your PATH:
 
    ```sh
-   source ~/qnx800/qnxsdp-env.sh     # adjust to where you installed the SDP
+   source ~/qnx800/qnxsdp-env.sh
    ```
 
-2. Build for your target:
+2. Make the QNX virtual machine in an empty folder:
 
    ```sh
-   make qnx                        # x86_64, for a QEMU virtual machine
+   mkdir -p ~/qnxvm && cd ~/qnxvm
+   mkqnximage --type=qemu --arch=x86_64 --build --run
+   ```
+
+   With KVM this builds the image and boots it. **Without KVM** (Windows 10
+   WSL, our case) the build works and the start fails, so start QEMU
+   yourself from `~/qnxvm`, in software emulation, as one line:
+
+   ```sh
+   qemu-system-x86_64 -smp 2 -cpu max -m 1G -drive file=output/disk-qemu.vmdk,if=ide,id=drv0 -netdev user,id=net0,hostfwd=tcp::2222-:22,hostfwd=tcp::8080-:8080 -device virtio-net-pci,netdev=net0 -kernel output/ifs.bin -nographic -serial mon:stdio -object rng-random,filename=/dev/urandom,id=rng0 -device virtio-rng-pci,rng=rng0
+   ```
+
+   Boot takes 1-3 minutes, until `Startup complete`. SSH is then on
+   `localhost` port 2222 and the dashboard port on 8080. Quit with Ctrl+A,
+   then X.
+
+3. In a second terminal, build for the target:
+
+   ```sh
+   source ~/qnx800/qnxsdp-env.sh
+   make qnx                        # x86_64, for the QEMU machine
    make qnx QNX_ARCH=aarch64le     # Raspberry Pi 5
    ```
 
-   The binaries land in `build/qnx-x86_64/` or `build/qnx-aarch64le/`.
+   The programs land in `build/qnx-x86_64/` or `build/qnx-aarch64le/`.
 
-3. Copy the four programs and the `dashboard` folder to the target (for
-   example with `scp` if your image runs an SSH server) and run them from a
-   writable directory:
+4. Copy them over (password `qnxuser`). This is the no-KVM path with port
+   2222; with KVM use `qnxuser@<address from mkqnximage --getip>` and no port:
 
    ```sh
-   cd /tmp/cg
-   ./clinic-guardian                                   # demo day
-   ./cg-verify guardian-ledger.log                     # check the record with guardian-device.pub
-   ./cg-latency --label "QNX 8.0 on QEMU" --js latency-qnx.js
-   ./clinic-guardian --scenario full-night --http 8080 --latency results/latency.json
+   ssh -p 2222 qnxuser@localhost mkdir -p cg/results
+   scp -P 2222 build/qnx-x86_64/* qnxuser@localhost:cg/
+   scp -P 2222 -r dashboard qnxuser@localhost:cg/
+   scp -P 2222 results/latency.json qnxuser@localhost:cg/results/
    ```
 
-Step-by-step for Windows (WSL2, QNX Software Center, QEMU):
-[docs/WINDOWS_SETUP.md](docs/WINDOWS_SETUP.md).
+5. Run on QNX:
+
+   ```sh
+   ssh -p 2222 qnxuser@localhost
+   cd cg
+   uname -a                                            # QNX ... 8.0.0 ... x86_64
+   ./clinic-guardian                                   # demo day
+   ./cg-verify guardian-ledger.log                     # check the record with guardian-device.pub
+   ./clinic-guardian --scenario full-night --tick-ms 0 -q   # includes the alarm service kill at 01:00
+   ./cg-latency --label "QNX 8.0 on QEMU (no KVM)" --js latency-qnx.js
+   ./clinic-guardian --scenario full-night --http 8080 --tick-ms 200   # dashboard at http://localhost:8080
+   ```
+
+6. Bring the latency results back (from Ubuntu, in the repo folder):
+
+   ```sh
+   scp -P 2222 qnxuser@localhost:cg/latency-qnx.js dashboard/data/latency-qnx.js
+   scp -P 2222 qnxuser@localhost:cg/results/latency.json results/latency-qnx.json
+   ```
+
+Mo ran steps 1-6 on 13 Dec 2026, except the live dashboard line (not yet
+tried on QNX); what she saw is in
+[QNX evidence](#qnx-evidence). Every step for Windows, from installing
+WSL2: [docs/WINDOWS_SETUP.md](docs/WINDOWS_SETUP.md). New to QNX? The
+[codelab](codelab/README.md) builds a small self-healing service in 30
+minutes.
 
 On QNX the brain thread asks for a real-time FIFO priority, and the
 simulator talks to it with QNX native message passing (`MsgSend` /
@@ -1012,7 +1063,9 @@ results/            measured latency and restart results, the simulated district
                     month, the sealed fridge record
 tests/              unit tests (C), device key tests, hardware driver tests, tamper test, status server test, Night Audit test, dashboard tests (node)
 docs/               QNX checklist, Windows setup, SAFETY.md (hazards, certification path),
-                    HARDWARE.md (drivers, wiring, parts list)
+                    HARDWARE.md (drivers, wiring, parts list), DEVPOST.md (the
+                    hackathon write-up), VIDEO_SCRIPT.md (the demo video)
+codelab/            Build a self-healing sensor service on QNX 8.0 in 30 minutes
 scripts/            demo helpers
 ```
 
@@ -1035,7 +1088,9 @@ scripts/            demo helpers
   and a real Modbus TCP exchange with a fake relay: echo, exception, wrong
   answer, no answer), the cg-scan test, a night with real-hardware options
   (a probe file used, a missing probe alarmed, an unreachable relay
-  reported, the ledger intact),
+  reported, the ledger intact), the codelab test (its supervisor restarts a
+  killed program 3 times; the QNX service and client compile against
+  stand-in headers),
   59 layer 2 checks (latency statistics, surge guard, acknowledgement,
   medicine store, status JSON, the full night, and killing and restarting the
   alarm service without losing an alarm), 80 layer 3 checks (dates, GS1

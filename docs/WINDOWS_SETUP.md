@@ -130,6 +130,34 @@ The password is `qnxuser`. Type `exit` to come back.
 
 (To stop the virtual machine later: `cd ~/qnxvm` then `mkqnximage --stop`.)
 
+### Step 5b - No KVM? Start QEMU yourself (what we used on Windows 10)
+
+On Windows 10, WSL2 has no `/dev/kvm`. Then `mkqnximage --build --run`
+builds the image fine (it may ask for your Ubuntu password to set up
+networking), but starting it fails with a KVM error, and `mkqnximage` has
+no option to turn KVM off. The image is already in `~/qnxvm/output/`, so
+start QEMU by hand, in software emulation. In `~/qnxvm`, as **one line**:
+
+```
+qemu-system-x86_64 -smp 2 -cpu max -m 1G -drive file=output/disk-qemu.vmdk,if=ide,id=drv0 -netdev user,id=net0,hostfwd=tcp::2222-:22,hostfwd=tcp::8080-:8080 -device virtio-net-pci,netdev=net0 -kernel output/ifs.bin -nographic -serial mon:stdio -object rng-random,filename=/dev/urandom,id=rng0 -device virtio-rng-pci,rng=rng0
+```
+
+Booting takes 1-3 minutes. It is ready when it prints
+`Startup complete` with `QNX 8.0.0 x86_64`. Log in as `root` / `root`.
+To stop it: **Ctrl+A**, let go, then **X**.
+
+With this command the QNX machine is reached on **localhost port 2222**
+(SSH) and **8080** (the dashboard), so in the steps below use:
+
+| Instead of | Use |
+| --- | --- |
+| `ssh qnxuser@<VM-IP>` | `ssh -p 2222 qnxuser@localhost` |
+| `scp ... qnxuser@<VM-IP>:cg/` | `scp -P 2222 ... qnxuser@localhost:cg/` (capital `-P`) |
+| `http://<VM-IP>:8080` | `http://localhost:8080` |
+
+This is the exact path Mo used on 13 Dec 2026. Everything ran, only
+slowly: timings from software emulation are not real-time figures.
+
 ## Step 6 - Get Clinic Guardian and build it for QNX
 
 In the second Ubuntu window:
