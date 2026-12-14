@@ -100,6 +100,7 @@ test: all $(OUT)/test_core $(OUT)/test_layer2 $(OUT)/test_layer3 $(OUT)/test_dev
 	sh tests/test_ledger_tamper.sh $(OUT)
 	sh tests/test_scan.sh $(OUT)
 	sh tests/test_hw_run.sh $(OUT)
+	sh tests/test_codelab.sh
 	sh tests/test_http.sh $(OUT)
 	sh tests/test_audit.sh $(OUT)
 	@if command -v node >/dev/null 2>&1; then node tests/test_dashboard.js && node tests/test_layer4.js; \

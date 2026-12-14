@@ -6,3 +6,6 @@ guardian-state.json
 alarm-feed.log
 *.key
 guardian-device.pub
+codelab/sensor_service
+codelab/client
+codelab/supervisor
