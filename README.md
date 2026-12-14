@@ -342,6 +342,40 @@ priority are in use.
 | `-q, --quiet` | alarms only |
 | `--seed N`, `--no-color`, `--list`, `--help` | |
 
+## QNX evidence
+
+Where the QNX parts are in the code, and what happened when Mo ran it on
+QNX 8.0. All QNX runs below are **QEMU software emulation, no KVM** (Windows
+10 WSL, 13 Dec 2026): correct behaviour, slow clocks.
+
+### Where QNX is used
+
+| What | Files and functions | Run on QNX? |
+| --- | --- | --- |
+| **Message passing** - the sensor side sends each frame to the safety brain and waits for its reply | `src/cg_ipc.c`, QNX branch (`#if defined(__QNX__)`): `cg_chan_create` (`ChannelCreate`), `cg_conn_open` (`ConnectAttach`), `cg_send` (`MsgSend`), `cg_receive` (`MsgReceive`, pulses skipped), `cg_reply` (`MsgReply`). Used by `brain_main` and the main loop in `src/main.c`, and by `tools/cg_latency.c` | Yes: the start-up banner and `results/latency-qnx.json` say `"ipc": "QNX native message passing"` |
+| **Real-time priority** | `src/main.c`: `start_brain_thread` asks for `SCHED_FIFO` priority 20 for the brain thread (falls back if refused). `tools/cg_latency.c`: `SCHED_FIFO` 50 for the alarm path, normal priority for the comparison run | Yes: `SCHED_FIFO` granted (`"rt_granted": true`) |
+| **Supervisor restart** - the alarm service is its own process; if it dies it is started again and every unconfirmed alarm is sent again | `src/cg_sup.c`: `cg_sup_start`, `sup_main` (`spawn_service` = `fork`/`exec`, then `waitpid`), `cg_sup_send`, `flush_pending`, `cg_sup_kill`. The service: `tools/cg_alarmd.c`. The kill at 01:00 in the full night: `CG_ACT_KILL_ALARM_SERVICE` in `src/main.c`. 50-round test: `tools/cg_restart.c` | Yes, the full-night kill. The 50-round `cg-restart` not yet |
+| **Audit** - tamper-proof record and self-tests | `src/cg_ledger.c`: `cg_ledger_append`, `cg_ledger_verify_pub` (hash chain sealed with the device's Ed25519 key); `tools/cg_verify.c` (`cg-verify`). Night Audit, 12 self-tests: `tools/cg_audit.c` (`run_service_tests`, `run_ledger_tests`, `run_latency_test`) | `cg-verify` yes. Night Audit not yet |
+| **Resource manager** | Not built yet. The probe driver reads any text file, which is how a QNX resource manager is read (`cg_sensor_open` / `cg_sensor_read` in `src/cg_hw.c`, `--sensor DEV=file:PATH`). A `/dev/guardian` resource manager is in [What comes next](#what-comes-next). The [codelab](codelab/README.md) uses `name_attach`, a step towards it | - |
+
+### What Mo saw on QNX 8.0 (QEMU software emulation, no KVM)
+
+| Check | Result | Kept in |
+| --- | --- | --- |
+| `uname -a` | QNX 8.0.0 x86_64 | `results/qnx-run.json` |
+| Full night (`--scenario full-night`) | ran OK | `results/qnx-run.json` |
+| Alarm service killed with SIGKILL at 01:00 | back in 310.1 ms, 0 alarms lost | `results/qnx-run.json` |
+| `cg-verify guardian-ledger.log` | INTACT, 127 entries | `results/qnx-run.json` |
+| `cg-latency`, worst case, 3000 alarms per run, 2 noise tasks | `SCHED_FIFO` 2.98 s, normal priority 94.4 s - about 32 times better | `results/latency-qnx.json` |
+
+The latency times are slow because every instruction is emulated in
+software; they are not clinic-grade figures. What they show is the gap
+between real-time and normal priority on QNX itself. The same results are
+on the dashboard's Proof screen, in the "Seen on QNX 8.0" card. Still to
+run on QNX: real hardware or QEMU with KVM, `cg-restart`, `cg-audit`,
+`cg-district` and the live dashboard - see
+[docs/QNX_CHECKLIST.md](docs/QNX_CHECKLIST.md).
+
 ## The scenarios
 
 | Scenario | What happens |
